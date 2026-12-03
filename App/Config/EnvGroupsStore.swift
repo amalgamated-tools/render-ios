@@ -25,6 +25,8 @@ import RenderAPI
 @Observable
 final class EnvGroupsStore {
     private(set) var groups: [EnvGroupSummary] = []
+    /// Where the list stopped, when Render has more than it holds.
+    private(set) var truncatedAt: Int?
     private(set) var isLoading = false
     private(set) var errorMessage: String?
     private(set) var writeInFlight: String?
@@ -63,7 +65,9 @@ final class EnvGroupsStore {
         defer { isLoading = false }
 
         do {
-            groups = try await makePaginator().collect()
+            let listed = try await makePaginator().collect()
+            groups = listed.elements
+            truncatedAt = listed.truncatedAt
             errorMessage = nil
         } catch {
             // Keep whatever is on screen: the difference between "no groups" and "we couldn't ask"

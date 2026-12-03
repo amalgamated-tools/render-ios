@@ -27,6 +27,9 @@ struct EnvGroupsListView: View {
                     .font(.footnote)
                     .foregroundStyle(.orange)
             }
+            if let limit = store.truncatedAt {
+                MoreOnRenderNote(limit: limit, noun: "groups")
+            }
             Section {
                 ForEach(store.visibleGroups) { group in
                     row(for: group)
@@ -182,6 +185,12 @@ struct EnvGroupCreateSheet: View {
                     Label(problem, systemImage: "exclamationmark.triangle")
                         .font(.footnote)
                         .foregroundStyle(.orange)
+                } else if let limit = store.truncatedAt, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    // The duplicate check above only sees the groups that loaded.
+                    Label("Only the first \(limit.formatted()) groups loaded, so the app can't tell whether this name is taken.",
+                          systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
             .navigationTitle("New Group")

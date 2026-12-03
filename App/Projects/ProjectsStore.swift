@@ -31,6 +31,8 @@ struct ProjectSummary: Identifiable, Hashable, Sendable {
 @Observable
 final class ProjectsStore {
     private(set) var projects: [ProjectSummary] = []
+    /// Where the list stopped, when the workspace has more projects.
+    private(set) var truncatedAt: Int?
     private(set) var errorMessage: String?
     /// False until the first load settles. A remembered project can't be resolved to its
     /// environments before then, so the service list has to wait rather than briefly load the
@@ -104,7 +106,8 @@ final class ProjectsStore {
         do {
             let listed = try await paginator.collect()
             guard current == generation else { return }
-            var merged = listed
+            truncatedAt = listed.truncatedAt
+            var merged = listed.elements
                 .filter { !removedSinceLoad.contains($0.id) }
                 .map { changedSinceLoad[$0.id] ?? $0 }
             // Created entries get the same overrides: one may have been renamed since.
@@ -114,8 +117,9 @@ final class ProjectsStore {
             projects = merged
             sortProjects()
             // A remembered project that's been deleted (or belongs to another workspace) would
-            // otherwise scope the list to a filter the user can't see or clear.
-            if let selectedProjectID, !projects.contains(where: { $0.id == selectedProjectID }) {
+            // otherwise scope the list to a filter the user can't see or clear. Only a complete list
+            // can say it's gone.
+            if listed.isComplete, let selectedProjectID, !projects.contains(where: { $0.id == selectedProjectID }) {
                 self.selectedProjectID = nil
             }
         } catch {

@@ -148,6 +148,8 @@ struct WebhookDraft: Hashable, Sendable {
 final class WebhooksStore {
     /// Sorted by name.
     private(set) var webhooks: [Webhook] = []
+    /// Where the list stopped, when Render has more than it holds.
+    private(set) var truncatedAt: Int?
     private(set) var hasLoaded = false
     private(set) var errorMessage: String?
     private(set) var isSaving = false
@@ -187,7 +189,8 @@ final class WebhooksStore {
             }
             let listed = try await paginator.collect(limit: 500)
             guard current == generation else { return }
-            webhooks = Self.sorted(listed)
+            webhooks = Self.sorted(listed.elements)
+            truncatedAt = listed.truncatedAt
             errorMessage = nil
         } catch {
             guard current == generation else { return }

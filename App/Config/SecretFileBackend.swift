@@ -24,7 +24,8 @@ struct SecretFileBackend: Sendable {
     }
 
     let scope: ConfigScope
-    let load: @Sendable () async throws -> [SecretFileEntry]
+    /// A group's set arrives whole, so only a service's can stop short.
+    let load: @Sendable () async throws -> CollectedList<SecretFileEntry>
     let save: @Sendable (_ name: String, _ content: String) async throws -> WriteOutcome
     let delete: @Sendable (_ name: String) async throws -> Void
 }
@@ -87,11 +88,12 @@ extension SecretFileBackend {
         SecretFileBackend(
             scope: .envGroup(linkedServiceCount: linkedServiceCount),
             load: {
-                try await client.api
+                let entries = try await client.api
                     .retrieveEnvGroup(path: .init(envGroupId: groupID))
                     .ok.body.json
                     .value2.secretFiles
                     .map(SecretFileEntry.init)
+                return CollectedList(elements: entries, isComplete: true, limit: entries.count)
             },
             save: { name, content in
                 let output = try await client.api.updateEnvGroupSecretFile(

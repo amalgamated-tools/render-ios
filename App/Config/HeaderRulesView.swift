@@ -20,6 +20,9 @@ struct HeaderRulesView: View {
                     .font(.footnote)
                     .foregroundStyle(.orange)
             }
+            if let limit = store.truncatedAt {
+                MoreOnRenderNote(limit: limit, noun: "rules")
+            }
             Section {
                 ForEach(store.sortedRules) { rule in
                     row(for: rule)

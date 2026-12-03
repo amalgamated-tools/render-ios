@@ -23,6 +23,9 @@ struct WebhooksView: View {
                             .font(.subheadline)
                             .foregroundStyle(.orange)
                     }
+                    if let limit = store.truncatedAt {
+                        MoreOnRenderNote(limit: limit, noun: "webhooks")
+                    }
                     if store.webhooks.isEmpty, store.errorMessage == nil {
                         ContentUnavailableView(
                             "No Webhooks",

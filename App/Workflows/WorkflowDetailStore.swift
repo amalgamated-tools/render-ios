@@ -62,6 +62,10 @@ final class WorkflowDetailStore {
     private(set) var versions: [WorkflowVersionSummary] = []
     private(set) var tasks: [WorkflowEntry] = []
     private(set) var flows: [WorkflowEntry] = []
+    /// The lists that stopped at the paginator's limit, in the order the screen shows them.
+    private(set) var truncatedLists: [String] = []
+    /// Where those lists stopped.
+    private(set) var truncatedAt = 0
     private(set) var isLoading = false
     private(set) var hasLoaded = false
     private(set) var errorMessage: String?
@@ -107,7 +111,7 @@ final class WorkflowDetailStore {
             // Staged, not stored yet: if a list below fails, the screen keeps the workflow that
             // matches the versions, tasks and flows it already shows.
             let staged = latest ?? workflow
-            let versionID = Self.currentVersionID(workflow: staged, versions: allVersions)
+            let versionID = Self.currentVersionID(workflow: staged, versions: allVersions.elements)
 
             // Then only that version's tasks and flows, rather than every build's and filtering
             // after, which a long history could push past the paginator's cap.
@@ -116,10 +120,13 @@ final class WorkflowDetailStore {
             let (allTasks, allFlows) = try await (loadedTasks, loadedFlows)
 
             workflow = staged
-            versions = allVersions.sorted { $0.createdAt > $1.createdAt }
+            versions = allVersions.elements.sorted { $0.createdAt > $1.createdAt }
             currentVersionID = versionID
-            tasks = Self.entries(allTasks, in: versionID)
-            flows = Self.entries(allFlows, in: versionID)
+            tasks = Self.entries(allTasks.elements, in: versionID)
+            flows = Self.entries(allFlows.elements, in: versionID)
+            truncatedLists = [("tasks", allTasks), ("flows", allFlows)].filter { !$0.1.isComplete }.map(\.0)
+                + (allVersions.isComplete ? [] : ["versions"])
+            truncatedAt = allVersions.limit
             errorMessage = nil
             hasLoaded = true
         } catch {
@@ -149,7 +156,7 @@ final class WorkflowDetailStore {
             .ok.body.json.first.map { WorkflowSummary($0.workflow) }
     }
 
-    private func fetchVersions() async throws -> [WorkflowVersionSummary] {
+    private func fetchVersions() async throws -> CollectedList<WorkflowVersionSummary> {
         let client = client
         let workflowID = workflow.id
         return try await CursorPaginator<Components.Schemas.WorkflowVersionWithCursor, WorkflowVersionSummary>(
@@ -164,7 +171,7 @@ final class WorkflowDetailStore {
     }
 
     /// One version's tasks, or every version's when none is known (collapsed by name afterwards).
-    private func fetchTasks(versionID: String?) async throws -> [WorkflowEntry] {
+    private func fetchTasks(versionID: String?) async throws -> CollectedList<WorkflowEntry> {
         let client = client
         let workflowID = workflow.id
         return try await CursorPaginator<Components.Schemas.TaskWithCursor, WorkflowEntry>(
@@ -182,7 +189,7 @@ final class WorkflowDetailStore {
         }.collect()
     }
 
-    private func fetchFlows(versionID: String?) async throws -> [WorkflowEntry] {
+    private func fetchFlows(versionID: String?) async throws -> CollectedList<WorkflowEntry> {
         let client = client
         let workflowID = workflow.id
         return try await CursorPaginator<Components.Schemas.FlowWithCursor, WorkflowEntry>(

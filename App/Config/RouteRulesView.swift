@@ -24,6 +24,9 @@ struct RouteRulesView: View {
                     .font(.footnote)
                     .foregroundStyle(.orange)
             }
+            if let limit = store.truncatedAt {
+                MoreOnRenderNote(limit: limit, noun: "rules", detail: "Adding a rule needs them all, since it goes after the last one.")
+            }
             Section {
                 ForEach(Array(store.sortedRules.enumerated()), id: \.element.id) { position, rule in
                     row(for: rule, at: position)
@@ -41,7 +44,7 @@ struct RouteRulesView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Add Rule", systemImage: "plus") { isAdding = true }
-                    .disabled(store.writeInFlight != nil)
+                    .disabled(store.writeInFlight != nil || !store.canAdd)
             }
         }
         .overlay { emptyOrErrorState }

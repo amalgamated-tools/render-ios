@@ -112,6 +112,27 @@ struct ProjectStoresTests {
         #expect(store.errorMessage?.hasPrefix("Couldn't load Postgres.") == true)
     }
 
+    @Test("a resource list past its limit is named, and the others aren't")
+    func namesTheListThatWasCutShort() async {
+        // Services answer with full pages forever; the rest are short.
+        let pages = FetchCounter()
+        let (client, _) = methodRouted { _, path in
+            if path.hasPrefix("/services") {
+                let page = pages.next()
+                return (200, Fixtures.servicesPage((0..<100).map { (id: "srv-\(page)-\($0)", name: "s\(page)-\($0)") }))
+            }
+            if path.hasPrefix("/postgres") { return (200, Fixtures.postgresPage([("dpg-1", "db")])) }
+            return (200, "[]")
+        }
+        let store = EnvironmentResourcesStore(client: client, ownerID: Fixtures.ownerID, environment: Self.sampleEnvironment())
+
+        await store.load()
+
+        #expect(store.truncatedKinds == ["services"])
+        #expect(store.services.count == EnvironmentResourcesStore.resourceLimit)
+        #expect(store.postgres.map(\.id) == ["dpg-1"])
+    }
+
     // MARK: - Writes
 
     private nonisolated static let environmentJSON = #"{"id":"evm-1","name":"prod","projectId":"prj-1","databasesIds":[],"redisIds":[],"serviceIds":[],"envGroupIds":[],"protectedStatus":"unprotected","networkIsolationEnabled":true}"#

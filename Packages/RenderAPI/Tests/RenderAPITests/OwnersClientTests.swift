@@ -60,7 +60,7 @@ struct OwnersClientTests {
     @Test("listOwners pages and unwraps through CursorPaginator")
     func pagesAndUnwraps() async throws {
         let client = pagingClient(total: 5, pageSize: 2)
-        let owners = try await paginator(for: client, pageSize: 2).collect()
+        let owners = try await paginator(for: client, pageSize: 2).collect().elements
         #expect(owners.map(\.id) == ["own-0", "own-1", "own-2", "own-3", "own-4"])
         #expect(owners.allSatisfy { $0._type == .team })
     }

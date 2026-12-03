@@ -88,18 +88,44 @@ public struct CursorPaginator<Envelope: Sendable, Element: Sendable>: AsyncSeque
     }
 }
 
+/// A collection read up to a limit, and whether that was all of it.
+public struct CollectedList<Element: Sendable>: Sendable {
+    public let elements: [Element]
+    /// False when Render had more past the limit, so `elements` is only the start of the collection.
+    /// A screen showing an incomplete list says so, and anything that needs the whole list (a
+    /// duplicate check, an "is it empty?" check, the next free priority) can't trust it.
+    public let isComplete: Bool
+    /// The limit it was read with.
+    public let limit: Int
+
+    public init(elements: [Element], isComplete: Bool, limit: Int) {
+        self.elements = elements
+        self.isComplete = isComplete
+        self.limit = limit
+    }
+
+    /// The limit when the list stopped before the end, else nil. What a store keeps so its screen
+    /// can say "the first N".
+    public var truncatedAt: Int? { isComplete ? nil : limit }
+}
+
 extension CursorPaginator {
-    /// Collects the whole collection.
+    /// Collects the collection, up to `limit` elements.
     ///
-    /// - Parameter limit: Hard stop on total elements. Defaults to 1000 so a bug upstream — or a
-    ///   workspace with far more resources than expected — can't spin forever.
-    public func collect(limit: Int = 1000) async throws -> [Element] {
+    /// To tell "exactly `limit`" from "more than `limit`", it reads one element past the limit. That
+    /// costs an extra request only when the limit falls on a page boundary.
+    ///
+    /// - Parameter limit: Hard stop on total elements, so a bug upstream — or a workspace with far
+    ///   more resources than expected — can't page forever.
+    public func collect(limit: Int = 1000) async throws -> CollectedList<Element> {
+        precondition(limit > 0, "collect(limit:) needs a positive limit")
         var results: [Element] = []
-        for try await element in self {
+        var iterator = makeAsyncIterator()
+        while let element = try await iterator.next() {
+            if results.count == limit { return CollectedList(elements: results, isComplete: false, limit: limit) }
             results.append(element)
-            if results.count >= limit { break }
         }
-        return results
+        return CollectedList(elements: results, isComplete: true, limit: limit)
     }
 
     /// Fetches a single page and returns the cursor to resume from, for UI that pages on scroll

@@ -23,6 +23,9 @@ struct WorkflowDetailView: View {
                     .font(.footnote)
                     .foregroundStyle(.orange)
             }
+            if let note = MoreOnRenderNote(limit: store.truncatedAt, truncated: store.truncatedLists) {
+                note
+            }
             detailsSection
             runCountsSection
             Section {

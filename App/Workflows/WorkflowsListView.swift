@@ -19,6 +19,9 @@ struct WorkflowsListView: View {
                     .font(.footnote)
                     .foregroundStyle(.orange)
             }
+            if let limit = store.truncatedAt {
+                MoreOnRenderNote(limit: limit, noun: "workflows")
+            }
             Section {
                 ForEach(store.sortedWorkflows) { workflow in
                     NavigationLink {

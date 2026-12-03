@@ -93,6 +93,27 @@ struct ProjectsStoreTests {
         #expect(store.selectedProjectID == nil)
     }
 
+    @Test("a remembered project is kept when the list stops before the end")
+    func keepsSelectionWhenListIsCutShort() async {
+        // Every page is full, so the list only stops at its limit. The remembered project may be
+        // past it, so it isn't dropped.
+        let defaults = makeTestDefaults()
+        defaults.set("prj-far", forKey: "selectedProjectID.\(Fixtures.ownerID)")
+        let pages = FetchCounter()
+        let (client, _) = methodRouted { _, _ in
+            let page = pages.next()
+            return (200, Fixtures.projectsPage((0..<100).map {
+                (id: "prj-\(page)-\($0)", name: "p\(page)-\($0)", environmentIDs: [])
+            }))
+        }
+        let store = ProjectsStore(client: client, ownerID: Fixtures.ownerID, defaults: defaults)
+
+        await store.load()
+
+        #expect(store.truncatedAt != nil)
+        #expect(store.selectedProjectID == "prj-far")
+    }
+
     @Test("a failed load reports the error and still finishes loading")
     func failureIsNonFatal() async throws {
         let (store, _) = store(bodies: [#"{"message":"nope"}"#], status: 500)

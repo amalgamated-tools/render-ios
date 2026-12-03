@@ -56,6 +56,8 @@ struct CustomDomainEntry: Identifiable, Hashable, Sendable {
 @Observable
 final class CustomDomainsStore {
     private(set) var domains: [CustomDomainEntry] = []
+    /// Where the list stopped, when Render has more than it holds.
+    private(set) var truncatedAt: Int?
     private(set) var isLoading = false
     private(set) var errorMessage: String?
     private(set) var writeInFlight: String?
@@ -90,7 +92,9 @@ final class CustomDomainsStore {
         defer { isLoading = false }
 
         do {
-            domains = try await makePaginator().collect()
+            let listed = try await makePaginator().collect()
+            domains = listed.elements
+            truncatedAt = listed.truncatedAt
             errorMessage = nil
         } catch {
             // 406 and 410 get plain sentences here — see `ServiceConfigCatalog`.

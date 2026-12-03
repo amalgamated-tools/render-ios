@@ -20,6 +20,9 @@ struct ProjectsView: View {
                             .font(.subheadline)
                             .foregroundStyle(.orange)
                     }
+                    if let limit = store.truncatedAt {
+                        MoreOnRenderNote(limit: limit, noun: "projects")
+                    }
                     if store.projects.isEmpty, store.errorMessage == nil {
                         ContentUnavailableView(
                             "No Projects",
@@ -109,6 +112,10 @@ struct ProjectDetailView: View {
                 }
                 if store.environments.isEmpty, store.errorMessage == nil {
                     ContentUnavailableView("No Environments", systemImage: "square.stack.3d.up")
+                }
+                if let limit = store.truncatedAt {
+                    MoreOnRenderNote(limit: limit, noun: "environments",
+                                     detail: "Deleting the project needs them all, so do that from the Render Dashboard.")
                 }
                 Section("Environments") {
                     ForEach(store.environments) { environment in
@@ -279,6 +286,9 @@ struct EnvironmentDetailView: View {
                 if store.isEmpty, store.errorMessage == nil {
                     ContentUnavailableView("Nothing Here Yet", systemImage: "square.dashed",
                                            description: Text("This environment has no services, databases or env groups."))
+                }
+                if let note = MoreOnRenderNote(limit: EnvironmentResourcesStore.resourceLimit, truncated: store.truncatedKinds) {
+                    note
                 }
                 resourceSections
                 Section {

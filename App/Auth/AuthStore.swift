@@ -245,7 +245,8 @@ final class AuthStore {
         } unwrap: { (envelope: Components.Schemas.OwnerWithCursor) in
             (envelope, envelope.cursor ?? "")
         }
-        let envelopes = try await paginator.collect()
+        // Nobody belongs to 1000 workspaces, so the picker doesn't carry a "more" note.
+        let envelopes = try await paginator.collect().elements
         return envelopes.compactMap { envelope in
             guard let owner = envelope.owner else { return nil }
             return OwnerSummary(

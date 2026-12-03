@@ -28,6 +28,8 @@ struct HeaderRuleEntry: Identifiable, Hashable, Sendable {
 @Observable
 final class HeaderRulesStore {
     private(set) var rules: [HeaderRuleEntry] = []
+    /// Where the list stopped, when Render has more than it holds.
+    private(set) var truncatedAt: Int?
     private(set) var isLoading = false
     private(set) var errorMessage: String?
     private(set) var writeInFlight: String?
@@ -67,7 +69,9 @@ final class HeaderRulesStore {
         defer { isLoading = false }
 
         do {
-            rules = try await makePaginator().collect()
+            let listed = try await makePaginator().collect()
+            rules = listed.elements
+            truncatedAt = listed.truncatedAt
             errorMessage = nil
         } catch {
             // 406 and 410 get plain sentences here — see `ServiceConfigCatalog`.

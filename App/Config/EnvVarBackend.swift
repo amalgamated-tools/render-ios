@@ -29,7 +29,8 @@ struct EnvVarBackend: Sendable {
     }
 
     let scope: ConfigScope
-    let load: @Sendable () async throws -> [EnvVarEntry]
+    /// A group's set arrives whole, so only a service's can stop short.
+    let load: @Sendable () async throws -> CollectedList<EnvVarEntry>
     let save: @Sendable (_ key: String, _ value: String) async throws -> WriteOutcome
     let delete: @Sendable (_ key: String) async throws -> Void
 }
@@ -82,11 +83,12 @@ extension EnvVarBackend {
         EnvVarBackend(
             scope: .envGroup(linkedServiceCount: linkedServiceCount),
             load: {
-                try await client.api
+                let entries = try await client.api
                     .retrieveEnvGroup(path: .init(envGroupId: groupID))
                     .ok.body.json
                     .value2.envVars
                     .map(EnvVarEntry.init)
+                return CollectedList(elements: entries, isComplete: true, limit: entries.count)
             },
             save: { key, value in
                 let group = try await client.api.updateEnvGroupEnvVar(

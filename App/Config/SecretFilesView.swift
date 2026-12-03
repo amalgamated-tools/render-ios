@@ -30,6 +30,9 @@ struct SecretFilesView: View {
                     .font(.footnote)
                     .foregroundStyle(.orange)
             }
+            if let limit = store.truncatedAt {
+                MoreOnRenderNote(limit: limit, noun: "secret files")
+            }
             ForEach(store.sortedFiles) { file in
                 NavigationLink {
                     SecretFileEditor(file: file, store: store)
@@ -190,6 +193,12 @@ struct SecretFileEditor: View {
                 Label(problem, systemImage: "exclamationmark.triangle")
                     .font(.footnote)
                     .foregroundStyle(.orange)
+            } else if isNew, let limit = store.truncatedAt, !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                // The duplicate check above only sees the files that loaded.
+                Label("Only the first \(limit.formatted()) secret files loaded, so the app can't tell whether this name exists. If it does, saving replaces it.",
+                      systemImage: "info.circle")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
         }
         .navigationTitle(isNew ? "Add Secret File" : (file?.name ?? ""))

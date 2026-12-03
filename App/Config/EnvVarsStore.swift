@@ -38,6 +38,8 @@ struct EnvVarEntry: Identifiable, Hashable, Sendable {
 @Observable
 final class EnvVarsStore {
     private(set) var entries: [EnvVarEntry] = []
+    /// Where the list stopped, when Render has more than it holds.
+    private(set) var truncatedAt: Int?
     private(set) var isLoading = false
     /// Set when the list itself couldn't be read — the screen has nothing to show.
     private(set) var errorMessage: String?
@@ -105,7 +107,9 @@ final class EnvVarsStore {
         defer { isLoading = false }
 
         do {
-            entries = try await backend.load()
+            let listed = try await backend.load()
+            entries = listed.elements
+            truncatedAt = listed.truncatedAt
             errorMessage = nil
         } catch {
             // Keep whatever is already on screen: a failed refresh is a reason to say so, not a

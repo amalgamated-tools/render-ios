@@ -33,6 +33,9 @@ struct EnvVarsView: View {
                     .font(.footnote)
                     .foregroundStyle(.orange)
             }
+            if let limit = store.truncatedAt {
+                MoreOnRenderNote(limit: limit, noun: "variables")
+            }
             ForEach(store.visibleEntries) { entry in
                 row(for: entry)
             }
@@ -235,6 +238,12 @@ struct EnvVarEditor: View {
                     Label(problem, systemImage: "exclamationmark.triangle")
                         .font(.footnote)
                         .foregroundStyle(.orange)
+                } else if isNew, let limit = store.truncatedAt, !key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    // The duplicate check above only sees the variables that loaded.
+                    Label("Only the first \(limit.formatted()) variables loaded, so the app can't tell whether this key exists. If it does, saving replaces its value.",
+                          systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
             }
             .navigationTitle(isNew ? "Add Variable" : key)
