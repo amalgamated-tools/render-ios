@@ -243,6 +243,27 @@ struct RouteRulesStoreTests {
         #expect(!transport.requests.contains { $0.method == .post })
     }
 
+    @Test("before any load, or after a first load fails, the store won't add a rule")
+    func refusesToAddWithoutALoadedList() async {
+        // With no rules held, the new rule would get priority 1 and run ahead of every real rule.
+        let (client, transport) = methodRouted { method, _ in
+            method == .post
+                ? (201, Fixtures.route(id: "rt-new", type: "redirect", source: "/x", destination: "/y", priority: 1))
+                : (500, #"{"message":"boom"}"#)
+        }
+        let store = RouteRulesStore(client: client, serviceID: "srv-1")
+
+        #expect(!store.canAdd)
+        #expect(await !store.add(type: .redirect, source: "/x", destination: "/y"))
+
+        await store.load()
+
+        #expect(store.errorMessage != nil)
+        #expect(!store.canAdd)
+        #expect(await !store.add(type: .redirect, source: "/x", destination: "/y"))
+        #expect(!transport.requests.contains { $0.method == .post })
+    }
+
     @Test("a complete list allows adding")
     func completeListAllowsAdding() async {
         let (client, _) = methodRouted { _, _ in

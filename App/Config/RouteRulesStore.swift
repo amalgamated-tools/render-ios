@@ -59,9 +59,15 @@ final class RouteRulesStore {
         self.pageSize = pageSize
     }
 
+    /// Set by a load that read every rule. Stays false before the first load, after a first load
+    /// that failed, and when the list stopped at its limit. A failed refresh keeps the last value,
+    /// since the rules on screen are still that complete list.
+    private var hasCompleteList = false
+
     /// Whether a rule can be added: only once every rule has loaded, since the new one's priority
-    /// comes after the highest.
-    var canAdd: Bool { truncatedAt == nil }
+    /// comes after the highest. With no rules loaded it would get priority 1 and run first. Off
+    /// while a load is running, since the list is about to change.
+    var canAdd: Bool { hasCompleteList && !isLoading }
 
     /// Evaluation order: lowest priority number first, which is the order the service applies them in.
     var sortedRules: [RouteRuleEntry] {
@@ -79,6 +85,7 @@ final class RouteRulesStore {
             let listed = try await makePaginator().collect()
             rules = listed.elements
             truncatedAt = listed.truncatedAt
+            hasCompleteList = listed.isComplete
             errorMessage = nil
         } catch {
             // 406 and 410 get plain sentences here — see `ServiceConfigCatalog`.
