@@ -23,7 +23,8 @@ fi
 
 SIMULATOR="${SIMULATOR:-iPhone 17 Pro}"
 # test-destination.sh picks the simulator by UDID, so its runtime matches the SDK.
-DEVICE=$(Scripts/test-destination.sh "$SIMULATOR" | sed -n 's/.*id=\([0-9A-F-]*\).*/\1/p')
+# It prints its own error when it finds nothing; `|| true` keeps set -e from skipping the one below.
+DEVICE=$(Scripts/test-destination.sh "$SIMULATOR" | sed -n 's/.*id=\([0-9A-F-]*\).*/\1/p' || true)
 if [ -z "$DEVICE" ]; then
   echo "!!! No simulator found for \"$SIMULATOR\"." >&2
   exit 1

@@ -31,6 +31,20 @@ final class NewDiskStore {
     var trimmedMountPath: String { mountPath.trimmingCharacters(in: .whitespacesAndNewlines) }
     var sizeGB: Int? { Int(sizeText.trimmingCharacters(in: .whitespaces)) }
 
+    /// Exact mount paths Render refuses (render.com/docs/disks#disallowed-mount-paths). A
+    /// subdirectory of any of them is fine.
+    static let disallowedMountPaths: Set<String> = [
+        "/", "/opt", "/opt/render", "/opt/render/project", "/opt/render/project/src",
+        "/home", "/home/render", "/etc", "/etc/secrets",
+    ]
+
+    /// Whether the path is one of ``disallowedMountPaths``, ignoring trailing slashes.
+    static func isDisallowedMountPath(_ path: String) -> Bool {
+        var normalized = Substring(path)
+        while normalized.count > 1, normalized.hasSuffix("/") { normalized = normalized.dropLast() }
+        return disallowedMountPaths.contains(String(normalized))
+    }
+
     /// Why the form can't be sent yet, or nil if it can.
     var validationMessage: String? {
         if trimmedName.isEmpty { return "Enter a name." }
@@ -38,6 +52,9 @@ final class NewDiskStore {
         if sizeGB < 1 { return "A disk must be at least 1 GB." }
         if trimmedMountPath.isEmpty { return "Enter a mount path." }
         if !trimmedMountPath.hasPrefix("/") { return "The mount path must start with /." }
+        if Self.isDisallowedMountPath(trimmedMountPath) {
+            return "Render doesn't allow a disk at \(trimmedMountPath). Use a folder inside it, e.g. \(trimmedMountPath == "/" ? "" : trimmedMountPath)/data."
+        }
         return nil
     }
 

@@ -380,6 +380,23 @@ struct NewDiskStoreTests {
         #expect(store.validationMessage == nil)
     }
 
+    @Test("mount paths Render forbids are refused, but folders inside them are fine",
+          arguments: ["/", "/etc", "/etc/", "/etc/secrets", "/home", "/home/render//", "/opt", "/opt/render", "/opt/render/project", "/opt/render/project/src"])
+    func disallowedMountPath(path: String) {
+        let store = store(recorder: Recorder()) { _, _ in (500, "{}") }
+        store.name = "data"
+        store.mountPath = path
+        #expect(store.validationMessage?.hasPrefix("Render doesn't allow a disk at") == true)
+    }
+
+    @Test("folders inside forbidden paths are allowed", arguments: ["/data", "/etc/data", "/opt/render/project/src/uploads", "/homes"])
+    func allowedMountPath(path: String) {
+        let store = store(recorder: Recorder()) { _, _ in (500, "{}") }
+        store.name = "data"
+        store.mountPath = path
+        #expect(store.validationMessage == nil)
+    }
+
     @Test("the form says what's wrong once it's been touched, but not when it first opens")
     func formHint() {
         let store = store(recorder: Recorder()) { _, _ in (500, "{}") }

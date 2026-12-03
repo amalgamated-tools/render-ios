@@ -19,7 +19,8 @@ udid_for() {
 
 UDID=$(udid_for "$PREFERRED")
 if [ -z "$UDID" ]; then
-  FALLBACK=$(grep -oE '^    iPhone [^(]*' <<<"$DEVICES" | sed 's/ *$//;s/^ *//' | tail -1)
+  # `|| true`: with pipefail, grep finding nothing would end the script before the message below.
+  FALLBACK=$(grep -oE '^    iPhone [^(]*' <<<"$DEVICES" | sed 's/ *$//;s/^ *//' | tail -1 || true)
   if [ -z "$FALLBACK" ]; then
     echo "!!! No available iPhone simulator to run tests on" >&2
     exit 1
