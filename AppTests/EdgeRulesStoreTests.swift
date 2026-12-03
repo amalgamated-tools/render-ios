@@ -221,6 +221,39 @@ struct RouteRulesStoreTests {
         #expect(transport.requests.last?.method == .get)
         #expect(store.sortedRules.map(\.id) == ["rt-1", "rt-2"])
     }
+
+    @Test("past the list limit, the store says so and won't add a rule")
+    func refusesToAddPastTheLimit() async {
+        // Every page is full, so the list only stops at its limit. A rule past it may hold the
+        // highest priority, so a new rule's priority can't be worked out.
+        let pages = FetchCounter()
+        let (client, transport) = methodRouted { method, _ in
+            if method == .post { return (201, Fixtures.route(id: "rt-new", type: "redirect", source: "/x", destination: "/y", priority: 9999)) }
+            let page = pages.next()
+            return (200, Fixtures.routesPage((0..<2).map {
+                (id: "rt-\(page)-\($0)", type: "redirect", source: "/a\(page)-\($0)", destination: "/b", priority: page * 2 + $0)
+            }))
+        }
+        let store = RouteRulesStore(client: client, serviceID: "srv-1", pageSize: 2)
+        await store.load()
+
+        #expect(store.truncatedAt != nil)
+        #expect(!store.canAdd)
+        #expect(await !store.add(type: .redirect, source: "/x", destination: "/y"))
+        #expect(!transport.requests.contains { $0.method == .post })
+    }
+
+    @Test("a complete list allows adding")
+    func completeListAllowsAdding() async {
+        let (client, _) = methodRouted { _, _ in
+            (200, Fixtures.routesPage([(id: "rt-1", type: "redirect", source: "/a", destination: "/b", priority: 1)]))
+        }
+        let store = RouteRulesStore(client: client, serviceID: "srv-1", pageSize: 2)
+        await store.load()
+
+        #expect(store.truncatedAt == nil)
+        #expect(store.canAdd)
+    }
 }
 
 @Suite("ServiceConfigCatalog")

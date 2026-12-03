@@ -158,14 +158,22 @@ struct TaskRunDetailView: View {
 
     @ViewBuilder
     private var childRuns: some View {
-        if !store.children.isEmpty {
-            Section("Runs It Started (\(store.children.count))") {
+        if !store.children.isEmpty || store.childrenMayBeMissing {
+            Section {
                 ForEach(store.children) { child in
                     NavigationLink {
                         TaskRunDetailView(client: client, runID: child.id)
                     } label: {
                         TaskRunRow(run: child, taskName: child.taskID)
                     }
+                }
+            } header: {
+                Text(store.childrenMayBeMissing ? "Runs It Started" : "Runs It Started (\(store.children.count))")
+            } footer: {
+                if store.childrenMayBeMissing {
+                    // The family is read whole and filtered after, so a cut-off family can drop children.
+                    MoreOnRenderNote(limit: TaskRunDetailStore.familyLimit, noun: "runs in this run's family",
+                                     detail: "Some runs it started may be missing.")
                 }
             }
         }

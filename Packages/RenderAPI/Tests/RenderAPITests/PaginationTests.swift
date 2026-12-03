@@ -38,7 +38,7 @@ struct PaginationTests {
     @Test("a short final page ends iteration")
     func shortPageTerminates() async throws {
         let source = Source(total: 7)
-        let all = try await paginator(over: source, pageSize: 3).collect()
+        let all = try await paginator(over: source, pageSize: 3).collect().elements
         #expect(all == Array(0..<7))
         // 3 + 3 + 1: the short third page ends it, so there is no wasted fourth request.
         #expect(await source.requestedCursors == [nil, "2", "5"])
@@ -49,7 +49,7 @@ struct PaginationTests {
     @Test("an exact multiple of pageSize requires one extra empty page")
     func exactMultipleTerminates() async throws {
         let source = Source(total: 6)
-        let all = try await paginator(over: source, pageSize: 3).collect()
+        let all = try await paginator(over: source, pageSize: 3).collect().elements
         #expect(all == Array(0..<6))
         #expect(await source.requestedCursors == [nil, "2", "5"])
     }
@@ -57,7 +57,7 @@ struct PaginationTests {
     @Test("an empty collection yields nothing")
     func emptyCollection() async throws {
         let source = Source(total: 0)
-        let all = try await paginator(over: source, pageSize: 3).collect()
+        let all = try await paginator(over: source, pageSize: 3).collect().elements
         #expect(all.isEmpty)
         #expect(await source.requestedCursors == [nil])
     }
@@ -65,16 +65,39 @@ struct PaginationTests {
     @Test("a single page shorter than the limit makes exactly one request")
     func singlePage() async throws {
         let source = Source(total: 2)
-        let all = try await paginator(over: source, pageSize: 50).collect()
+        let all = try await paginator(over: source, pageSize: 50).collect().elements
         #expect(all == [0, 1])
         #expect(await source.requestedCursors == [nil])
     }
 
-    @Test("collect(limit:) stops early")
+    @Test("collect(limit:) stops early and says the list is incomplete")
     func collectRespectsLimit() async throws {
         let source = Source(total: 1000)
         let all = try await paginator(over: source, pageSize: 10).collect(limit: 25)
-        #expect(all.count == 25)
+        #expect(all.elements == Array(0..<25))
+        #expect(!all.isComplete)
+        // The 26th element was already in the third page, so no fourth request.
+        #expect(await source.requestedCursors == [nil, "9", "19"])
+    }
+
+    @Test("a limit on a page boundary fetches one more page to check for more")
+    func collectLimitOnPageBoundary() async throws {
+        let more = try await paginator(over: Source(total: 21), pageSize: 10).collect(limit: 20)
+        #expect(more.elements.count == 20)
+        #expect(!more.isComplete)
+
+        let exact = Source(total: 20)
+        let all = try await paginator(over: exact, pageSize: 10).collect(limit: 20)
+        #expect(all.elements.count == 20)
+        #expect(all.isComplete)
+        #expect(await exact.requestedCursors == [nil, "9", "19"])
+    }
+
+    @Test("a collection that ends under the limit is complete")
+    func collectUnderLimitIsComplete() async throws {
+        let all = try await paginator(over: Source(total: 7), pageSize: 3).collect(limit: 8)
+        #expect(all.elements == Array(0..<7))
+        #expect(all.isComplete)
     }
 
     @Test("firstPage returns a resumable cursor, and nil at the end")

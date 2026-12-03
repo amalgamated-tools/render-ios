@@ -24,6 +24,9 @@ struct BlueprintsView: View {
                             .font(.subheadline)
                             .foregroundStyle(.orange)
                     }
+                    if let limit = store.truncatedAt {
+                        MoreOnRenderNote(limit: limit, noun: "Blueprints")
+                    }
                     if store.blueprints.isEmpty, store.errorMessage == nil {
                         ContentUnavailableView(
                             "No Blueprints",

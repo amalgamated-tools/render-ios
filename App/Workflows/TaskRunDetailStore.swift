@@ -13,6 +13,8 @@ final class TaskRunDetailStore {
     private(set) var run: TaskRunDetail?
     /// Runs this one started itself, such as `add_squares` running `square` twice.
     private(set) var children: [TaskRunSummary] = []
+    /// Set when the family stopped at `familyLimit`, so `children` may be missing some.
+    private(set) var childrenMayBeMissing = false
     /// The run's task by name. Nil until looked up, or if the lookup failed; the screen shows the ID.
     private(set) var taskName: String?
     private(set) var isLoading = false
@@ -77,7 +79,8 @@ final class TaskRunDetailStore {
             (TaskRunSummary(element.taskRun), element.cursor)
         }
         if let related = try? await family.collect(limit: Self.familyLimit) {
-            children = related
+            childrenMayBeMissing = !related.isComplete
+            children = related.elements
                 .filter { $0.parentID == id }
                 .sorted(by: TaskRunsStore.newestFirst)
         }

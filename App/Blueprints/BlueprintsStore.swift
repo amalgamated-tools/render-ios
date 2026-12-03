@@ -196,6 +196,8 @@ enum BlueprintDisplay {
 final class BlueprintsStore {
     /// Sorted by name.
     private(set) var blueprints: [Blueprint] = []
+    /// Where the list stopped, when Render has more than it holds.
+    private(set) var truncatedAt: Int?
     private(set) var hasLoaded = false
     private(set) var errorMessage: String?
     /// Reports a disconnect made on the detail screen.
@@ -226,7 +228,8 @@ final class BlueprintsStore {
             }
             let listed = try await paginator.collect(limit: 500)
             guard current == generation else { return }
-            blueprints = listed.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            truncatedAt = listed.truncatedAt
+            blueprints = listed.elements.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             errorMessage = nil
         } catch {
             guard current == generation else { return }

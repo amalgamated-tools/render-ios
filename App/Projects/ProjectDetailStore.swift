@@ -63,6 +63,8 @@ struct ProjectActionResult: Identifiable, ActionOutcome {
 final class ProjectDetailStore {
     /// Sorted by name.
     private(set) var environments: [EnvironmentSummary] = []
+    /// Where the environment list stopped, when the project has more.
+    private(set) var truncatedAt: Int?
     private(set) var hasLoaded = false
     private(set) var errorMessage: String?
 
@@ -185,7 +187,7 @@ final class ProjectDetailStore {
         isSaving = true
         actionResult = nil
         defer { isSaving = false }
-        let current: [EnvironmentSummary]
+        let current: CollectedList<EnvironmentSummary>
         do {
             current = try await fetchEnvironments()
         } catch {
@@ -194,9 +196,10 @@ final class ProjectDetailStore {
         }
         // Anything loading now is older than this.
         generation += 1
-        show(current)
-        // The list stops at the limit, so an occupied environment past it would go unseen.
-        guard current.count < Self.environmentLimit else {
+        truncatedAt = current.truncatedAt
+        show(current.elements)
+        // An occupied environment past where the list stopped would go unseen.
+        guard current.isComplete else {
             actionResult = ProjectActionResult(
                 message: "This project has too many environments for the app to check that they're all empty. Delete it from the Render Dashboard.",
                 isFailure: true
@@ -222,7 +225,8 @@ final class ProjectDetailStore {
             // Render may have deleted some environments before refusing, so show what's left.
             if let remaining = try? await fetchEnvironments() {
                 generation += 1
-                show(remaining)
+                truncatedAt = remaining.truncatedAt
+                show(remaining.elements)
                 setEnvironmentIDs(environments.map(\.id))
             }
             return false
@@ -249,15 +253,16 @@ final class ProjectDetailStore {
         createdSinceLoad = []
         deletedSinceLoad = []
         do {
-            let listed = try await fetchEnvironments()
+            let collected = try await fetchEnvironments()
             guard current == generation else { return }
-            var merged = listed
+            var merged = collected.elements
                 .filter { !deletedSinceLoad.contains($0.id) }
                 .map { changedSinceLoad[$0.id] ?? $0 }
             // Created entries get the same overrides: one may have been renamed or deleted since.
             merged += createdSinceLoad
                 .filter { created in !deletedSinceLoad.contains(created.id) && !merged.contains { $0.id == created.id } }
                 .map { changedSinceLoad[$0.id] ?? $0 }
+            truncatedAt = collected.truncatedAt
             show(merged)
             changedSinceLoad = [:]
             createdSinceLoad = []
@@ -270,11 +275,11 @@ final class ProjectDetailStore {
         hasLoaded = true
     }
 
-    /// Where an environment list stops. `deleteProject` refuses at this size, because the list
-    /// may be incomplete.
+    /// Where an environment list stops. `deleteProject` refuses when there are more, because it
+    /// can't see whether they're empty.
     static let environmentLimit = 500
 
-    private func fetchEnvironments() async throws -> [EnvironmentSummary] {
+    private func fetchEnvironments() async throws -> CollectedList<EnvironmentSummary> {
         let client = client
         let projectID = project.id
         return try await CursorPaginator(pageSize: 100) { cursor, limit in
@@ -310,6 +315,8 @@ final class EnvironmentResourcesStore {
     private(set) var postgres: [PostgresSummary] = []
     private(set) var keyValues: [KeyValueSummary] = []
     private(set) var envGroups: [EnvGroupSummary] = []
+    /// The kinds whose list stopped at `resourceLimit`, in the order the screen shows them.
+    private(set) var truncatedKinds: [String] = []
     private(set) var hasLoaded = false
     private(set) var errorMessage: String?
 
@@ -386,6 +393,9 @@ final class EnvironmentResourcesStore {
         return true
     }
 
+    /// Where each kind's list stops.
+    static let resourceLimit = 500
+
     func load() async {
         guard !isDeleted else { return }
         generation += 1
@@ -402,7 +412,7 @@ final class EnvironmentResourcesStore {
                     .ok.body.json
             } unwrap: { envelope in
                 (ServiceSummary(envelope.service), envelope.cursor)
-            }.collect(limit: 500)
+            }.collect(limit: Self.resourceLimit)
         }
         async let postgresResult = Self.attempt {
             try await CursorPaginator(pageSize: 100) { cursor, limit in
@@ -412,7 +422,7 @@ final class EnvironmentResourcesStore {
                     .ok.body.json
             } unwrap: { envelope in
                 (PostgresSummary(envelope.postgres), envelope.cursor)
-            }.collect(limit: 500)
+            }.collect(limit: Self.resourceLimit)
         }
         async let keyValueResult = Self.attempt {
             try await CursorPaginator(pageSize: 100) { cursor, limit in
@@ -422,7 +432,7 @@ final class EnvironmentResourcesStore {
                     .ok.body.json
             } unwrap: { envelope in
                 (KeyValueSummary(envelope.keyValue), envelope.cursor)
-            }.collect(limit: 500)
+            }.collect(limit: Self.resourceLimit)
         }
         async let envGroupsResult = Self.attempt {
             try await CursorPaginator(pageSize: 100) { cursor, limit in
@@ -432,7 +442,7 @@ final class EnvironmentResourcesStore {
                     .ok.body.json
             } unwrap: { envelope in
                 (EnvGroupSummary(envelope.envGroup), envelope.cursor)
-            }.collect(limit: 500)
+            }.collect(limit: Self.resourceLimit)
         }
 
         let (loadedServices, loadedPostgres, loadedKeyValues, loadedEnvGroups) =
@@ -441,10 +451,13 @@ final class EnvironmentResourcesStore {
 
         var failed: [String] = []
         var firstError: Error?
-        func apply<T>(_ result: Result<[T], Error>, name: String, sort: (T, T) -> Bool, into keyPath: ReferenceWritableKeyPath<EnvironmentResourcesStore, [T]>) {
+        // A kind that failed keeps its last list, so it keeps whether that list was cut short too.
+        var truncated = Set(truncatedKinds)
+        func apply<T>(_ result: Result<CollectedList<T>, Error>, name: String, sort: (T, T) -> Bool, into keyPath: ReferenceWritableKeyPath<EnvironmentResourcesStore, [T]>) {
             switch result {
             case .success(let items):
-                self[keyPath: keyPath] = items.sorted(by: sort)
+                self[keyPath: keyPath] = items.elements.sorted(by: sort)
+                if items.isComplete { truncated.remove(name) } else { truncated.insert(name) }
             case .failure(let error):
                 failed.append(name)
                 if firstError == nil { firstError = error }
@@ -454,6 +467,7 @@ final class EnvironmentResourcesStore {
         apply(loadedPostgres, name: "Postgres", sort: { Self.byName($0.name, $1.name) }, into: \.postgres)
         apply(loadedKeyValues, name: "Key Value", sort: { Self.byName($0.name, $1.name) }, into: \.keyValues)
         apply(loadedEnvGroups, name: "env groups", sort: { Self.byName($0.name, $1.name) }, into: \.envGroups)
+        truncatedKinds = ["services", "Postgres", "Key Value", "env groups"].filter(truncated.contains)
 
         if let firstError {
             let reason = RenderError.wrapping(firstError).errorDescription ?? "Something went wrong."
@@ -554,8 +568,8 @@ final class EnvironmentResourcesStore {
     }
 
     private nonisolated static func attempt<T: Sendable>(
-        _ work: @Sendable () async throws -> [T]
-    ) async -> Result<[T], Error> {
+        _ work: @Sendable () async throws -> CollectedList<T>
+    ) async -> Result<CollectedList<T>, Error> {
         do { return .success(try await work()) } catch { return .failure(error) }
     }
 

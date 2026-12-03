@@ -21,6 +21,9 @@ struct CustomDomainsView: View {
                     .font(.footnote)
                     .foregroundStyle(.orange)
             }
+            if let limit = store.truncatedAt {
+                MoreOnRenderNote(limit: limit, noun: "domains")
+            }
             ForEach(store.sortedDomains) { domain in
                 row(for: domain)
             }

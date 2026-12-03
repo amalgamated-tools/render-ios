@@ -52,6 +52,8 @@ struct WorkflowSummary: Identifiable, Hashable, Sendable {
 @Observable
 final class WorkflowsStore {
     private(set) var workflows: [WorkflowSummary] = []
+    /// Where the list stopped, when Render has more than it holds.
+    private(set) var truncatedAt: Int?
     private(set) var isLoading = false
     private(set) var hasLoaded = false
     private(set) var errorMessage: String?
@@ -77,7 +79,9 @@ final class WorkflowsStore {
         defer { isLoading = false }
 
         do {
-            workflows = try await makePaginator().collect()
+            let listed = try await makePaginator().collect()
+            workflows = listed.elements
+            truncatedAt = listed.truncatedAt
             errorMessage = nil
             hasLoaded = true
         } catch {

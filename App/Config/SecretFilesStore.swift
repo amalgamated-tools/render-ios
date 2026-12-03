@@ -43,6 +43,8 @@ struct SecretFileEntry: Identifiable, Hashable, Sendable {
 @Observable
 final class SecretFilesStore {
     private(set) var files: [SecretFileEntry] = []
+    /// Where the list stopped, when Render has more than it holds.
+    private(set) var truncatedAt: Int?
     private(set) var isLoading = false
     private(set) var errorMessage: String?
     private(set) var writeInFlight: String?
@@ -85,7 +87,9 @@ final class SecretFilesStore {
         defer { isLoading = false }
 
         do {
-            files = try await backend.load()
+            let listed = try await backend.load()
+            files = listed.elements
+            truncatedAt = listed.truncatedAt
             errorMessage = nil
         } catch {
             errorMessage = RenderError.wrapping(error).errorDescription
