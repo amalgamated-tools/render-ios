@@ -94,7 +94,9 @@ final class DedicatedIPsStore {
                 .listDedicatedIps(query: .init(ownerId: ownerID))
                 .ok.body.json
             let names = await Self.environmentNames(for: Set(listed.flatMap(\.environmentIds)), client: client)
-            guard current == generation else { return }
+            // A cancelled lookup returns nil like a missing environment, so a load cancelled here
+            // would save IDs in place of names. Keep what's on screen instead.
+            guard !Task.isCancelled, current == generation else { return }
             sets = listed
                 .map { item in
                     DedicatedIPSet(

@@ -1,4 +1,6 @@
 import Foundation
+import HTTPTypes
+import OpenAPIRuntime
 import RenderAPI
 import RenderAPITestSupport
 import Testing
@@ -109,6 +111,34 @@ struct RegistryAndIPStoresTests {
         #expect(oregon?.addresses == ["203.0.113.4"])
         #expect(oregon?.environments.map(\.displayName) == ["production", "evm-gone"])
         #expect(transport.requests.first?.path?.contains("ownerId=tea-1") == true)
+    }
+
+    @Test("a load cancelled while naming environments keeps nothing")
+    func ipSetsCancelledDuringNames() async throws {
+        let transport = StubTransport { request, _, _ in
+            var response = HTTPResponse(status: .ok)
+            response.headerFields = [.contentType: "application/json"]
+            if request.path?.hasPrefix("/environments/") == true {
+                try await Task.sleep(for: .seconds(30))
+            }
+            let list = "[" + Self.ipSetJSON(id: "dip-o", name: "egress", region: "oregon", status: "RUNNING", environments: ["evm-1"]) + "]"
+            return (response, HTTPBody(list))
+        }
+        let client = RenderClient(
+            apiKeyProvider: StaticAPIKeyProvider("test-key"), retryPolicy: .none, transport: transport
+        )
+        let store = DedicatedIPsStore(client: client, ownerID: "tea-1")
+
+        let load = Task { await store.load() }
+        while !transport.requests.contains(where: { $0.path?.hasPrefix("/environments/") == true }) {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        load.cancel()
+        await load.value
+
+        #expect(store.sets.isEmpty, "no sets saved with IDs in place of names")
+        #expect(!store.hasLoaded)
+        #expect(store.errorMessage == nil)
     }
 
     @Test("a failed IP set load shows an error")
