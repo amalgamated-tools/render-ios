@@ -81,9 +81,13 @@ final class ProjectsStore {
     /// Identifies the current scope for the scoped lists' `.id`. It changes when the selected
     /// project gains or loses an environment, not only when another project is picked, so those
     /// lists rebuild their stores with the new filter.
+    ///
+    /// A remembered project missing from a cut-off list has no filter, so the lists show the whole
+    /// workspace and get the unscoped key. Giving it the project's key would match a loaded project
+    /// with no environments, whose lists show nothing, and the lists wouldn't rebuild between them.
     var selectedScopeKey: String {
-        guard let selectedProjectID else { return "" }
-        return ([selectedProjectID] + (selectedEnvironmentIDs ?? [])).joined(separator: ",")
+        guard let selectedProjectID, let selectedEnvironmentIDs else { return "" }
+        return ([selectedProjectID] + selectedEnvironmentIDs).joined(separator: ",")
     }
 
     /// Loads every project for the owner. A failure is non-fatal: the projects already shown stay.

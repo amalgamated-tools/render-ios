@@ -110,6 +110,25 @@ struct ProjectLifecycleTests {
         #expect(store.selectedScopeKey == afterAdd)
     }
 
+    @Test("a remembered project missing from the list gets the unscoped key, unlike one with no environments")
+    func scopeKeySeparatesUnresolvedFromEmpty() async {
+        // Loaded with no environments: the lists filter to nothing, under the project's key.
+        let (emptyClient, _) = recordingClient { _, _ in (200, Fixtures.projectsPage([("prj-1", "shop", [])])) }
+        let loaded = ProjectsStore(client: emptyClient, ownerID: Fixtures.ownerID, defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        await loaded.load()
+        loaded.selectedProjectID = "prj-1"
+        #expect(loaded.selectedEnvironmentIDs == [])
+        #expect(loaded.selectedScopeKey == "prj-1")
+
+        // Not in the list: no filter, so the lists show the workspace and must use its key.
+        let (otherClient, _) = recordingClient { _, _ in (200, Fixtures.projectsPage([("prj-2", "blog", ["evm-2"])])) }
+        let unresolved = ProjectsStore(client: otherClient, ownerID: Fixtures.ownerID, defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        await unresolved.load()
+        unresolved.selectedProjectID = "prj-1"
+        #expect(unresolved.selectedEnvironmentIDs == nil)
+        #expect(unresolved.selectedScopeKey == "")
+    }
+
     /// A `ProjectsStore` whose project list requests wait on `gate` once `reloading` is set, and
     /// then answer with `reloadPage`: what Render listed before the change the test makes meanwhile.
     private func heldReloadStore(
