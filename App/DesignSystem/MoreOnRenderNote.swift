@@ -10,10 +10,13 @@ struct MoreOnRenderNote: View {
     let noun: String
     /// A further sentence, for a screen that can't do something because of the missing items.
     var detail: String?
+    /// False when the list can't tell a full last page from more items, as with a list Render
+    /// won't page past. The note then says Render may have more, rather than that it does.
+    var isCertain = true
 
     var body: some View {
         Label {
-            Text(["Showing only the first \(limit.formatted()) \(noun). Render has more, which the app doesn't list.", detail]
+            Text(["Showing only the first \(limit.formatted()) \(noun).", more, detail]
                 .compactMap(\.self).joined(separator: " "))
         } icon: {
             Image(systemName: "info.circle")
@@ -21,6 +24,10 @@ struct MoreOnRenderNote: View {
         .font(.footnote)
         .foregroundStyle(.secondary)
         .accessibilityIdentifier("moreOnRenderNote")
+    }
+
+    private var more: String {
+        isCertain ? "Render has more, which the app doesn't list." : "Render may have more, which the app can't list."
     }
 }
 

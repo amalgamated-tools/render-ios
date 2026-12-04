@@ -102,6 +102,10 @@ echo "==> Letting blueprint statuses, sync states and resource types be any stri
 # history or blueprint. See the script.
 python3 "$REPO_ROOT/Scripts/blueprint-quirks.py" "$SPEC"
 
+echo "==> Letting registry credential types and dedicated IP statuses and regions be any string"
+# Closed enums in the spec; one value Render adds later would fail the whole list. See the script.
+python3 "$REPO_ROOT/Scripts/registry-ip-quirks.py" "$SPEC"
+
 echo "==> Fixing numeric query parameter types"
 # The spec types every numeric query parameter as `number`, which the generator maps to Double or
 # Float — and Render accepts neither serialization: it rejects `resolutionSeconds=60.0` outright, and
