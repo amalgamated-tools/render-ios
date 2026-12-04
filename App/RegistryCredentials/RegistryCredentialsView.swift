@@ -19,7 +19,9 @@ struct RegistryCredentialsView: View {
                         .foregroundStyle(.orange)
                 }
                 if store.mayHaveMore {
-                    MoreOnRenderNote(limit: RegistryCredentialsStore.limit, noun: "registry credentials")
+                    MoreOnRenderNote(
+                        limit: RegistryCredentialsStore.limit, noun: "registry credentials", isCertain: false
+                    )
                 }
                 if store.credentials.isEmpty, store.errorMessage == nil {
                     ContentUnavailableView(
