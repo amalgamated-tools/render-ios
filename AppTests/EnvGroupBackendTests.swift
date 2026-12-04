@@ -142,4 +142,44 @@ struct EnvGroupBackendTests {
         // Nothing to read the stored value out of, so what was sent is what's shown.
         #expect(store.files.first?.content == "content")
     }
+
+    @Test("a group whose lists Render leaves out says the key can't read them, not that it has none")
+    func missingListsAreAPermissionError() async {
+        // Render omits envVars and secretFiles when the key can't read the group's secret values.
+        let (client, _) = RenderClient.routed { _ in (200, Fixtures.envGroupMeta(id: "evg-1", name: "shared", links: [])) }
+        let vars = EnvVarsStore(backend: .envGroup(client: client, groupID: "evg-1", linkedServiceCount: 1))
+        let files = SecretFilesStore(backend: .envGroup(client: client, groupID: "evg-1", linkedServiceCount: 1))
+
+        await vars.load()
+        await files.load()
+
+        #expect(vars.entries.isEmpty)
+        #expect(vars.errorMessage == "You don't have permission to read this group's environment variables.")
+        #expect(files.files.isEmpty)
+        #expect(files.errorMessage == "You don't have permission to read this group's secret files.")
+    }
+
+    @Test("a group write answered without the lists still succeeds, showing what was sent")
+    func writeWithoutListsKeepsTheEntry() async {
+        let (client, _) = RenderClient.routed { path in
+            path.contains("/env-vars/") || path.contains("/secret-files/")
+                ? (200, Fixtures.envGroupMeta(id: "evg-1", name: "shared", links: []))
+                : (200, Fixtures.envGroup(envVars: [(key: "A", value: "0"), (key: "B", value: "2")]))
+        }
+        let vars = EnvVarsStore(backend: .envGroup(client: client, groupID: "evg-1", linkedServiceCount: 1))
+        await vars.load()
+
+        await vars.save(key: "A", value: "1")
+
+        #expect(vars.actionResult?.isFailure == false)
+        // Only the saved entry changes; the rest of the loaded list stays.
+        #expect(vars.sortedEntries.map(\.key) == ["A", "B"])
+        #expect(vars.entries.first { $0.key == "A" }?.value == "1")
+
+        let files = SecretFilesStore(backend: .envGroup(client: client, groupID: "evg-1", linkedServiceCount: 1))
+        let saved = await files.save(name: "jwks.pem", content: "new")
+
+        #expect(saved)
+        #expect(files.files.first?.content == "new")
+    }
 }

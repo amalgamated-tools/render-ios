@@ -92,7 +92,11 @@ extension SecretFileBackend {
                     .retrieveEnvGroup(path: .init(envGroupId: groupID))
                     .ok.body.json
                     .value2.secretFiles
-                    .map(SecretFileEntry.init)
+                // Render leaves the list out, rather than sending it empty, when the key can't read
+                // the group's secret values. An empty screen would claim the group has none.
+                guard let entries = entries?.map(SecretFileEntry.init) else {
+                    throw RenderError.forbidden(message: "You don't have permission to read this group's secret files.")
+                }
                 return CollectedList(elements: entries, isComplete: true, limit: entries.count)
             },
             save: { name, content in
@@ -102,7 +106,12 @@ extension SecretFileBackend {
                 )
                 switch output {
                 case .ok(let ok):
-                    return .wholeSet(try ok.body.json.value2.secretFiles.map(SecretFileEntry.init))
+                    // Without the permission to read secret values the list is left out, but the
+                    // write landed: trust what was sent.
+                    guard let files = try ok.body.json.value2.secretFiles else {
+                        return .entry(SecretFileEntry(name: name, content: content))
+                    }
+                    return .wholeSet(files.map(SecretFileEntry.init))
                 case .undocumented(let statusCode, _) where (200..<300).contains(statusCode):
                     // The write landed. Report it rather than throwing, and trust what was sent —
                     // there's no body to read it out of. Same lesson as the service-scoped path.

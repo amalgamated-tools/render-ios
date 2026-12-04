@@ -6590,13 +6590,40 @@
           {
             "name": "resource",
             "in": "query",
-            "required": true,
-            "description": "Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group.",
+            "required": false,
+            "description": "Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group. Required unless `project` is provided.",
             "schema": {
               "type": "array",
               "items": {
                 "type": "string"
               }
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "description": "The ID of a project to return logs for. The query covers the project's services, cron jobs, Postgres databases, and Key Value instances. Combine with `resource` to narrow the query to specific resources in the project.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "description": "The ID of an environment in the project to return logs for. Requires `project`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "description": "The region to return logs for, such as `oregon`. Requires `project`. Required when the project's or environment's resources are in more than one region.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -6752,7 +6779,14 @@
             "$ref": "#/components/responses/Logs200Response"
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "description": "Bad request. The error body's optional `code` field identifies\nspecific failures that clients can handle machine-readably.\n\nError codes:\n- `multiple_regions`: the project's or environment's resources\n  are in more than one region; provide `region` to query one\n- `too_many_resources`: the project or environment has more\n  resources than a single query supports; provide `resource`\n  to narrow the query\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/401Unauthorized"
@@ -6822,13 +6856,40 @@
           {
             "name": "resource",
             "in": "query",
-            "required": true,
-            "description": "Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group.",
+            "required": false,
+            "description": "Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group. Required unless `project` is provided.",
             "schema": {
               "type": "array",
               "items": {
                 "type": "string"
               }
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "description": "The ID of a project to return logs for. The query covers the project's services, cron jobs, Postgres databases, and Key Value instances. Combine with `resource` to narrow the query to specific resources in the project.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "description": "The ID of an environment in the project to return logs for. Requires `project`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "description": "The region to return logs for, such as `oregon`. Requires `project`. Required when the project's or environment's resources are in more than one region.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -7052,7 +7113,14 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "description": "Bad request. The error body's optional `code` field identifies\nspecific failures that clients can handle machine-readably.\n\nError codes:\n- `multiple_regions`: the project's or environment's resources\n  are in more than one region; provide `region` to query one\n- `too_many_resources`: the project or environment has more\n  resources than a single query supports; provide `resource`\n  to narrow the query\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/401Unauthorized"
@@ -7139,13 +7207,40 @@
           {
             "name": "resource",
             "in": "query",
-            "required": true,
-            "description": "Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group.",
+            "required": false,
+            "description": "Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group. Required unless `project` is provided.",
             "schema": {
               "type": "array",
               "items": {
                 "type": "string"
               }
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "description": "The ID of a project to return logs for. The query covers the project's services, cron jobs, Postgres databases, and Key Value instances. Combine with `resource` to narrow the query to specific resources in the project.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "in": "query",
+            "required": false,
+            "description": "The ID of an environment in the project to return logs for. Requires `project`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "region",
+            "in": "query",
+            "required": false,
+            "description": "The region to return logs for, such as `oregon`. Requires `project`. Required when the project's or environment's resources are in more than one region.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -7301,7 +7396,14 @@
             "$ref": "#/components/responses/LogsValues200Response"
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "description": "Bad request. The error body's optional `code` field identifies\nspecific failures that clients can handle machine-readably.\n\nError codes:\n- `multiple_regions`: the project's or environment's resources\n  are in more than one region; provide `region` to query one\n- `too_many_resources`: the project or environment has more\n  resources than a single query supports; provide `resource`\n  to narrow the query\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/401Unauthorized"
@@ -8128,6 +8230,26 @@
           }
         },
         {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
           "name": "instance",
           "in": "query",
           "required": false,
@@ -8149,6 +8271,16 @@
               "MAX",
               "MIN"
             ]
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -8209,8 +8341,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -8236,7 +8367,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -8284,6 +8418,26 @@
           }
         },
         {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
           "name": "instance",
           "in": "query",
           "required": false,
@@ -8291,6 +8445,16 @@
           "schema": {
             "type": "string",
             "example": "srv-xxxxx-yyyy"
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -8351,8 +8515,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -8378,7 +8541,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -8426,6 +8592,26 @@
           }
         },
         {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
           "name": "instance",
           "in": "query",
           "required": false,
@@ -8433,6 +8619,16 @@
           "schema": {
             "type": "string",
             "example": "srv-xxxxx-yyyy"
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -8493,8 +8689,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -8520,7 +8715,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -8568,6 +8766,26 @@
           }
         },
         {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
           "name": "instance",
           "in": "query",
           "required": false,
@@ -8575,6 +8793,16 @@
           "schema": {
             "type": "string",
             "example": "srv-xxxxx-yyyy"
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -8635,8 +8863,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -8662,7 +8889,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -8710,6 +8940,26 @@
           }
         },
         {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
           "name": "instance",
           "in": "query",
           "required": false,
@@ -8717,6 +8967,16 @@
           "schema": {
             "type": "string",
             "example": "srv-xxxxx-yyyy"
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -8777,8 +9037,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -8804,7 +9063,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -8852,6 +9114,26 @@
           }
         },
         {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
           "name": "instance",
           "in": "query",
           "required": false,
@@ -8859,6 +9141,16 @@
           "schema": {
             "type": "string",
             "example": "srv-xxxxx-yyyy"
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -8919,8 +9211,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -8946,7 +9237,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -8994,6 +9288,26 @@
           }
         },
         {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
           "name": "host",
           "in": "query",
           "required": false,
@@ -9024,6 +9338,16 @@
               "statusCode",
               "host"
             ]
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -9084,8 +9408,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -9111,7 +9434,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -9159,6 +9485,26 @@
           }
         },
         {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
           "name": "host",
           "in": "query",
           "required": false,
@@ -9186,6 +9532,16 @@
           "schema": {
             "type": "number",
             "example": 0.99
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -9246,8 +9602,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -9273,7 +9628,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -9306,6 +9664,36 @@
           "schema": {
             "type": "string",
             "example": "srv-xxxxx"
+          }
+        },
+        {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -9366,8 +9754,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -9393,7 +9780,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -9426,6 +9816,36 @@
           "schema": {
             "type": "string",
             "example": "srv-xxxxx"
+          }
+        },
+        {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -9486,8 +9906,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -9513,7 +9932,7 @@
             }
           },
           "400": {
-            "description": "Bad request, such as a time range that predates traffic source\ndata availability. The error body's optional `code` field\nidentifies specific failures that clients can handle\nmachine-readably.\n\nError codes:\n- `too_many_resources`: the query requests more resources than\n  the breakdown supports (maximum 30)\n",
+            "description": "Bad request, such as a time range that predates traffic source\ndata availability. The error body's optional `code` field\nidentifies specific failures that clients can handle\nmachine-readably.\n\nError codes:\n- `too_many_resources`: the query requests more resources than\n  the breakdown supports (maximum 30), whether they are named\n  with `resource` or come from a `project` or `environment`\n  filter\n- `multiple_regions`: the queried resources span more than one\n  region\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -9524,6 +9943,9 @@
                 }
               }
             }
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -9568,6 +9990,36 @@
           "schema": {
             "type": "string",
             "example": "srv-xxxxx"
+          }
+        },
+        {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -9628,8 +10080,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -9655,7 +10106,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -9700,6 +10154,36 @@
           "schema": {
             "type": "string",
             "example": "srv-xxxxx"
+          }
+        },
+        {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -9760,8 +10244,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -9787,7 +10270,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -9832,6 +10318,36 @@
           "schema": {
             "type": "string",
             "example": "srv-xxxxx"
+          }
+        },
+        {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -9892,8 +10408,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -9919,7 +10434,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -9954,6 +10472,36 @@
           "schema": {
             "type": "string",
             "example": "dpg-xxxxx,red-xxxxx"
+          }
+        },
+        {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -10014,8 +10562,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -10041,7 +10588,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -10076,6 +10626,36 @@
           "schema": {
             "type": "string",
             "example": "dpg-xxxxx"
+          }
+        },
+        {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -10136,8 +10716,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -10163,7 +10742,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -10209,6 +10791,36 @@
             "type": "string",
             "example": "srv-xxxxx"
           }
+        },
+        {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
+          }
         }
       ],
       "get": {
@@ -10252,7 +10864,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -10290,6 +10905,26 @@
           }
         },
         {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
+          }
+        },
+        {
           "name": "host",
           "in": "query",
           "required": false,
@@ -10307,6 +10942,16 @@
           "schema": {
             "type": "string",
             "example": "200"
+          }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
           }
         }
       ],
@@ -10352,7 +10997,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -10380,6 +11028,26 @@
           "schema": {
             "type": "string",
             "example": "srv-xxxxx"
+          }
+        },
+        {
+          "name": "project",
+          "in": "query",
+          "required": false,
+          "description": "The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "prj-xxxxx"
+          }
+        },
+        {
+          "name": "environment",
+          "in": "query",
+          "required": false,
+          "description": "The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.",
+          "schema": {
+            "type": "string",
+            "example": "evm-xxxxx"
           }
         },
         {
@@ -10411,6 +11079,16 @@
             "type": "string",
             "example": "/graphql"
           }
+        },
+        {
+          "name": "region",
+          "in": "query",
+          "required": false,
+          "description": "The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region",
+          "schema": {
+            "type": "string",
+            "example": "oregon"
+          }
         }
       ],
       "get": {
@@ -10440,7 +11118,10 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400MetricsBadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -10548,8 +11229,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -10575,7 +11255,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400TaskRunMetricsBadRequest"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -10708,8 +11388,7 @@
                           "type": "object",
                           "required": [
                             "timestamp",
-                            "value",
-                            "unit"
+                            "value"
                           ],
                           "properties": {
                             "timestamp": {
@@ -10735,7 +11414,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/400BadRequest"
+            "$ref": "#/components/responses/400TaskRunMetricsBadRequest"
           },
           "500": {
             "$ref": "#/components/responses/500InternalServerError"
@@ -13552,8 +14231,8 @@
         "summary": "Add resources to environment",
         "operationId": "add-resources-to-environment",
         "responses": {
-          "200": {
-            "description": "OK",
+          "201": {
+            "description": "Created",
             "content": {
               "application/json": {
                 "schema": {
@@ -15909,7 +16588,7 @@
       },
       "post": {
         "summary": "Trigger a build",
-        "description": "Start a new build of the build source at the current HEAD of its\nbranch, even if an up-to-date build already exists. Services linked to\nthe build source with autodeploy enabled are deployed with the result.\n\nUpdating a build source or its build-time environment (env vars,\nsecret files, env groups) with the REST API does not build it. Call\nthis endpoint after those changes to build them.\n\nOnly `git` build sources can be built.\n",
+        "description": "Start a new build of the build source at the current HEAD of its\nbranch, even if an up-to-date build already exists.\n\nBy default, all services linked to the build source with autodeploy enabled\nwill be deployed. Use `deploy.serviceScope` to override this and choose specific\nlinked services.\n\nUpdating a build source or its build-time environment (env vars,\nsecret files, env groups) with the REST API does not build it. Call\nthis endpoint after those changes to build them.\n\nOnly `git` build sources can be built.\n",
         "operationId": "trigger-build-source-build",
         "tags": [
           "Build Sources"
@@ -15929,6 +16608,30 @@
                     ],
                     "default": "do_not_clear",
                     "description": "If `clear`, Render clears the build source's build cache before building. This can be useful if you're experiencing issues with your build."
+                  },
+                  "deploy": {
+                    "type": "object",
+                    "required": [
+                      "serviceScope"
+                    ],
+                    "properties": {
+                      "serviceScope": {
+                        "type": "string",
+                        "enum": [
+                          "autodeploy_only",
+                          "none",
+                          "custom"
+                        ],
+                        "description": "Which linked services the build deploys to:\n\n- `autodeploy_only`: every linked service with autodeploy on, including services set to deploy after CI checks pass. Services with autodeploy off do not get a deploy.\n- `none`: no services. The build runs and deploys nothing.\n- `custom`: the linked services in `serviceIds`, regardless of their autodeploy setting.\n"
+                      },
+                      "serviceIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "IDs of the linked services to deploy to. Required when `serviceScope` is `custom`, and not allowed with the other scopes. You must be authorized to trigger a deploy for each service that you include in this list.\n"
+                      }
+                    }
                   }
                 }
               }
@@ -15941,103 +16644,159 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "required": [
-                    "id",
-                    "buildSourceId",
-                    "createdAt",
-                    "updatedAt"
-                  ],
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "buildSourceId": {
-                      "type": "string"
-                    },
-                    "buildRun": {
+                  "allOf": [
+                    {
                       "type": "object",
                       "required": [
-                        "id"
+                        "id",
+                        "buildSourceId",
+                        "createdAt",
+                        "updatedAt"
                       ],
                       "properties": {
                         "id": {
                           "type": "string"
                         },
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "created",
-                            "inProgress",
-                            "succeeded",
-                            "failed",
-                            "canceled",
-                            "unknown"
-                          ]
+                        "buildSourceId": {
+                          "type": "string"
                         },
-                        "buildStartedAt": {
+                        "buildRun": {
+                          "type": "object",
+                          "required": [
+                            "id"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "created",
+                                "inProgress",
+                                "succeeded",
+                                "failed",
+                                "canceled",
+                                "unknown"
+                              ]
+                            },
+                            "buildStartedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "buildFinishedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "runtime": {
+                              "type": "string",
+                              "enum": [
+                                "docker",
+                                "elixir",
+                                "go",
+                                "node",
+                                "python",
+                                "ruby",
+                                "rust"
+                              ]
+                            },
+                            "commitId": {
+                              "type": "string"
+                            },
+                            "commitUrl": {
+                              "type": "string"
+                            }
+                          },
+                          "description": "The Render build run that produced this build. Present when the build source is currently build-based. Mutually exclusive with `image`.\n"
+                        },
+                        "image": {
+                          "type": "object",
+                          "properties": {
+                            "imageVersionId": {
+                              "type": "string"
+                            },
+                            "SHA": {
+                              "type": "string"
+                            },
+                            "ref": {
+                              "type": "string"
+                            },
+                            "imageUrl": {
+                              "type": "string"
+                            },
+                            "registryCredentialId": {
+                              "type": "string"
+                            }
+                          },
+                          "description": "Present when the build source is currently image-based. Mutually exclusive with `buildRun`.\n"
+                        },
+                        "createdAt": {
                           "type": "string",
                           "format": "date-time"
                         },
-                        "buildFinishedAt": {
+                        "updatedAt": {
                           "type": "string",
                           "format": "date-time"
                         },
-                        "runtime": {
+                        "assetsDeletedAt": {
                           "type": "string",
-                          "enum": [
-                            "docker",
-                            "elixir",
-                            "go",
-                            "node",
-                            "python",
-                            "ruby",
-                            "rust"
-                          ]
-                        },
-                        "commitId": {
-                          "type": "string"
-                        },
-                        "commitUrl": {
-                          "type": "string"
+                          "format": "date-time"
                         }
-                      },
-                      "description": "The Render build run that produced this build. Present when the build source is currently build-based. Mutually exclusive with `image`.\n"
+                      }
                     },
-                    "image": {
+                    {
                       "type": "object",
+                      "required": [
+                        "deploys",
+                        "skippedServices"
+                      ],
                       "properties": {
-                        "imageVersionId": {
-                          "type": "string"
+                        "deploys": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "serviceId",
+                              "deployId"
+                            ],
+                            "properties": {
+                              "serviceId": {
+                                "type": "string"
+                              },
+                              "deployId": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "description": "The deploys that the build started, one for each service."
                         },
-                        "SHA": {
-                          "type": "string"
-                        },
-                        "ref": {
-                          "type": "string"
-                        },
-                        "imageUrl": {
-                          "type": "string"
-                        },
-                        "registryCredentialId": {
-                          "type": "string"
+                        "skippedServices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "serviceId",
+                              "reason"
+                            ],
+                            "properties": {
+                              "serviceId": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "suspended",
+                                  "deploys_shut_off"
+                                ],
+                                "description": "Why the service did not get a deploy:\n\n- `suspended`: the service is suspended.\n- `deploys_shut_off`: Render has temporarily paused deploys for the service's plan tier.\n"
+                              }
+                            }
+                          },
+                          "description": "Services in `deploy.serviceScope` that did not get a deploy, with the reason for each. The build still runs for the other services. For `autodeploy_only`, suspended services are not listed.\n"
                         }
-                      },
-                      "description": "Present when the build source is currently image-based. Mutually exclusive with `buildRun`.\n"
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "updatedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "assetsDeletedAt": {
-                      "type": "string",
-                      "format": "date-time"
+                      }
                     }
-                  }
+                  ]
                 }
               }
             }
@@ -18345,8 +19104,52 @@
         ],
         "operationId": "createWorkflowVersion",
         "responses": {
-          "202": {
-            "description": "Workflow version created"
+          "201": {
+            "description": "Workflow version created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "workflowId",
+                    "name",
+                    "createdAt",
+                    "status"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "workflowId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "commitId": {
+                      "type": "string",
+                      "description": "The full Git commit ID used to build this workflow version. Omitted for image-backed versions."
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "created",
+                        "building",
+                        "registering",
+                        "build_failed",
+                        "registration_failed",
+                        "ready"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/401Unauthorized"
@@ -18399,9 +19202,7 @@
                     "id",
                     "workflowId",
                     "name",
-                    "image",
                     "createdAt",
-                    "updatedAt",
                     "status"
                   ],
                   "properties": {
@@ -18413,6 +19214,10 @@
                     },
                     "name": {
                       "type": "string"
+                    },
+                    "commitId": {
+                      "type": "string",
+                      "description": "The full Git commit ID used to build this workflow version. Omitted for image-backed versions."
                     },
                     "createdAt": {
                       "type": "string",
@@ -19941,6 +20746,114 @@
         }
       }
     },
+    "/flow-runs/{flowRunId}/signals/{channelName}": {
+      "parameters": [
+        {
+          "name": "flowRunId",
+          "in": "path",
+          "description": "The ID of the flow run",
+          "example": "frn-d0hp8fs9c44c73a6f1qg",
+          "schema": {
+            "type": "string"
+          },
+          "required": true
+        },
+        {
+          "name": "channelName",
+          "in": "path",
+          "description": "The channel to deliver the signal on. The flow receives it by waiting on this channel. Use 1 to 128 letters, digits, spaces, `.`, `_` or `-`. URL-encode spaces, as in `hello%20world`.",
+          "example": "approval",
+          "schema": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[A-Za-z0-9 ._-]+$"
+          },
+          "required": true
+        }
+      ],
+      "post": {
+        "summary": "Deliver flow run signal",
+        "description": "Deliver a signal to an active flow run on the provided channel. The flow receives the signal's payload when it waits on that channel. Returns 404 if the flow run doesn't exist, and 409 if it has already finished.",
+        "tags": [
+          "Workflow Flows"
+        ],
+        "operationId": "deliverFlowRunSignal",
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "payload": {
+                    "description": "The JSON value the flow receives with the signal, up to 250 KB once whitespace is removed. Omit it, or send null, to deliver a signal with no value.",
+                    "nullable": true,
+                    "x-go-type": "json.RawMessage"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Signal delivered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "flowRunId",
+                    "channelName",
+                    "id"
+                  ],
+                  "properties": {
+                    "flowRunId": {
+                      "type": "string",
+                      "example": "frn-d0hp8fs9c44c73a6f1qg"
+                    },
+                    "channelName": {
+                      "type": "string",
+                      "example": "approval"
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "The ID of the delivered signal.",
+                      "example": "019a7c1e-6f2b-7c3d-9a41-2f6c8e0b5d17"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/409Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/429RateLimit"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/flow-runs/{flowRunId}/steps": {
       "parameters": [
         {
@@ -20131,6 +21044,13 @@
               "type": "string"
             },
             "required": false
+          },
+          {
+            "in": "query",
+            "name": "includeAttempts",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -20148,6 +21068,44 @@
                     "startedAt"
                   ],
                   "properties": {
+                    "failedAttempts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "attempt",
+                          "flowAttempt",
+                          "startedAt",
+                          "completedAt"
+                        ],
+                        "properties": {
+                          "attempt": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 0,
+                            "maximum": 4294967295
+                          },
+                          "flowAttempt": {
+                            "type": "integer",
+                            "format": "int64",
+                            "minimum": 0,
+                            "maximum": 4294967295
+                          },
+                          "startedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "completedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "retryAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
                     "seq": {
                       "type": "integer",
                       "minimum": 0,
@@ -20220,6 +21178,139 @@
                       "description": "Error message if the step failed."
                     }
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/429RateLimit"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}": {
+      "parameters": [
+        {
+          "name": "flowRunId",
+          "in": "path",
+          "description": "The ID of the flow run",
+          "example": "frn-d0hp8fs9c44c73a6f1qg",
+          "schema": {
+            "type": "string"
+          },
+          "required": true
+        },
+        {
+          "name": "stepSeq",
+          "in": "path",
+          "description": "The sequence number of the step within its flow run",
+          "schema": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "required": true
+        },
+        {
+          "in": "path",
+          "name": "attempt",
+          "required": true,
+          "schema": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 4294967295
+          }
+        }
+      ],
+      "get": {
+        "summary": "Retrieve recorded failed step attempt",
+        "tags": [
+          "Workflow Flows"
+        ],
+        "operationId": "getFlowRunStepAttempt",
+        "parameters": [
+          {
+            "name": "stepKey",
+            "in": "query",
+            "description": "The SDK's key for the step, as `stepKey` reports it in the step listing. Steps that share a sequence number are told apart by it. Omit it for a step the SDK recorded without one.",
+            "schema": {
+              "type": "string"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Flow run step details",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "attempt",
+                        "flowAttempt",
+                        "startedAt",
+                        "completedAt"
+                      ],
+                      "properties": {
+                        "attempt": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0,
+                          "maximum": 4294967295
+                        },
+                        "flowAttempt": {
+                          "type": "integer",
+                          "format": "int64",
+                          "minimum": 0,
+                          "maximum": 4294967295
+                        },
+                        "startedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "completedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "retryAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "error"
+                      ],
+                      "properties": {
+                        "error": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ]
                 }
               }
             }
@@ -20374,7 +21465,7 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 86400,
-                    "description": "The number of seconds of inactivity before Render suspends the sandbox. Use 0 to disable automatic idle suspension. Positive values must be between 300 and 86400. Defaults to 900, or to the source sandbox's idle timeout when creating a sandbox from a snapshot.\n"
+                    "description": "The number of seconds of inactivity before Render suspends the sandbox. Use 0 to disable automatic idle suspension. Positive values must be between 60 and 86400. Defaults to 900, or to the source sandbox's idle timeout when creating a sandbox from a snapshot.\n"
                   },
                   "env": {
                     "type": "object",
@@ -20428,164 +21519,172 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "An isolated compute environment for running code, executing commands, and transferring files.",
-                  "type": "object",
-                  "required": [
-                    "id",
-                    "status",
-                    "plan",
-                    "networkPolicy",
-                    "region",
-                    "timeoutSeconds",
-                    "idleTimeoutSeconds",
-                    "createdAt"
-                  ],
-                  "properties": {
-                    "id": {
-                      "description": "The ID of the sandbox.",
-                      "type": "string",
-                      "pattern": "^sbx-[0-9a-v]{25}$",
-                      "example": "sbx-1cd4gcph1rs3idesc73a2b2mg"
-                    },
-                    "name": {
-                      "type": "string",
-                      "nullable": true,
-                      "description": "The label set when the sandbox was created."
-                    },
-                    "sandboxGroupId": {
-                      "description": "The ID of the sandbox group.",
-                      "type": "string",
-                      "pattern": "^sbg-[0-9a-v]{20}$",
-                      "example": "sbg-cph1rs3idesc73a2b2mg"
-                    },
-                    "status": {
-                      "description": "The sandbox's current status.",
-                      "type": "string",
-                      "enum": [
-                        "creating",
-                        "running",
-                        "suspending",
-                        "suspended",
-                        "resuming",
-                        "errored",
-                        "terminated"
-                      ]
-                    },
-                    "plan": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "enum": [
-                            "starter",
-                            "standard",
-                            "pro",
-                            "1c-2g",
-                            "2c-4g",
-                            "4c-8g",
-                            "8c-16g"
-                          ],
-                          "x-enum-varnames": [
-                            "Starter",
-                            "Standard",
-                            "Pro",
-                            "SandboxPlan1c2g",
-                            "SandboxPlan2c4g",
-                            "SandboxPlan4c8g",
-                            "SandboxPlan8c16g"
-                          ],
-                          "description": "The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated."
-                        },
-                        {
-                          "type": "string"
-                        }
-                      ],
-                      "x-go-type": "SandboxPlan",
-                      "description": "The sandbox's compute plan. See `sandboxPlan` for known values."
-                    },
-                    "networkPolicy": {
-                      "description": "The policy that controls outbound traffic from the sandbox.",
+                  "allOf": [
+                    {
+                      "description": "An isolated compute environment for running code, executing commands, and transferring files.",
                       "type": "object",
                       "required": [
-                        "type"
+                        "id",
+                        "status",
+                        "plan",
+                        "networkPolicy",
+                        "region",
+                        "timeoutSeconds",
+                        "idleTimeoutSeconds",
+                        "createdAt"
                       ],
                       "properties": {
-                        "type": {
-                          "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.",
+                        "id": {
+                          "description": "The ID of the sandbox.",
+                          "type": "string",
+                          "pattern": "^sbx-[0-9a-v]{25}$",
+                          "example": "sbx-1cd4gcph1rs3idesc73a2b2mg"
+                        },
+                        "name": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "The label set when the sandbox was created."
+                        },
+                        "sandboxGroupId": {
+                          "description": "The ID of the sandbox group.",
+                          "type": "string",
+                          "pattern": "^sbg-[0-9a-v]{20}$",
+                          "example": "sbg-cph1rs3idesc73a2b2mg"
+                        },
+                        "status": {
+                          "description": "The sandbox's current status.",
                           "type": "string",
                           "enum": [
-                            "allow-all",
-                            "deny-all",
-                            "allow-list"
+                            "creating",
+                            "running",
+                            "suspending",
+                            "suspended",
+                            "resuming",
+                            "errored",
+                            "terminated"
                           ]
                         },
-                        "default": {
-                          "deprecated": true,
-                          "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.",
-                          "type": "string",
-                          "enum": [
-                            "allow-all",
-                            "deny-all",
-                            "allow-list"
-                          ]
-                        },
-                        "rules": {
-                          "type": "array",
-                          "items": {
-                            "description": "A destination that sandboxes can access when the network policy is `allow-list`.",
-                            "type": "object",
-                            "required": [
-                              "domain"
-                            ],
-                            "properties": {
-                              "domain": {
-                                "type": "string",
-                                "maxLength": 253,
-                                "description": "The hostname this rule allows, up to 253 characters. Matching is exact: `foo.local` does not match `api.foo.local`. Use a separate rule or `*.foo.local` for subdomains. A wildcard is allowed only as the leftmost label.\n",
-                                "example": "*.bar.local"
-                              },
-                              "protocol": {
-                                "type": "string",
-                                "enum": [
-                                  "https"
-                                ],
-                                "default": "https",
-                                "description": "The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols."
-                              }
+                        "plan": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "starter",
+                                "standard",
+                                "pro",
+                                "1c-2g",
+                                "2c-4g",
+                                "4c-8g",
+                                "8c-16g"
+                              ],
+                              "x-enum-varnames": [
+                                "Starter",
+                                "Standard",
+                                "Pro",
+                                "SandboxPlan1c2g",
+                                "SandboxPlan2c4g",
+                                "SandboxPlan4c8g",
+                                "SandboxPlan8c16g"
+                              ],
+                              "description": "The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated."
+                            },
+                            {
+                              "type": "string"
                             }
-                          },
-                          "maxItems": 100,
-                          "description": "Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.\n"
+                          ],
+                          "x-go-type": "SandboxPlan",
+                          "description": "The sandbox's compute plan. See `sandboxPlan` for known values."
+                        },
+                        "networkPolicy": {
+                          "description": "The policy that controls outbound traffic from the sandbox.",
+                          "type": "object",
+                          "required": [
+                            "type"
+                          ],
+                          "properties": {
+                            "type": {
+                              "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.",
+                              "type": "string",
+                              "enum": [
+                                "allow-all",
+                                "deny-all",
+                                "allow-list"
+                              ]
+                            },
+                            "default": {
+                              "deprecated": true,
+                              "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.",
+                              "type": "string",
+                              "enum": [
+                                "allow-all",
+                                "deny-all",
+                                "allow-list"
+                              ]
+                            },
+                            "rules": {
+                              "type": "array",
+                              "items": {
+                                "description": "A destination that sandboxes can access when the network policy is `allow-list`.",
+                                "type": "object",
+                                "required": [
+                                  "domain"
+                                ],
+                                "properties": {
+                                  "domain": {
+                                    "type": "string",
+                                    "maxLength": 253,
+                                    "description": "The hostname this rule allows, up to 253 characters. Matching is exact: `foo.local` does not match `api.foo.local`. Use a separate rule or `*.foo.local` for subdomains. A wildcard is allowed only as the leftmost label.\n",
+                                    "example": "*.bar.local"
+                                  },
+                                  "protocol": {
+                                    "type": "string",
+                                    "enum": [
+                                      "https"
+                                    ],
+                                    "default": "https",
+                                    "description": "The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols."
+                                  }
+                                }
+                              },
+                              "maxItems": 100,
+                              "description": "Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.\n"
+                            }
+                          }
+                        },
+                        "region": {
+                          "type": "string",
+                          "description": "The Render region where the sandbox runs.",
+                          "example": "oregon"
+                        },
+                        "timeoutSeconds": {
+                          "type": "integer",
+                          "description": "The maximum time the sandbox can run continuously, in seconds. The sandbox terminates when this time elapses. If the sandbox is suspended and later resumed, this timeout restarts. A value of 0 disables the runtime timeout.\n",
+                          "example": 86400
+                        },
+                        "idleTimeoutSeconds": {
+                          "type": "integer",
+                          "description": "The number of seconds of inactivity before Render suspends the sandbox. A value of 0 disables automatic idle suspension.",
+                          "example": 900
+                        },
+                        "createdAt": {
+                          "description": "The timestamp when the sandbox was created, in ISO 8601 format.",
+                          "type": "string",
+                          "format": "date-time",
+                          "example": "2026-04-01T18:30:00Z"
+                        },
+                        "terminatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "description": "The timestamp when the sandbox was terminated, in ISO 8601 format. Null if the sandbox has not been terminated."
                         }
                       }
                     },
-                    "region": {
-                      "type": "string",
-                      "description": "The Render region where the sandbox runs.",
-                      "example": "oregon"
-                    },
-                    "timeoutSeconds": {
-                      "type": "integer",
-                      "description": "The maximum time the sandbox can run continuously, in seconds. The sandbox terminates when this time elapses. If the sandbox is suspended and later resumed, this timeout restarts. A value of 0 disables the runtime timeout.\n",
-                      "example": 86400
-                    },
-                    "idleTimeoutSeconds": {
-                      "type": "integer",
-                      "description": "The number of seconds of inactivity before Render suspends the sandbox. A value of 0 disables automatic idle suspension.",
-                      "example": 900
-                    },
-                    "createdAt": {
-                      "description": "The timestamp when the sandbox was created, in ISO 8601 format.",
-                      "type": "string",
-                      "format": "date-time",
-                      "example": "2026-04-01T18:30:00Z"
-                    },
-                    "terminatedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "nullable": true,
-                      "description": "The timestamp when the sandbox was terminated, in ISO 8601 format. Null if the sandbox has not been terminated."
+                    {
+                      "type": "object",
+                      "properties": {}
                     }
-                  }
+                  ]
                 },
                 "example": {
                   "id": "sbx-1cd4gcph1rs3idesc73a2b2mg",
@@ -20792,6 +21891,11 @@
                     "description": "The Render region where the group's sandboxes run. Defaults to `oregon`.",
                     "default": "oregon",
                     "example": "oregon"
+                  },
+                  "environmentId": {
+                    "type": "string",
+                    "description": "The ID of an environment in the workspace to create the group in. If you omit it, the group isn't in a project. Creating a group in a protected environment requires an admin.",
+                    "example": "evm-cph1rs3idesc73a2b2mg"
                   }
                 }
               },
@@ -20848,7 +21952,7 @@
                     },
                     "environmentId": {
                       "type": "string",
-                      "description": "The ID of the environment this sandbox group belongs to, if any.",
+                      "description": "The ID of the environment that contains this group. Null if the group isn't in a project. To move a group, add it to or remove it from an environment with `/environments/{environmentId}/resources`.",
                       "nullable": true
                     },
                     "concurrencyLimit": {
@@ -21025,164 +22129,172 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "An isolated compute environment for running code, executing commands, and transferring files.",
-                  "type": "object",
-                  "required": [
-                    "id",
-                    "status",
-                    "plan",
-                    "networkPolicy",
-                    "region",
-                    "timeoutSeconds",
-                    "idleTimeoutSeconds",
-                    "createdAt"
-                  ],
-                  "properties": {
-                    "id": {
-                      "description": "The ID of the sandbox.",
-                      "type": "string",
-                      "pattern": "^sbx-[0-9a-v]{25}$",
-                      "example": "sbx-1cd4gcph1rs3idesc73a2b2mg"
-                    },
-                    "name": {
-                      "type": "string",
-                      "nullable": true,
-                      "description": "The label set when the sandbox was created."
-                    },
-                    "sandboxGroupId": {
-                      "description": "The ID of the sandbox group.",
-                      "type": "string",
-                      "pattern": "^sbg-[0-9a-v]{20}$",
-                      "example": "sbg-cph1rs3idesc73a2b2mg"
-                    },
-                    "status": {
-                      "description": "The sandbox's current status.",
-                      "type": "string",
-                      "enum": [
-                        "creating",
-                        "running",
-                        "suspending",
-                        "suspended",
-                        "resuming",
-                        "errored",
-                        "terminated"
-                      ]
-                    },
-                    "plan": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "enum": [
-                            "starter",
-                            "standard",
-                            "pro",
-                            "1c-2g",
-                            "2c-4g",
-                            "4c-8g",
-                            "8c-16g"
-                          ],
-                          "x-enum-varnames": [
-                            "Starter",
-                            "Standard",
-                            "Pro",
-                            "SandboxPlan1c2g",
-                            "SandboxPlan2c4g",
-                            "SandboxPlan4c8g",
-                            "SandboxPlan8c16g"
-                          ],
-                          "description": "The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated."
-                        },
-                        {
-                          "type": "string"
-                        }
-                      ],
-                      "x-go-type": "SandboxPlan",
-                      "description": "The sandbox's compute plan. See `sandboxPlan` for known values."
-                    },
-                    "networkPolicy": {
-                      "description": "The policy that controls outbound traffic from the sandbox.",
+                  "allOf": [
+                    {
+                      "description": "An isolated compute environment for running code, executing commands, and transferring files.",
                       "type": "object",
                       "required": [
-                        "type"
+                        "id",
+                        "status",
+                        "plan",
+                        "networkPolicy",
+                        "region",
+                        "timeoutSeconds",
+                        "idleTimeoutSeconds",
+                        "createdAt"
                       ],
                       "properties": {
-                        "type": {
-                          "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.",
+                        "id": {
+                          "description": "The ID of the sandbox.",
+                          "type": "string",
+                          "pattern": "^sbx-[0-9a-v]{25}$",
+                          "example": "sbx-1cd4gcph1rs3idesc73a2b2mg"
+                        },
+                        "name": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "The label set when the sandbox was created."
+                        },
+                        "sandboxGroupId": {
+                          "description": "The ID of the sandbox group.",
+                          "type": "string",
+                          "pattern": "^sbg-[0-9a-v]{20}$",
+                          "example": "sbg-cph1rs3idesc73a2b2mg"
+                        },
+                        "status": {
+                          "description": "The sandbox's current status.",
                           "type": "string",
                           "enum": [
-                            "allow-all",
-                            "deny-all",
-                            "allow-list"
+                            "creating",
+                            "running",
+                            "suspending",
+                            "suspended",
+                            "resuming",
+                            "errored",
+                            "terminated"
                           ]
                         },
-                        "default": {
-                          "deprecated": true,
-                          "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.",
-                          "type": "string",
-                          "enum": [
-                            "allow-all",
-                            "deny-all",
-                            "allow-list"
-                          ]
-                        },
-                        "rules": {
-                          "type": "array",
-                          "items": {
-                            "description": "A destination that sandboxes can access when the network policy is `allow-list`.",
-                            "type": "object",
-                            "required": [
-                              "domain"
-                            ],
-                            "properties": {
-                              "domain": {
-                                "type": "string",
-                                "maxLength": 253,
-                                "description": "The hostname this rule allows, up to 253 characters. Matching is exact: `foo.local` does not match `api.foo.local`. Use a separate rule or `*.foo.local` for subdomains. A wildcard is allowed only as the leftmost label.\n",
-                                "example": "*.bar.local"
-                              },
-                              "protocol": {
-                                "type": "string",
-                                "enum": [
-                                  "https"
-                                ],
-                                "default": "https",
-                                "description": "The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols."
-                              }
+                        "plan": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "starter",
+                                "standard",
+                                "pro",
+                                "1c-2g",
+                                "2c-4g",
+                                "4c-8g",
+                                "8c-16g"
+                              ],
+                              "x-enum-varnames": [
+                                "Starter",
+                                "Standard",
+                                "Pro",
+                                "SandboxPlan1c2g",
+                                "SandboxPlan2c4g",
+                                "SandboxPlan4c8g",
+                                "SandboxPlan8c16g"
+                              ],
+                              "description": "The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated."
+                            },
+                            {
+                              "type": "string"
                             }
-                          },
-                          "maxItems": 100,
-                          "description": "Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.\n"
+                          ],
+                          "x-go-type": "SandboxPlan",
+                          "description": "The sandbox's compute plan. See `sandboxPlan` for known values."
+                        },
+                        "networkPolicy": {
+                          "description": "The policy that controls outbound traffic from the sandbox.",
+                          "type": "object",
+                          "required": [
+                            "type"
+                          ],
+                          "properties": {
+                            "type": {
+                              "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.",
+                              "type": "string",
+                              "enum": [
+                                "allow-all",
+                                "deny-all",
+                                "allow-list"
+                              ]
+                            },
+                            "default": {
+                              "deprecated": true,
+                              "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.",
+                              "type": "string",
+                              "enum": [
+                                "allow-all",
+                                "deny-all",
+                                "allow-list"
+                              ]
+                            },
+                            "rules": {
+                              "type": "array",
+                              "items": {
+                                "description": "A destination that sandboxes can access when the network policy is `allow-list`.",
+                                "type": "object",
+                                "required": [
+                                  "domain"
+                                ],
+                                "properties": {
+                                  "domain": {
+                                    "type": "string",
+                                    "maxLength": 253,
+                                    "description": "The hostname this rule allows, up to 253 characters. Matching is exact: `foo.local` does not match `api.foo.local`. Use a separate rule or `*.foo.local` for subdomains. A wildcard is allowed only as the leftmost label.\n",
+                                    "example": "*.bar.local"
+                                  },
+                                  "protocol": {
+                                    "type": "string",
+                                    "enum": [
+                                      "https"
+                                    ],
+                                    "default": "https",
+                                    "description": "The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols."
+                                  }
+                                }
+                              },
+                              "maxItems": 100,
+                              "description": "Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.\n"
+                            }
+                          }
+                        },
+                        "region": {
+                          "type": "string",
+                          "description": "The Render region where the sandbox runs.",
+                          "example": "oregon"
+                        },
+                        "timeoutSeconds": {
+                          "type": "integer",
+                          "description": "The maximum time the sandbox can run continuously, in seconds. The sandbox terminates when this time elapses. If the sandbox is suspended and later resumed, this timeout restarts. A value of 0 disables the runtime timeout.\n",
+                          "example": 86400
+                        },
+                        "idleTimeoutSeconds": {
+                          "type": "integer",
+                          "description": "The number of seconds of inactivity before Render suspends the sandbox. A value of 0 disables automatic idle suspension.",
+                          "example": 900
+                        },
+                        "createdAt": {
+                          "description": "The timestamp when the sandbox was created, in ISO 8601 format.",
+                          "type": "string",
+                          "format": "date-time",
+                          "example": "2026-04-01T18:30:00Z"
+                        },
+                        "terminatedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true,
+                          "description": "The timestamp when the sandbox was terminated, in ISO 8601 format. Null if the sandbox has not been terminated."
                         }
                       }
                     },
-                    "region": {
-                      "type": "string",
-                      "description": "The Render region where the sandbox runs.",
-                      "example": "oregon"
-                    },
-                    "timeoutSeconds": {
-                      "type": "integer",
-                      "description": "The maximum time the sandbox can run continuously, in seconds. The sandbox terminates when this time elapses. If the sandbox is suspended and later resumed, this timeout restarts. A value of 0 disables the runtime timeout.\n",
-                      "example": 86400
-                    },
-                    "idleTimeoutSeconds": {
-                      "type": "integer",
-                      "description": "The number of seconds of inactivity before Render suspends the sandbox. A value of 0 disables automatic idle suspension.",
-                      "example": 900
-                    },
-                    "createdAt": {
-                      "description": "The timestamp when the sandbox was created, in ISO 8601 format.",
-                      "type": "string",
-                      "format": "date-time",
-                      "example": "2026-04-01T18:30:00Z"
-                    },
-                    "terminatedAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "nullable": true,
-                      "description": "The timestamp when the sandbox was terminated, in ISO 8601 format. Null if the sandbox has not been terminated."
+                    {
+                      "type": "object",
+                      "properties": {}
                     }
-                  }
+                  ]
                 }
               }
             }
@@ -21429,6 +22541,79 @@
         }
       }
     },
+    "/sandboxes/{sandboxId}/execs/{execId}/stop": {
+      "parameters": [
+        {
+          "name": "sandboxId",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the sandbox.",
+          "schema": {
+            "description": "The ID of the sandbox.",
+            "type": "string",
+            "pattern": "^sbx-[0-9a-v]{25}$",
+            "example": "sbx-1cd4gcph1rs3idesc73a2b2mg"
+          }
+        },
+        {
+          "name": "execId",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the sandbox execution.",
+          "schema": {
+            "description": "The ID of the sandbox execution.",
+            "type": "string",
+            "pattern": "^exe-[0-9a-v]{20}$",
+            "example": "exe-cph1rs3idesc73a2b2mg"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Stop execution",
+        "description": "Stop a running command without terminating the sandbox. This operation is\nidempotent when the command has already finished. File-transfer executions\ncannot be stopped with this endpoint.\n",
+        "operationId": "stop-sandbox-execution",
+        "tags": [
+          "Sandboxes"
+        ],
+        "parameters": [
+          {
+            "name": "ownerId",
+            "in": "query",
+            "required": false,
+            "description": "The ID of the workspace the sandbox belongs to. If provided, it must match the sandbox's workspace. If omitted, Render determines the workspace from the sandbox ID.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Command stopped or already finished."
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/429RateLimit"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      }
+    },
     "/sandboxes/{sandboxId}/terminate": {
       "parameters": [
         {
@@ -21474,6 +22659,77 @@
           },
           "404": {
             "$ref": "#/components/responses/404NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/429RateLimit"
+          },
+          "500": {
+            "$ref": "#/components/responses/500InternalServerError"
+          },
+          "503": {
+            "$ref": "#/components/responses/503ServiceUnavailable"
+          }
+        }
+      }
+    },
+    "/sandboxes/{sandboxId}/suspend": {
+      "parameters": [
+        {
+          "name": "sandboxId",
+          "in": "path",
+          "required": true,
+          "description": "The ID of the sandbox.",
+          "schema": {
+            "description": "The ID of the sandbox.",
+            "type": "string",
+            "pattern": "^sbx-[0-9a-v]{25}$",
+            "example": "sbx-1cd4gcph1rs3idesc73a2b2mg"
+          }
+        }
+      ],
+      "post": {
+        "summary": "Suspend sandbox",
+        "description": "Suspend the running sandbox with the provided ID. Returns HTTP 202 after the sandbox starts suspending, or if it is already `suspending` or `suspended`. Retrieve the sandbox until its status is `suspended`. Open commands and connections end. The next connection resumes the sandbox.\n",
+        "operationId": "suspend-sandbox",
+        "tags": [
+          "Sandboxes"
+        ],
+        "parameters": [
+          {
+            "name": "ownerId",
+            "in": "query",
+            "required": false,
+            "description": "The ID of the workspace the sandbox belongs to. If provided, it must match the sandbox's workspace. If omitted, Render determines the workspace from the sandbox ID.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "The sandbox is suspending or is already suspended."
+          },
+          "400": {
+            "$ref": "#/components/responses/400BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/401Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/403Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/404NotFound"
+          },
+          "409": {
+            "description": "The current state of the resource conflicts with this request.\n\n- `sandbox_not_running`: The sandbox is not `running`, `suspending`, or `suspended`.\n",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/error"
+                }
+              }
+            }
           },
           "429": {
             "$ref": "#/components/responses/429RateLimit"
@@ -21802,7 +23058,7 @@
                     },
                     "environmentId": {
                       "type": "string",
-                      "description": "The ID of the environment this sandbox group belongs to, if any.",
+                      "description": "The ID of the environment that contains this group. Null if the group isn't in a project. To move a group, add it to or remove it from an environment with `/environments/{environmentId}/resources`.",
                       "nullable": true
                     },
                     "concurrencyLimit": {
@@ -21928,7 +23184,7 @@
                     },
                     "environmentId": {
                       "type": "string",
-                      "description": "The ID of the environment this sandbox group belongs to, if any.",
+                      "description": "The ID of the environment that contains this group. Null if the group isn't in a project. To move a group, add it to or remove it from an environment with `/environments/{environmentId}/resources`.",
                       "nullable": true
                     },
                     "concurrencyLimit": {
@@ -23268,7 +24524,7 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 255,
-                    "description": "The name used to select this image when creating a sandbox, between 1 and 255 characters. Multiple builds can share a name."
+                    "description": "The name used to select this image when creating a sandbox, between 1 and 255 characters. Can't start with `sbb-`, the prefix reserved for build IDs. Multiple builds can share a name."
                   },
                   "sourceImage": {
                     "type": "string",
@@ -25003,9 +26259,7 @@
               "id",
               "workflowId",
               "name",
-              "image",
               "createdAt",
-              "updatedAt",
               "status"
             ],
             "properties": {
@@ -25017,6 +26271,10 @@
               },
               "name": {
                 "type": "string"
+              },
+              "commitId": {
+                "type": "string",
+                "description": "The full Git commit ID used to build this workflow version. Omitted for image-backed versions."
               },
               "createdAt": {
                 "type": "string",
@@ -27208,7 +28466,6 @@
           "override": {
             "type": "object",
             "required": [
-              "type",
               "serviceId",
               "previewNotificationsEnabled",
               "notificationsToSend"
@@ -28997,18 +30254,16 @@
           },
           {
             "type": "object",
-            "required": [
-              "envVars",
-              "secretFiles"
-            ],
             "properties": {
               "envVars": {
+                "description": "Omitted if the caller doesn't have the permission to read the environment group's secret values.",
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/envVar"
                 }
               },
               "secretFiles": {
+                "description": "Omitted if the caller doesn't have the permission to read the environment group's secret values.",
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/secretFile"
@@ -30436,7 +31691,7 @@
               },
               "environmentId": {
                 "type": "string",
-                "description": "The ID of the environment this sandbox group belongs to, if any.",
+                "description": "The ID of the environment that contains this group. Null if the group isn't in a project. To move a group, add it to or remove it from an environment with `/environments/{environmentId}/resources`.",
                 "nullable": true
               },
               "concurrencyLimit": {
@@ -31129,6 +32384,26 @@
     "responses": {
       "400BadRequest": {
         "description": "The request could not be understood by the server.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/error"
+            }
+          }
+        }
+      },
+      "400MetricsBadRequest": {
+        "description": "The request could not be understood by the server. The error body's\noptional `code` field identifies specific failures that clients can\nhandle machine-readably.\n\nError codes:\n- `too_many_resources`: the project or environment named by the\n  `project` or `environment` filter contains more resources than a\n  single query supports (maximum 50)\n- `multiple_regions`: the queried resources span more than one region\n",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/error"
+            }
+          }
+        }
+      },
+      "400TaskRunMetricsBadRequest": {
+        "description": "The request could not be understood by the server. The error body's\noptional `code` field identifies specific failures that clients can\nhandle machine-readably.\n\nError codes:\n- `multiple_regions`: the queried resources span more than one region\n",
         "content": {
           "application/json": {
             "schema": {

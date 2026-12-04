@@ -1669,8 +1669,11 @@ public protocol APIProtocol: Sendable {
     /// Trigger a build
     ///
     /// Start a new build of the build source at the current HEAD of its
-    /// branch, even if an up-to-date build already exists. Services linked to
-    /// the build source with autodeploy enabled are deployed with the result.
+    /// branch, even if an up-to-date build already exists.
+    ///
+    /// By default, all services linked to the build source with autodeploy enabled
+    /// will be deployed. Use `deploy.serviceScope` to override this and choose specific
+    /// linked services.
     ///
     /// Updating a build source or its build-time environment (env vars,
     /// secret files, env groups) with the REST API does not build it. Call
@@ -2014,6 +2017,13 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `DELETE /flow-runs/{flowRunId}`.
     /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/delete(cancelFlowRun)`.
     func cancelFlowRun(_ input: Operations.CancelFlowRun.Input) async throws -> Operations.CancelFlowRun.Output
+    /// Deliver flow run signal
+    ///
+    /// Deliver a signal to an active flow run on the provided channel. The flow receives the signal's payload when it waits on that channel. Returns 404 if the flow run doesn't exist, and 409 if it has already finished.
+    ///
+    /// - Remark: HTTP `POST /flow-runs/{flowRunId}/signals/{channelName}`.
+    /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/signals/{channelName}/post(deliverFlowRunSignal)`.
+    func deliverFlowRunSignal(_ input: Operations.DeliverFlowRunSignal.Input) async throws -> Operations.DeliverFlowRunSignal.Output
     /// List flow run steps
     ///
     /// List the steps a flow run has recorded, in the order the flow started them. A page can hold fewer than `limit` steps and still have more after it, so page until `hasMore` is false.
@@ -2028,6 +2038,11 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /flow-runs/{flowRunId}/steps/{stepSeq}`.
     /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/steps/{stepSeq}/get(getFlowRunStep)`.
     func getFlowRunStep(_ input: Operations.GetFlowRunStep.Input) async throws -> Operations.GetFlowRunStep.Output
+    /// Retrieve recorded failed step attempt
+    ///
+    /// - Remark: HTTP `GET /flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}`.
+    /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/get(getFlowRunStepAttempt)`.
+    func getFlowRunStepAttempt(_ input: Operations.GetFlowRunStepAttempt.Input) async throws -> Operations.GetFlowRunStepAttempt.Output
     /// List sandboxes
     ///
     /// List sandboxes in a workspace. Each request must specify one workspace. Sandboxes run in the region of their sandbox group.
@@ -2080,6 +2095,16 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /sandboxes/{sandboxId}/execs/{execId}`.
     /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/execs/{execId}/get(retrieve-sandbox-execution)`.
     func retrieveSandboxExecution(_ input: Operations.RetrieveSandboxExecution.Input) async throws -> Operations.RetrieveSandboxExecution.Output
+    /// Stop execution
+    ///
+    /// Stop a running command without terminating the sandbox. This operation is
+    /// idempotent when the command has already finished. File-transfer executions
+    /// cannot be stopped with this endpoint.
+    ///
+    ///
+    /// - Remark: HTTP `POST /sandboxes/{sandboxId}/execs/{execId}/stop`.
+    /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/execs/{execId}/stop/post(stop-sandbox-execution)`.
+    func stopSandboxExecution(_ input: Operations.StopSandboxExecution.Input) async throws -> Operations.StopSandboxExecution.Output
     /// Terminate sandbox
     ///
     /// Terminate the sandbox with the provided ID. Returns HTTP 204 even if the sandbox is already terminated. You can also terminate a sandbox while it is starting (`creating`).
@@ -2088,6 +2113,14 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /sandboxes/{sandboxId}/terminate`.
     /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/terminate/post(terminate-sandbox)`.
     func terminateSandbox(_ input: Operations.TerminateSandbox.Input) async throws -> Operations.TerminateSandbox.Output
+    /// Suspend sandbox
+    ///
+    /// Suspend the running sandbox with the provided ID. Returns HTTP 202 after the sandbox starts suspending, or if it is already `suspending` or `suspended`. Retrieve the sandbox until its status is `suspended`. Open commands and connections end. The next connection resumes the sandbox.
+    ///
+    ///
+    /// - Remark: HTTP `POST /sandboxes/{sandboxId}/suspend`.
+    /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/suspend/post(suspend-sandbox)`.
+    func suspendSandbox(_ input: Operations.SuspendSandbox.Input) async throws -> Operations.SuspendSandbox.Output
     /// Create sandbox snapshot
     ///
     /// Capture a snapshot of a running sandbox. Returns HTTP 202 with the snapshot in `creating` status. Retrieve the snapshot until its status is `available` or `failed`. The sandbox continues running, with a brief pause when capturing a runtime snapshot.
@@ -5564,8 +5597,11 @@ extension APIProtocol {
     /// Trigger a build
     ///
     /// Start a new build of the build source at the current HEAD of its
-    /// branch, even if an up-to-date build already exists. Services linked to
-    /// the build source with autodeploy enabled are deployed with the result.
+    /// branch, even if an up-to-date build already exists.
+    ///
+    /// By default, all services linked to the build source with autodeploy enabled
+    /// will be deployed. Use `deploy.serviceScope` to override this and choose specific
+    /// linked services.
     ///
     /// Updating a build source or its build-time environment (env vars,
     /// secret files, env groups) with the REST API does not build it. Call
@@ -6257,6 +6293,23 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Deliver flow run signal
+    ///
+    /// Deliver a signal to an active flow run on the provided channel. The flow receives the signal's payload when it waits on that channel. Returns 404 if the flow run doesn't exist, and 409 if it has already finished.
+    ///
+    /// - Remark: HTTP `POST /flow-runs/{flowRunId}/signals/{channelName}`.
+    /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/signals/{channelName}/post(deliverFlowRunSignal)`.
+    public func deliverFlowRunSignal(
+        path: Operations.DeliverFlowRunSignal.Input.Path,
+        headers: Operations.DeliverFlowRunSignal.Input.Headers = .init(),
+        body: Operations.DeliverFlowRunSignal.Input.Body? = nil
+    ) async throws -> Operations.DeliverFlowRunSignal.Output {
+        try await deliverFlowRunSignal(Operations.DeliverFlowRunSignal.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
     /// List flow run steps
     ///
     /// List the steps a flow run has recorded, in the order the flow started them. A page can hold fewer than `limit` steps and still have more after it, so page until `hasMore` is false.
@@ -6286,6 +6339,21 @@ extension APIProtocol {
         headers: Operations.GetFlowRunStep.Input.Headers = .init()
     ) async throws -> Operations.GetFlowRunStep.Output {
         try await getFlowRunStep(Operations.GetFlowRunStep.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Retrieve recorded failed step attempt
+    ///
+    /// - Remark: HTTP `GET /flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}`.
+    /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/get(getFlowRunStepAttempt)`.
+    public func getFlowRunStepAttempt(
+        path: Operations.GetFlowRunStepAttempt.Input.Path,
+        query: Operations.GetFlowRunStepAttempt.Input.Query = .init(),
+        headers: Operations.GetFlowRunStepAttempt.Input.Headers = .init()
+    ) async throws -> Operations.GetFlowRunStepAttempt.Output {
+        try await getFlowRunStepAttempt(Operations.GetFlowRunStepAttempt.Input(
             path: path,
             query: query,
             headers: headers
@@ -6405,6 +6473,26 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Stop execution
+    ///
+    /// Stop a running command without terminating the sandbox. This operation is
+    /// idempotent when the command has already finished. File-transfer executions
+    /// cannot be stopped with this endpoint.
+    ///
+    ///
+    /// - Remark: HTTP `POST /sandboxes/{sandboxId}/execs/{execId}/stop`.
+    /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/execs/{execId}/stop/post(stop-sandbox-execution)`.
+    public func stopSandboxExecution(
+        path: Operations.StopSandboxExecution.Input.Path,
+        query: Operations.StopSandboxExecution.Input.Query = .init(),
+        headers: Operations.StopSandboxExecution.Input.Headers = .init()
+    ) async throws -> Operations.StopSandboxExecution.Output {
+        try await stopSandboxExecution(Operations.StopSandboxExecution.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
     /// Terminate sandbox
     ///
     /// Terminate the sandbox with the provided ID. Returns HTTP 204 even if the sandbox is already terminated. You can also terminate a sandbox while it is starting (`creating`).
@@ -6418,6 +6506,24 @@ extension APIProtocol {
         headers: Operations.TerminateSandbox.Input.Headers = .init()
     ) async throws -> Operations.TerminateSandbox.Output {
         try await terminateSandbox(Operations.TerminateSandbox.Input(
+            path: path,
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Suspend sandbox
+    ///
+    /// Suspend the running sandbox with the provided ID. Returns HTTP 202 after the sandbox starts suspending, or if it is already `suspending` or `suspended`. Retrieve the sandbox until its status is `suspended`. Open commands and connections end. The next connection resumes the sandbox.
+    ///
+    ///
+    /// - Remark: HTTP `POST /sandboxes/{sandboxId}/suspend`.
+    /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/suspend/post(suspend-sandbox)`.
+    public func suspendSandbox(
+        path: Operations.SuspendSandbox.Input.Path,
+        query: Operations.SuspendSandbox.Input.Query = .init(),
+        headers: Operations.SuspendSandbox.Input.Headers = .init()
+    ) async throws -> Operations.SuspendSandbox.Output {
+        try await suspendSandbox(Operations.SuspendSandbox.Input(
             path: path,
             query: query,
             headers: headers
@@ -7178,6 +7284,10 @@ public enum Components {
                 public var workflowId: Swift.String
                 /// - Remark: Generated from `#/components/schemas/workflowVersionWithCursor/workflowVersion/name`.
                 public var name: Swift.String
+                /// The full Git commit ID used to build this workflow version. Omitted for image-backed versions.
+                ///
+                /// - Remark: Generated from `#/components/schemas/workflowVersionWithCursor/workflowVersion/commitId`.
+                public var commitId: Swift.String?
                 /// - Remark: Generated from `#/components/schemas/workflowVersionWithCursor/workflowVersion/createdAt`.
                 public var createdAt: Foundation.Date
                 /// - Remark: Generated from `#/components/schemas/workflowVersionWithCursor/workflowVersion/status`.
@@ -7197,18 +7307,21 @@ public enum Components {
                 ///   - id:
                 ///   - workflowId:
                 ///   - name:
+                ///   - commitId: The full Git commit ID used to build this workflow version. Omitted for image-backed versions.
                 ///   - createdAt:
                 ///   - status:
                 public init(
                     id: Swift.String,
                     workflowId: Swift.String,
                     name: Swift.String,
+                    commitId: Swift.String? = nil,
                     createdAt: Foundation.Date,
                     status: Components.Schemas.WorkflowVersionWithCursor.WorkflowVersionPayload.StatusPayload
                 ) {
                     self.id = id
                     self.workflowId = workflowId
                     self.name = name
+                    self.commitId = commitId
                     self.createdAt = createdAt
                     self.status = status
                 }
@@ -7216,6 +7329,7 @@ public enum Components {
                     case id
                     case workflowId
                     case name
+                    case commitId
                     case createdAt
                     case status
                 }
@@ -13523,18 +13637,22 @@ public enum Components {
             public var value1: Components.Schemas.EnvGroupMeta
             /// - Remark: Generated from `#/components/schemas/envGroup/value2`.
             public struct Value2Payload: Codable, Hashable, Sendable {
+                /// Omitted if the caller doesn't have the permission to read the environment group's secret values.
+                ///
                 /// - Remark: Generated from `#/components/schemas/envGroup/value2/envVars`.
-                public var envVars: [Components.Schemas.EnvVar]
+                public var envVars: [Components.Schemas.EnvVar]?
+                /// Omitted if the caller doesn't have the permission to read the environment group's secret values.
+                ///
                 /// - Remark: Generated from `#/components/schemas/envGroup/value2/secretFiles`.
-                public var secretFiles: [Components.Schemas.SecretFile]
+                public var secretFiles: [Components.Schemas.SecretFile]?
                 /// Creates a new `Value2Payload`.
                 ///
                 /// - Parameters:
-                ///   - envVars:
-                ///   - secretFiles:
+                ///   - envVars: Omitted if the caller doesn't have the permission to read the environment group's secret values.
+                ///   - secretFiles: Omitted if the caller doesn't have the permission to read the environment group's secret values.
                 public init(
-                    envVars: [Components.Schemas.EnvVar],
-                    secretFiles: [Components.Schemas.SecretFile]
+                    envVars: [Components.Schemas.EnvVar]? = nil,
+                    secretFiles: [Components.Schemas.SecretFile]? = nil
                 ) {
                     self.envVars = envVars
                     self.secretFiles = secretFiles
@@ -15583,7 +15701,7 @@ public enum Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/sandboxGroupWithCursor/sandboxGroup/isDefault`.
                 public var isDefault: Swift.Bool
-                /// The ID of the environment this sandbox group belongs to, if any.
+                /// The ID of the environment that contains this group. Null if the group isn't in a project. To move a group, add it to or remove it from an environment with `/environments/{environmentId}/resources`.
                 ///
                 /// - Remark: Generated from `#/components/schemas/sandboxGroupWithCursor/sandboxGroup/environmentId`.
                 public var environmentId: Swift.String?
@@ -15607,7 +15725,7 @@ public enum Components {
                 ///   - name: The sandbox group's name.
                 ///   - region: The Render region where the group's sandboxes run.
                 ///   - isDefault: Whether this is the workspace's default sandbox group. Create requests that omit `sandboxGroupId` use this group.
-                ///   - environmentId: The ID of the environment this sandbox group belongs to, if any.
+                ///   - environmentId: The ID of the environment that contains this group. Null if the group isn't in a project. To move a group, add it to or remove it from an environment with `/environments/{environmentId}/resources`.
                 ///   - concurrencyLimit: The maximum number of active sandboxes allowed in this group, capped by Render's limit for the workspace.
                 ///   - createdAt: The timestamp when the sandbox group was created, in ISO 8601 format.
                 ///   - updatedAt: The timestamp when the sandbox group was last updated, in ISO 8601 format.
@@ -16886,6 +17004,62 @@ public enum Components {
             /// - Parameters:
             ///   - body: Received HTTP response body
             public init(body: Components.Responses._400BadRequest.Body) {
+                self.body = body
+            }
+        }
+        public struct _400MetricsBadRequest: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/400MetricsBadRequest/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/400MetricsBadRequest/content/application\/json`.
+                case json(Components.Schemas._Error)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Schemas._Error {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses._400MetricsBadRequest.Body
+            /// Creates a new `_400MetricsBadRequest`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses._400MetricsBadRequest.Body) {
+                self.body = body
+            }
+        }
+        public struct _400TaskRunMetricsBadRequest: Sendable, Hashable {
+            /// - Remark: Generated from `#/components/responses/400TaskRunMetricsBadRequest/content`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/components/responses/400TaskRunMetricsBadRequest/content/application\/json`.
+                case json(Components.Schemas._Error)
+                /// The associated value of the enum case if `self` is `.json`.
+                ///
+                /// - Throws: An error if `self` is not `.json`.
+                /// - SeeAlso: `.json`.
+                public var json: Components.Schemas._Error {
+                    get throws {
+                        switch self {
+                        case let .json(body):
+                            return body
+                        }
+                    }
+                }
+            }
+            /// Received HTTP response body
+            public var body: Components.Responses._400TaskRunMetricsBadRequest.Body
+            /// Creates a new `_400TaskRunMetricsBadRequest`.
+            ///
+            /// - Parameters:
+            ///   - body: Received HTTP response body
+            public init(body: Components.Responses._400TaskRunMetricsBadRequest.Body) {
                 self.body = body
             }
         }
@@ -48459,10 +48633,22 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/logs/GET/query/direction`.
                 public var direction: Operations.ListLogs.Input.Query.DirectionPayload?
-                /// Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group.
+                /// Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group. Required unless `project` is provided.
                 ///
                 /// - Remark: Generated from `#/paths/logs/GET/query/resource`.
-                public var resource: [Swift.String]
+                public var resource: [Swift.String]?
+                /// The ID of a project to return logs for. The query covers the project's services, cron jobs, Postgres databases, and Key Value instances. Combine with `resource` to narrow the query to specific resources in the project.
+                ///
+                /// - Remark: Generated from `#/paths/logs/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment in the project to return logs for. Requires `project`.
+                ///
+                /// - Remark: Generated from `#/paths/logs/GET/query/environment`.
+                public var environment: Swift.String?
+                /// The region to return logs for, such as `oregon`. Requires `project`. Required when the project's or environment's resources are in more than one region.
+                ///
+                /// - Remark: Generated from `#/paths/logs/GET/query/region`.
+                public var region: Swift.String?
                 /// Filter logs by the instance they were emitted from. An instance is the id of a specific running server.
                 ///
                 /// - Remark: Generated from `#/paths/logs/GET/query/instance`.
@@ -48522,7 +48708,10 @@ public enum Operations {
                 ///   - startTime: Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
                 ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
                 ///   - direction: The direction to query logs for. Backward will return most recent logs first.
-                ///   - resource: Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group.
+                ///   - resource: Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group. Required unless `project` is provided.
+                ///   - project: The ID of a project to return logs for. The query covers the project's services, cron jobs, Postgres databases, and Key Value instances. Combine with `resource` to narrow the query to specific resources in the project.
+                ///   - environment: The ID of an environment in the project to return logs for. Requires `project`.
+                ///   - region: The region to return logs for, such as `oregon`. Requires `project`. Required when the project's or environment's resources are in more than one region.
                 ///   - instance: Filter logs by the instance they were emitted from. An instance is the id of a specific running server.
                 ///   - host: Filter request logs by their host. [Wildcards and regex](https://render.com/docs/logging#wildcards-and-regular-expressions) are supported.
                 ///   - statusCode: Filter request logs by their status code. [Wildcards and regex](https://render.com/docs/logging#wildcards-and-regular-expressions) are supported.
@@ -48541,7 +48730,10 @@ public enum Operations {
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     direction: Operations.ListLogs.Input.Query.DirectionPayload? = nil,
-                    resource: [Swift.String],
+                    resource: [Swift.String]? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    region: Swift.String? = nil,
                     instance: [Swift.String]? = nil,
                     host: [Swift.String]? = nil,
                     statusCode: [Swift.String]? = nil,
@@ -48561,6 +48753,9 @@ public enum Operations {
                     self.endTime = endTime
                     self.direction = direction
                     self.resource = resource
+                    self.project = project
+                    self.environment = environment
+                    self.region = region
                     self.instance = instance
                     self.host = host
                     self.statusCode = statusCode
@@ -48626,17 +48821,54 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/logs/GET/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/logs/GET/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListLogs.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.ListLogs.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Bad request. The error body's optional `code` field identifies
+            /// specific failures that clients can handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `multiple_regions`: the project's or environment's resources
+            ///   are in more than one region; provide `region` to query one
+            /// - `too_many_resources`: the project or environment has more
+            ///   resources than a single query supports; provide `resource`
+            ///   to narrow the query
+            ///
             ///
             /// - Remark: Generated from `#/paths//logs/get(list-logs)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Operations.ListLogs.Output.BadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Operations.ListLogs.Output.BadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -48904,10 +49136,22 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/logs/subscribe/GET/query/direction`.
                 public var direction: Operations.SubscribeLogs.Input.Query.DirectionPayload?
-                /// Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group.
+                /// Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group. Required unless `project` is provided.
                 ///
                 /// - Remark: Generated from `#/paths/logs/subscribe/GET/query/resource`.
-                public var resource: [Swift.String]
+                public var resource: [Swift.String]?
+                /// The ID of a project to return logs for. The query covers the project's services, cron jobs, Postgres databases, and Key Value instances. Combine with `resource` to narrow the query to specific resources in the project.
+                ///
+                /// - Remark: Generated from `#/paths/logs/subscribe/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment in the project to return logs for. Requires `project`.
+                ///
+                /// - Remark: Generated from `#/paths/logs/subscribe/GET/query/environment`.
+                public var environment: Swift.String?
+                /// The region to return logs for, such as `oregon`. Requires `project`. Required when the project's or environment's resources are in more than one region.
+                ///
+                /// - Remark: Generated from `#/paths/logs/subscribe/GET/query/region`.
+                public var region: Swift.String?
                 /// Filter logs by the instance they were emitted from. An instance is the id of a specific running server.
                 ///
                 /// - Remark: Generated from `#/paths/logs/subscribe/GET/query/instance`.
@@ -48967,7 +49211,10 @@ public enum Operations {
                 ///   - startTime: Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
                 ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
                 ///   - direction: The direction to query logs for. Backward will return most recent logs first.
-                ///   - resource: Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group.
+                ///   - resource: Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group. Required unless `project` is provided.
+                ///   - project: The ID of a project to return logs for. The query covers the project's services, cron jobs, Postgres databases, and Key Value instances. Combine with `resource` to narrow the query to specific resources in the project.
+                ///   - environment: The ID of an environment in the project to return logs for. Requires `project`.
+                ///   - region: The region to return logs for, such as `oregon`. Requires `project`. Required when the project's or environment's resources are in more than one region.
                 ///   - instance: Filter logs by the instance they were emitted from. An instance is the id of a specific running server.
                 ///   - host: Filter request logs by their host. [Wildcards and regex](https://render.com/docs/logging#wildcards-and-regular-expressions) are supported.
                 ///   - statusCode: Filter request logs by their status code. [Wildcards and regex](https://render.com/docs/logging#wildcards-and-regular-expressions) are supported.
@@ -48986,7 +49233,10 @@ public enum Operations {
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     direction: Operations.SubscribeLogs.Input.Query.DirectionPayload? = nil,
-                    resource: [Swift.String],
+                    resource: [Swift.String]? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    region: Swift.String? = nil,
                     instance: [Swift.String]? = nil,
                     host: [Swift.String]? = nil,
                     statusCode: [Swift.String]? = nil,
@@ -49006,6 +49256,9 @@ public enum Operations {
                     self.endTime = endTime
                     self.direction = direction
                     self.resource = resource
+                    self.project = project
+                    self.environment = environment
+                    self.region = region
                     self.instance = instance
                     self.host = host
                     self.statusCode = statusCode
@@ -49194,17 +49447,54 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/logs/subscribe/GET/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/logs/subscribe/GET/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SubscribeLogs.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SubscribeLogs.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Bad request. The error body's optional `code` field identifies
+            /// specific failures that clients can handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `multiple_regions`: the project's or environment's resources
+            ///   are in more than one region; provide `region` to query one
+            /// - `too_many_resources`: the project or environment has more
+            ///   resources than a single query supports; provide `resource`
+            ///   to narrow the query
+            ///
             ///
             /// - Remark: Generated from `#/paths//logs/subscribe/get(subscribe-logs)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Operations.SubscribeLogs.Output.BadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Operations.SubscribeLogs.Output.BadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -49482,10 +49772,22 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/logs/values/GET/query/direction`.
                 public var direction: Operations.ListLogsValues.Input.Query.DirectionPayload?
-                /// Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group.
+                /// Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group. Required unless `project` is provided.
                 ///
                 /// - Remark: Generated from `#/paths/logs/values/GET/query/resource`.
-                public var resource: [Swift.String]
+                public var resource: [Swift.String]?
+                /// The ID of a project to return logs for. The query covers the project's services, cron jobs, Postgres databases, and Key Value instances. Combine with `resource` to narrow the query to specific resources in the project.
+                ///
+                /// - Remark: Generated from `#/paths/logs/values/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment in the project to return logs for. Requires `project`.
+                ///
+                /// - Remark: Generated from `#/paths/logs/values/GET/query/environment`.
+                public var environment: Swift.String?
+                /// The region to return logs for, such as `oregon`. Requires `project`. Required when the project's or environment's resources are in more than one region.
+                ///
+                /// - Remark: Generated from `#/paths/logs/values/GET/query/region`.
+                public var region: Swift.String?
                 /// Filter logs by the instance they were emitted from. An instance is the id of a specific running server.
                 ///
                 /// - Remark: Generated from `#/paths/logs/values/GET/query/instance`.
@@ -49546,7 +49848,10 @@ public enum Operations {
                 ///   - startTime: Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
                 ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
                 ///   - direction: The direction to query logs for. Backward will return most recent logs first.
-                ///   - resource: Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group.
+                ///   - resource: Filter logs by their resource. A resource is the id of a server, cronjob, job, postgres, redis, workflow, or sandbox group. Required unless `project` is provided.
+                ///   - project: The ID of a project to return logs for. The query covers the project's services, cron jobs, Postgres databases, and Key Value instances. Combine with `resource` to narrow the query to specific resources in the project.
+                ///   - environment: The ID of an environment in the project to return logs for. Requires `project`.
+                ///   - region: The region to return logs for, such as `oregon`. Requires `project`. Required when the project's or environment's resources are in more than one region.
                 ///   - instance: Filter logs by the instance they were emitted from. An instance is the id of a specific running server.
                 ///   - host: Filter request logs by their host. [Wildcards and regex](https://render.com/docs/logging#wildcards-and-regular-expressions) are supported.
                 ///   - statusCode: Filter request logs by their status code. [Wildcards and regex](https://render.com/docs/logging#wildcards-and-regular-expressions) are supported.
@@ -49566,7 +49871,10 @@ public enum Operations {
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     direction: Operations.ListLogsValues.Input.Query.DirectionPayload? = nil,
-                    resource: [Swift.String],
+                    resource: [Swift.String]? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    region: Swift.String? = nil,
                     instance: [Swift.String]? = nil,
                     host: [Swift.String]? = nil,
                     statusCode: [Swift.String]? = nil,
@@ -49587,6 +49895,9 @@ public enum Operations {
                     self.endTime = endTime
                     self.direction = direction
                     self.resource = resource
+                    self.project = project
+                    self.environment = environment
+                    self.region = region
                     self.instance = instance
                     self.host = host
                     self.statusCode = statusCode
@@ -49652,17 +49963,54 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/logs/values/GET/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/logs/values/GET/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListLogsValues.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.ListLogsValues.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Bad request. The error body's optional `code` field identifies
+            /// specific failures that clients can handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `multiple_regions`: the project's or environment's resources
+            ///   are in more than one region; provide `region` to query one
+            /// - `too_many_resources`: the project or environment has more
+            ///   resources than a single query supports; provide `resource`
+            ///   to narrow the query
+            ///
             ///
             /// - Remark: Generated from `#/paths//logs/values/get(list-logs-values)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Operations.ListLogsValues.Output.BadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Operations.ListLogsValues.Output.BadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -53266,6 +53614,14 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/cpu/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/cpu/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/cpu/GET/query/environment`.
+                public var environment: Swift.String?
                 /// Instance ID to query. When multiple instance ID query params are provided, they are ORed together
                 ///
                 /// - Remark: Generated from `#/paths/metrics/cpu/GET/query/instance`.
@@ -53280,6 +53636,10 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/metrics/cpu/GET/query/aggregationMethod`.
                 public var aggregationMethod: Operations.GetCpu.Input.Query.AggregationMethodPayload?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/cpu/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -53288,24 +53648,33 @@ public enum Operations {
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - resource: Resource ID to query. When multiple resource query params are provided, they are ORed together. Resources can be service ids, Postgres ids, or Redis ids
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
                 ///   - instance: Instance ID to query. When multiple instance ID query params are provided, they are ORed together
                 ///   - aggregationMethod: The aggregation method to apply to multiple time series
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
                     resource: Swift.String? = nil,
                     service: Swift.String? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
                     instance: Swift.String? = nil,
-                    aggregationMethod: Operations.GetCpu.Input.Query.AggregationMethodPayload? = nil
+                    aggregationMethod: Operations.GetCpu.Input.Query.AggregationMethodPayload? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
                     self.instance = instance
                     self.aggregationMethod = aggregationMethod
+                    self.region = region
                 }
             }
             public var query: Operations.GetCpu.Input.Query
@@ -53483,17 +53852,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/cpu/get(get-cpu)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -53501,6 +53879,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/cpu/get(get-cpu)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -53593,10 +53994,22 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/cpu-limit/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/cpu-limit/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/cpu-limit/GET/query/environment`.
+                public var environment: Swift.String?
                 /// Instance ID to query. When multiple instance ID query params are provided, they are ORed together
                 ///
                 /// - Remark: Generated from `#/paths/metrics/cpu-limit/GET/query/instance`.
                 public var instance: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/cpu-limit/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -53605,21 +54018,30 @@ public enum Operations {
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - resource: Resource ID to query. When multiple resource query params are provided, they are ORed together. Resources can be service ids, Postgres ids, or Redis ids
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
                 ///   - instance: Instance ID to query. When multiple instance ID query params are provided, they are ORed together
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
                     resource: Swift.String? = nil,
                     service: Swift.String? = nil,
-                    instance: Swift.String? = nil
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    instance: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
                     self.instance = instance
+                    self.region = region
                 }
             }
             public var query: Operations.GetCpuLimit.Input.Query
@@ -53797,17 +54219,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/cpu-limit/get(get-cpu-limit)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -53815,6 +54246,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/cpu-limit/get(get-cpu-limit)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -53907,10 +54361,22 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/cpu-target/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/cpu-target/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/cpu-target/GET/query/environment`.
+                public var environment: Swift.String?
                 /// Instance ID to query. When multiple instance ID query params are provided, they are ORed together
                 ///
                 /// - Remark: Generated from `#/paths/metrics/cpu-target/GET/query/instance`.
                 public var instance: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/cpu-target/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -53919,21 +54385,30 @@ public enum Operations {
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - resource: Resource ID to query. When multiple resource query params are provided, they are ORed together. Resources can be service ids, Postgres ids, or Redis ids
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
                 ///   - instance: Instance ID to query. When multiple instance ID query params are provided, they are ORed together
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
                     resource: Swift.String? = nil,
                     service: Swift.String? = nil,
-                    instance: Swift.String? = nil
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    instance: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
                     self.instance = instance
+                    self.region = region
                 }
             }
             public var query: Operations.GetCpuTarget.Input.Query
@@ -54111,17 +54586,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/cpu-target/get(get-cpu-target)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -54129,6 +54613,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/cpu-target/get(get-cpu-target)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -54221,10 +54728,22 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/memory/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/memory/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/memory/GET/query/environment`.
+                public var environment: Swift.String?
                 /// Instance ID to query. When multiple instance ID query params are provided, they are ORed together
                 ///
                 /// - Remark: Generated from `#/paths/metrics/memory/GET/query/instance`.
                 public var instance: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/memory/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -54233,21 +54752,30 @@ public enum Operations {
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - resource: Resource ID to query. When multiple resource query params are provided, they are ORed together. Resources can be service ids, Postgres ids, or Redis ids
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
                 ///   - instance: Instance ID to query. When multiple instance ID query params are provided, they are ORed together
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
                     resource: Swift.String? = nil,
                     service: Swift.String? = nil,
-                    instance: Swift.String? = nil
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    instance: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
                     self.instance = instance
+                    self.region = region
                 }
             }
             public var query: Operations.GetMemory.Input.Query
@@ -54425,17 +54953,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/memory/get(get-memory)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -54443,6 +54980,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/memory/get(get-memory)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -54535,10 +55095,22 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/memory-limit/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/memory-limit/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/memory-limit/GET/query/environment`.
+                public var environment: Swift.String?
                 /// Instance ID to query. When multiple instance ID query params are provided, they are ORed together
                 ///
                 /// - Remark: Generated from `#/paths/metrics/memory-limit/GET/query/instance`.
                 public var instance: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/memory-limit/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -54547,21 +55119,30 @@ public enum Operations {
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - resource: Resource ID to query. When multiple resource query params are provided, they are ORed together. Resources can be service ids, Postgres ids, or Redis ids
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
                 ///   - instance: Instance ID to query. When multiple instance ID query params are provided, they are ORed together
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
                     resource: Swift.String? = nil,
                     service: Swift.String? = nil,
-                    instance: Swift.String? = nil
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    instance: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
                     self.instance = instance
+                    self.region = region
                 }
             }
             public var query: Operations.GetMemoryLimit.Input.Query
@@ -54739,17 +55320,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/memory-limit/get(get-memory-limit)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -54757,6 +55347,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/memory-limit/get(get-memory-limit)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -54849,10 +55462,22 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/memory-target/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/memory-target/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/memory-target/GET/query/environment`.
+                public var environment: Swift.String?
                 /// Instance ID to query. When multiple instance ID query params are provided, they are ORed together
                 ///
                 /// - Remark: Generated from `#/paths/metrics/memory-target/GET/query/instance`.
                 public var instance: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/memory-target/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -54861,21 +55486,30 @@ public enum Operations {
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - resource: Resource ID to query. When multiple resource query params are provided, they are ORed together. Resources can be service ids, Postgres ids, or Redis ids
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
                 ///   - instance: Instance ID to query. When multiple instance ID query params are provided, they are ORed together
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
                     resource: Swift.String? = nil,
                     service: Swift.String? = nil,
-                    instance: Swift.String? = nil
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    instance: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
                     self.instance = instance
+                    self.region = region
                 }
             }
             public var query: Operations.GetMemoryTarget.Input.Query
@@ -55053,17 +55687,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/memory-target/get(get-memory-target)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -55071,6 +55714,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/memory-target/get(get-memory-target)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -55163,6 +55829,14 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/http-requests/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/http-requests/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/http-requests/GET/query/environment`.
+                public var environment: Swift.String?
                 /// The hosts of HTTP requests to filter to. When multiple host query params are provided, they are ORed together
                 ///
                 /// - Remark: Generated from `#/paths/metrics/http-requests/GET/query/host`.
@@ -55180,6 +55854,10 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/metrics/http-requests/GET/query/aggregateBy`.
                 public var aggregateBy: Operations.GetHttpRequests.Input.Query.AggregateByPayload?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/http-requests/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -55188,27 +55866,36 @@ public enum Operations {
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - resource: Service ID to query. When multiple service ids are provided, they are ORed together
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
                 ///   - host: The hosts of HTTP requests to filter to. When multiple host query params are provided, they are ORed together
                 ///   - path: The paths of HTTP requests to filter to. When multiple path query params are provided, they are ORed together
                 ///   - aggregateBy: The field to aggregate by
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
                     resource: Swift.String? = nil,
                     service: Swift.String? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
                     host: Swift.String? = nil,
                     path: Swift.String? = nil,
-                    aggregateBy: Operations.GetHttpRequests.Input.Query.AggregateByPayload? = nil
+                    aggregateBy: Operations.GetHttpRequests.Input.Query.AggregateByPayload? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
                     self.host = host
                     self.path = path
                     self.aggregateBy = aggregateBy
+                    self.region = region
                 }
             }
             public var query: Operations.GetHttpRequests.Input.Query
@@ -55386,17 +56073,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/http-requests/get(get-http-requests)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -55404,6 +56100,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/http-requests/get(get-http-requests)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -55496,6 +56215,14 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/http-latency/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/http-latency/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/http-latency/GET/query/environment`.
+                public var environment: Swift.String?
                 /// The hosts of HTTP requests to filter to. When multiple host query params are provided, they are ORed together
                 ///
                 /// - Remark: Generated from `#/paths/metrics/http-latency/GET/query/host`.
@@ -55508,6 +56235,10 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/metrics/http-latency/GET/query/quantile`.
                 public var quantile: Swift.Double?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/http-latency/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -55516,27 +56247,36 @@ public enum Operations {
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - resource: Service ID to query. When multiple service ids are provided, they are ORed together
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
                 ///   - host: The hosts of HTTP requests to filter to. When multiple host query params are provided, they are ORed together
                 ///   - path: The paths of HTTP requests to filter to. When multiple path query params are provided, they are ORed together
                 ///   - quantile: The quantile of latencies to fetch. When multiple quantile query params are provided, they are ORed together
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
                     resource: Swift.String? = nil,
                     service: Swift.String? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
                     host: Swift.String? = nil,
                     path: Swift.String? = nil,
-                    quantile: Swift.Double? = nil
+                    quantile: Swift.Double? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
                     self.host = host
                     self.path = path
                     self.quantile = quantile
+                    self.region = region
                 }
             }
             public var query: Operations.GetHttpLatency.Input.Query
@@ -55714,17 +56454,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/http-latency/get(get-http-latency)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -55732,6 +56481,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/http-latency/get(get-http-latency)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -55820,6 +56592,18 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/bandwidth/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/bandwidth/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/bandwidth/GET/query/environment`.
+                public var environment: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/bandwidth/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -55827,16 +56611,25 @@ public enum Operations {
                 ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
                 ///   - resource: Service ID to query. When multiple service ids are provided, they are ORed together
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resource: Swift.String? = nil,
-                    service: Swift.String? = nil
+                    service: Swift.String? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
+                    self.region = region
                 }
             }
             public var query: Operations.GetBandwidth.Input.Query
@@ -56014,17 +56807,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/bandwidth/get(get-bandwidth)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -56032,6 +56834,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/bandwidth/get(get-bandwidth)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -56123,6 +56948,18 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/bandwidth-sources/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/bandwidth-sources/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/bandwidth-sources/GET/query/environment`.
+                public var environment: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/bandwidth-sources/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -56130,16 +56967,25 @@ public enum Operations {
                 ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
                 ///   - resource: Service ID to query. When multiple service ids are provided, they are ORed together
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resource: Swift.String? = nil,
-                    service: Swift.String? = nil
+                    service: Swift.String? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
+                    self.region = region
                 }
             }
             public var query: Operations.GetBandwidthSources.Input.Query
@@ -56352,7 +57198,11 @@ public enum Operations {
             ///
             /// Error codes:
             /// - `too_many_resources`: the query requests more resources than
-            ///   the breakdown supports (maximum 30)
+            ///   the breakdown supports (maximum 30), whether they are named
+            ///   with `resource` or come from a `project` or `environment`
+            ///   filter
+            /// - `multiple_regions`: the queried resources span more than one
+            ///   region
             ///
             ///
             /// - Remark: Generated from `#/paths//metrics/bandwidth-sources/get(get-bandwidth-sources)/responses/400`.
@@ -56371,6 +57221,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/bandwidth-sources/get(get-bandwidth-sources)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -56463,6 +57336,18 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/disk-usage/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/disk-usage/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/disk-usage/GET/query/environment`.
+                public var environment: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/disk-usage/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -56471,18 +57356,27 @@ public enum Operations {
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - resource: Resource ID to query. When multiple resource query params are provided, they are ORed together. Resources can be service ids, Postgres ids, or Redis ids
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
                     resource: Swift.String? = nil,
-                    service: Swift.String? = nil
+                    service: Swift.String? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
+                    self.region = region
                 }
             }
             public var query: Operations.GetDiskUsage.Input.Query
@@ -56660,17 +57554,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/disk-usage/get(get-disk-usage)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -56678,6 +57581,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/disk-usage/get(get-disk-usage)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -56770,6 +57696,18 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/disk-capacity/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/disk-capacity/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/disk-capacity/GET/query/environment`.
+                public var environment: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/disk-capacity/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -56778,18 +57716,27 @@ public enum Operations {
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - resource: Resource ID to query. When multiple resource query params are provided, they are ORed together. Resources can be service ids, Postgres ids, or Redis ids
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
                     resource: Swift.String? = nil,
-                    service: Swift.String? = nil
+                    service: Swift.String? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
+                    self.region = region
                 }
             }
             public var query: Operations.GetDiskCapacity.Input.Query
@@ -56967,17 +57914,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/disk-capacity/get(get-disk-capacity)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -56985,6 +57941,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/disk-capacity/get(get-disk-capacity)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -57077,6 +58056,18 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/instance-count/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/instance-count/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/instance-count/GET/query/environment`.
+                public var environment: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/instance-count/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -57085,18 +58076,27 @@ public enum Operations {
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - resource: Resource ID to query. When multiple resource query params are provided, they are ORed together. Resources can be service ids, Postgres ids, or Redis ids
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
                     resource: Swift.String? = nil,
-                    service: Swift.String? = nil
+                    service: Swift.String? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
+                    self.region = region
                 }
             }
             public var query: Operations.GetInstanceCount.Input.Query
@@ -57274,17 +58274,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/instance-count/get(get-instance-count)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -57292,6 +58301,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/instance-count/get(get-instance-count)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -57379,6 +58411,18 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/metrics/active-connections/GET/query/resource`.
                 public var resource: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/active-connections/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/active-connections/GET/query/environment`.
+                public var environment: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/active-connections/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -57386,16 +58430,25 @@ public enum Operations {
                 ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - resource: Resource ID to query. When multiple resource query params are provided, they are ORed together. Resources Postgres ids or Redis ids
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
-                    resource: Swift.String? = nil
+                    resource: Swift.String? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.resource = resource
+                    self.project = project
+                    self.environment = environment
+                    self.region = region
                 }
             }
             public var query: Operations.GetActiveConnections.Input.Query
@@ -57573,17 +58626,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/active-connections/get(get-active-connections)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -57591,6 +58653,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/active-connections/get(get-active-connections)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -57678,6 +58763,18 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/metrics/replication-lag/GET/query/resource`.
                 public var resource: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/replication-lag/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/replication-lag/GET/query/environment`.
+                public var environment: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/replication-lag/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -57685,16 +58782,25 @@ public enum Operations {
                 ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - resource: Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
-                    resource: Swift.String? = nil
+                    resource: Swift.String? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.resource = resource
+                    self.project = project
+                    self.environment = environment
+                    self.region = region
                 }
             }
             public var query: Operations.GetReplicationLag.Input.Query
@@ -57872,17 +58978,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/replication-lag/get(get-replication-lag)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -57890,6 +59005,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/replication-lag/get(get-replication-lag)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -57982,6 +59120,18 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/filters/application/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/filters/application/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/filters/application/GET/query/environment`.
+                public var environment: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/filters/application/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -57990,18 +59140,27 @@ public enum Operations {
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - resource: Service ID to query. When multiple service ids are provided, they are ORed together
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
                     resource: Swift.String? = nil,
-                    service: Swift.String? = nil
+                    service: Swift.String? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
+                    self.region = region
                 }
             }
             public var query: Operations.ListApplicationFilterValues.Input.Query
@@ -58113,17 +59272,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/filters/application/get(list-application-filter-values)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -58131,6 +59299,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/filters/application/get(list-application-filter-values)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -58218,6 +59409,14 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/metrics/filters/http/GET/query/service`.
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/filters/http/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/filters/http/GET/query/environment`.
+                public var environment: Swift.String?
                 /// The hosts of HTTP requests to filter to. When multiple host query params are provided, they are ORed together
                 ///
                 /// - Remark: Generated from `#/paths/metrics/filters/http/GET/query/host`.
@@ -58226,6 +59425,10 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/metrics/filters/http/GET/query/statusCode`.
                 public var statusCode: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/filters/http/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -58233,22 +59436,31 @@ public enum Operations {
                 ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
                 ///   - resolutionSeconds: The resolution of the returned data
                 ///   - service: Service ID to query. The only resource parameter this endpoint accepts — it rejects `resource`. See Scripts/metrics-quirks.py.
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
                 ///   - host: The hosts of HTTP requests to filter to. When multiple host query params are provided, they are ORed together
                 ///   - statusCode: The status codes of HTTP requests to filter to. When multiple status code query params are provided, they are ORed together
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     startTime: Components.Parameters.StartTimeParam? = nil,
                     endTime: Components.Parameters.EndTimeParam? = nil,
                     resolutionSeconds: Swift.Int? = nil,
                     service: Swift.String? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
                     host: Swift.String? = nil,
-                    statusCode: Swift.String? = nil
+                    statusCode: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.startTime = startTime
                     self.endTime = endTime
                     self.resolutionSeconds = resolutionSeconds
                     self.service = service
+                    self.project = project
+                    self.environment = environment
                     self.host = host
                     self.statusCode = statusCode
+                    self.region = region
                 }
             }
             public var query: Operations.ListHttpFilterValues.Input.Query
@@ -58361,17 +59573,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/filters/http/get(list-http-filter-values)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -58379,6 +59600,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/filters/http/get(list-http-filter-values)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -58458,6 +59702,14 @@ public enum Operations {
                 /// - Remark: Generated from `#/paths/metrics/filters/path/GET/query/service`.
                 @available(*, deprecated)
                 public var service: Swift.String?
+                /// The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/filters/path/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/filters/path/GET/query/environment`.
+                public var environment: Swift.String?
                 /// The hosts of HTTP requests to filter to. When multiple host query params are provided, they are ORed together
                 ///
                 /// - Remark: Generated from `#/paths/metrics/filters/path/GET/query/host`.
@@ -58470,26 +59722,39 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/metrics/filters/path/GET/query/path`.
                 public var path: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/metrics/filters/path/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - resource: Service ID to query. When multiple service ids are provided, they are ORed together
                 ///   - service: This parameter is deprecated. Please use `resource` instead
+                ///   - project: The ID of a project to query. The query covers the resources in the project that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the project. Only one project can be provided. A project that doesn't exist or that you can't access returns a 404.
+                ///   - environment: The ID of an environment to query. The query covers the resources in the environment that you can view, so `resource` is optional when this is provided. If `resource` is also provided, the query covers only those resources, and each must belong to the environment. Only one environment can be provided. If `project` is also provided, the environment must belong to that project. An environment that doesn't exist or that you can't access returns a 404.
                 ///   - host: The hosts of HTTP requests to filter to. When multiple host query params are provided, they are ORed together
                 ///   - statusCode: The status codes of HTTP requests to filter to. When multiple status code query params are provided, they are ORed together
                 ///   - path: The paths of HTTP requests to filter to. When multiple path query params are provided, they are ORed together
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     resource: Swift.String? = nil,
                     service: Swift.String? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
                     host: Swift.String? = nil,
                     statusCode: Swift.String? = nil,
-                    path: Swift.String? = nil
+                    path: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.resource = resource
                     self.service = service
+                    self.project = project
+                    self.environment = environment
                     self.host = host
                     self.statusCode = statusCode
                     self.path = path
+                    self.region = region
                 }
             }
             public var query: Operations.ListPathFilterValues.Input.Query
@@ -58570,17 +59835,26 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `too_many_resources`: the project or environment named by the
+            ///   `project` or `environment` filter contains more resources than a
+            ///   single query supports (maximum 50)
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/filters/path/get(list-path-filter-values)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400MetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400MetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -58588,6 +59862,29 @@ public enum Operations {
                     default:
                         try throwUnexpectedResponseStatus(
                             expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/filters/path/get(list-path-filter-values)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
                             response: self
                         )
                     }
@@ -58880,17 +60177,23 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/task-runs-queued/get(get-task-runs-queued)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400TaskRunMetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400TaskRunMetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -59213,17 +60516,23 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            /// The request could not be understood by the server. The error body's
+            /// optional `code` field identifies specific failures that clients can
+            /// handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `multiple_regions`: the queried resources span more than one region
+            ///
             ///
             /// - Remark: Generated from `#/paths//metrics/task-runs-completed/get(get-task-runs-completed)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Components.Responses._400TaskRunMetricsBadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Components.Responses._400TaskRunMetricsBadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -73706,10 +75015,10 @@ public enum Operations {
             }
         }
         @frozen public enum Output: Sendable, Hashable {
-            public struct Ok: Sendable, Hashable {
-                /// - Remark: Generated from `#/paths/environments/{environmentId}/resources/POST/responses/200/content`.
+            public struct Created: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/environments/{environmentId}/resources/POST/responses/201/content`.
                 @frozen public enum Body: Sendable, Hashable {
-                    /// - Remark: Generated from `#/paths/environments/{environmentId}/resources/POST/responses/200/content/application\/json`.
+                    /// - Remark: Generated from `#/paths/environments/{environmentId}/resources/POST/responses/201/content/application\/json`.
                     case json(Components.Schemas.Environment)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
@@ -73725,33 +75034,33 @@ public enum Operations {
                     }
                 }
                 /// Received HTTP response body
-                public var body: Operations.AddResourcesToEnvironment.Output.Ok.Body
-                /// Creates a new `Ok`.
+                public var body: Operations.AddResourcesToEnvironment.Output.Created.Body
+                /// Creates a new `Created`.
                 ///
                 /// - Parameters:
                 ///   - body: Received HTTP response body
-                public init(body: Operations.AddResourcesToEnvironment.Output.Ok.Body) {
+                public init(body: Operations.AddResourcesToEnvironment.Output.Created.Body) {
                     self.body = body
                 }
             }
-            /// OK
+            /// Created
             ///
-            /// - Remark: Generated from `#/paths//environments/{environmentId}/resources/post(add-resources-to-environment)/responses/200`.
+            /// - Remark: Generated from `#/paths//environments/{environmentId}/resources/post(add-resources-to-environment)/responses/201`.
             ///
-            /// HTTP response code: `200 ok`.
-            case ok(Operations.AddResourcesToEnvironment.Output.Ok)
-            /// The associated value of the enum case if `self` is `.ok`.
+            /// HTTP response code: `201 created`.
+            case created(Operations.AddResourcesToEnvironment.Output.Created)
+            /// The associated value of the enum case if `self` is `.created`.
             ///
-            /// - Throws: An error if `self` is not `.ok`.
-            /// - SeeAlso: `.ok`.
-            public var ok: Operations.AddResourcesToEnvironment.Output.Ok {
+            /// - Throws: An error if `self` is not `.created`.
+            /// - SeeAlso: `.created`.
+            public var created: Operations.AddResourcesToEnvironment.Output.Created {
                 get throws {
                     switch self {
-                    case let .ok(response):
+                    case let .created(response):
                         return response
                     default:
                         try throwUnexpectedResponseStatus(
-                            expectedStatus: "ok",
+                            expectedStatus: "created",
                             response: self
                         )
                     }
@@ -82630,8 +83939,11 @@ public enum Operations {
     /// Trigger a build
     ///
     /// Start a new build of the build source at the current HEAD of its
-    /// branch, even if an up-to-date build already exists. Services linked to
-    /// the build source with autodeploy enabled are deployed with the result.
+    /// branch, even if an up-to-date build already exists.
+    ///
+    /// By default, all services linked to the build source with autodeploy enabled
+    /// will be deployed. Use `deploy.serviceScope` to override this and choose specific
+    /// linked services.
     ///
     /// Updating a build source or its build-time environment (env vars,
     /// secret files, env groups) with the REST API does not build it. Call
@@ -82685,15 +83997,69 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/requestBody/json/clearCache`.
                     public var clearCache: Operations.TriggerBuildSourceBuild.Input.Body.JsonPayload.ClearCachePayload?
+                    /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/requestBody/json/deploy`.
+                    public struct DeployPayload: Codable, Hashable, Sendable {
+                        /// Which linked services the build deploys to:
+                        ///
+                        /// - `autodeploy_only`: every linked service with autodeploy on, including services set to deploy after CI checks pass. Services with autodeploy off do not get a deploy.
+                        /// - `none`: no services. The build runs and deploys nothing.
+                        /// - `custom`: the linked services in `serviceIds`, regardless of their autodeploy setting.
+                        ///
+                        ///
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/requestBody/json/deploy/serviceScope`.
+                        @frozen public enum ServiceScopePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case autodeployOnly = "autodeploy_only"
+                            case none = "none"
+                            case custom = "custom"
+                        }
+                        /// Which linked services the build deploys to:
+                        ///
+                        /// - `autodeploy_only`: every linked service with autodeploy on, including services set to deploy after CI checks pass. Services with autodeploy off do not get a deploy.
+                        /// - `none`: no services. The build runs and deploys nothing.
+                        /// - `custom`: the linked services in `serviceIds`, regardless of their autodeploy setting.
+                        ///
+                        ///
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/requestBody/json/deploy/serviceScope`.
+                        public var serviceScope: Operations.TriggerBuildSourceBuild.Input.Body.JsonPayload.DeployPayload.ServiceScopePayload
+                        /// IDs of the linked services to deploy to. Required when `serviceScope` is `custom`, and not allowed with the other scopes. You must be authorized to trigger a deploy for each service that you include in this list.
+                        ///
+                        ///
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/requestBody/json/deploy/serviceIds`.
+                        public var serviceIds: [Swift.String]?
+                        /// Creates a new `DeployPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - serviceScope: Which linked services the build deploys to:
+                        ///   - serviceIds: IDs of the linked services to deploy to. Required when `serviceScope` is `custom`, and not allowed with the other scopes. You must be authorized to trigger a deploy for each service that you include in this list.
+                        public init(
+                            serviceScope: Operations.TriggerBuildSourceBuild.Input.Body.JsonPayload.DeployPayload.ServiceScopePayload,
+                            serviceIds: [Swift.String]? = nil
+                        ) {
+                            self.serviceScope = serviceScope
+                            self.serviceIds = serviceIds
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case serviceScope
+                            case serviceIds
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/requestBody/json/deploy`.
+                    public var deploy: Operations.TriggerBuildSourceBuild.Input.Body.JsonPayload.DeployPayload?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - clearCache: If `clear`, Render clears the build source's build cache before building. This can be useful if you're experiencing issues with your build.
-                    public init(clearCache: Operations.TriggerBuildSourceBuild.Input.Body.JsonPayload.ClearCachePayload? = nil) {
+                    ///   - deploy:
+                    public init(
+                        clearCache: Operations.TriggerBuildSourceBuild.Input.Body.JsonPayload.ClearCachePayload? = nil,
+                        deploy: Operations.TriggerBuildSourceBuild.Input.Body.JsonPayload.DeployPayload? = nil
+                    ) {
                         self.clearCache = clearCache
+                        self.deploy = deploy
                     }
                     public enum CodingKeys: String, CodingKey {
                         case clearCache
+                        case deploy
                     }
                 }
                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/requestBody/content/application\/json`.
@@ -82722,180 +84088,307 @@ public enum Operations {
                 @frozen public enum Body: Sendable, Hashable {
                     /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json`.
                     public struct JsonPayload: Codable, Hashable, Sendable {
-                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/id`.
-                        public var id: Swift.String
-                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/buildSourceId`.
-                        public var buildSourceId: Swift.String
-                        /// The Render build run that produced this build. Present when the build source is currently build-based. Mutually exclusive with `image`.
-                        ///
-                        ///
-                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/buildRun`.
-                        public struct BuildRunPayload: Codable, Hashable, Sendable {
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/buildRun/id`.
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1`.
+                        public struct Value1Payload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/id`.
                             public var id: Swift.String
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/buildRun/status`.
-                            @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case created = "created"
-                                case inProgress = "inProgress"
-                                case succeeded = "succeeded"
-                                case failed = "failed"
-                                case canceled = "canceled"
-                                case unknown = "unknown"
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildSourceId`.
+                            public var buildSourceId: Swift.String
+                            /// The Render build run that produced this build. Present when the build source is currently build-based. Mutually exclusive with `image`.
+                            ///
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun`.
+                            public struct BuildRunPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/id`.
+                                public var id: Swift.String
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/status`.
+                                @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case created = "created"
+                                    case inProgress = "inProgress"
+                                    case succeeded = "succeeded"
+                                    case failed = "failed"
+                                    case canceled = "canceled"
+                                    case unknown = "unknown"
+                                }
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/status`.
+                                public var status: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value1Payload.BuildRunPayload.StatusPayload?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/buildStartedAt`.
+                                public var buildStartedAt: Foundation.Date?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/buildFinishedAt`.
+                                public var buildFinishedAt: Foundation.Date?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/runtime`.
+                                @frozen public enum RuntimePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case docker = "docker"
+                                    case elixir = "elixir"
+                                    case go = "go"
+                                    case node = "node"
+                                    case python = "python"
+                                    case ruby = "ruby"
+                                    case rust = "rust"
+                                }
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/runtime`.
+                                public var runtime: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value1Payload.BuildRunPayload.RuntimePayload?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/commitId`.
+                                public var commitId: Swift.String?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/commitUrl`.
+                                public var commitUrl: Swift.String?
+                                /// Creates a new `BuildRunPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - id:
+                                ///   - status:
+                                ///   - buildStartedAt:
+                                ///   - buildFinishedAt:
+                                ///   - runtime:
+                                ///   - commitId:
+                                ///   - commitUrl:
+                                public init(
+                                    id: Swift.String,
+                                    status: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value1Payload.BuildRunPayload.StatusPayload? = nil,
+                                    buildStartedAt: Foundation.Date? = nil,
+                                    buildFinishedAt: Foundation.Date? = nil,
+                                    runtime: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value1Payload.BuildRunPayload.RuntimePayload? = nil,
+                                    commitId: Swift.String? = nil,
+                                    commitUrl: Swift.String? = nil
+                                ) {
+                                    self.id = id
+                                    self.status = status
+                                    self.buildStartedAt = buildStartedAt
+                                    self.buildFinishedAt = buildFinishedAt
+                                    self.runtime = runtime
+                                    self.commitId = commitId
+                                    self.commitUrl = commitUrl
+                                }
+                                public enum CodingKeys: String, CodingKey {
+                                    case id
+                                    case status
+                                    case buildStartedAt
+                                    case buildFinishedAt
+                                    case runtime
+                                    case commitId
+                                    case commitUrl
+                                }
                             }
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/buildRun/status`.
-                            public var status: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.BuildRunPayload.StatusPayload?
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/buildRun/buildStartedAt`.
-                            public var buildStartedAt: Foundation.Date?
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/buildRun/buildFinishedAt`.
-                            public var buildFinishedAt: Foundation.Date?
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/buildRun/runtime`.
-                            @frozen public enum RuntimePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case docker = "docker"
-                                case elixir = "elixir"
-                                case go = "go"
-                                case node = "node"
-                                case python = "python"
-                                case ruby = "ruby"
-                                case rust = "rust"
+                            /// The Render build run that produced this build. Present when the build source is currently build-based. Mutually exclusive with `image`.
+                            ///
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun`.
+                            public var buildRun: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value1Payload.BuildRunPayload?
+                            /// Present when the build source is currently image-based. Mutually exclusive with `buildRun`.
+                            ///
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/image`.
+                            public struct ImagePayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/image/imageVersionId`.
+                                public var imageVersionId: Swift.String?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/image/SHA`.
+                                public var sha: Swift.String?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/image/ref`.
+                                public var ref: Swift.String?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/image/imageUrl`.
+                                public var imageUrl: Swift.String?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/image/registryCredentialId`.
+                                public var registryCredentialId: Swift.String?
+                                /// Creates a new `ImagePayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - imageVersionId:
+                                ///   - sha:
+                                ///   - ref:
+                                ///   - imageUrl:
+                                ///   - registryCredentialId:
+                                public init(
+                                    imageVersionId: Swift.String? = nil,
+                                    sha: Swift.String? = nil,
+                                    ref: Swift.String? = nil,
+                                    imageUrl: Swift.String? = nil,
+                                    registryCredentialId: Swift.String? = nil
+                                ) {
+                                    self.imageVersionId = imageVersionId
+                                    self.sha = sha
+                                    self.ref = ref
+                                    self.imageUrl = imageUrl
+                                    self.registryCredentialId = registryCredentialId
+                                }
+                                public enum CodingKeys: String, CodingKey {
+                                    case imageVersionId
+                                    case sha = "SHA"
+                                    case ref
+                                    case imageUrl
+                                    case registryCredentialId
+                                }
                             }
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/buildRun/runtime`.
-                            public var runtime: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.BuildRunPayload.RuntimePayload?
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/buildRun/commitId`.
-                            public var commitId: Swift.String?
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/buildRun/commitUrl`.
-                            public var commitUrl: Swift.String?
-                            /// Creates a new `BuildRunPayload`.
+                            /// Present when the build source is currently image-based. Mutually exclusive with `buildRun`.
+                            ///
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/image`.
+                            public var image: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value1Payload.ImagePayload?
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/createdAt`.
+                            public var createdAt: Foundation.Date
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/updatedAt`.
+                            public var updatedAt: Foundation.Date
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/assetsDeletedAt`.
+                            public var assetsDeletedAt: Foundation.Date?
+                            /// Creates a new `Value1Payload`.
                             ///
                             /// - Parameters:
                             ///   - id:
-                            ///   - status:
-                            ///   - buildStartedAt:
-                            ///   - buildFinishedAt:
-                            ///   - runtime:
-                            ///   - commitId:
-                            ///   - commitUrl:
+                            ///   - buildSourceId:
+                            ///   - buildRun: The Render build run that produced this build. Present when the build source is currently build-based. Mutually exclusive with `image`.
+                            ///   - image: Present when the build source is currently image-based. Mutually exclusive with `buildRun`.
+                            ///   - createdAt:
+                            ///   - updatedAt:
+                            ///   - assetsDeletedAt:
                             public init(
                                 id: Swift.String,
-                                status: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.BuildRunPayload.StatusPayload? = nil,
-                                buildStartedAt: Foundation.Date? = nil,
-                                buildFinishedAt: Foundation.Date? = nil,
-                                runtime: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.BuildRunPayload.RuntimePayload? = nil,
-                                commitId: Swift.String? = nil,
-                                commitUrl: Swift.String? = nil
+                                buildSourceId: Swift.String,
+                                buildRun: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value1Payload.BuildRunPayload? = nil,
+                                image: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value1Payload.ImagePayload? = nil,
+                                createdAt: Foundation.Date,
+                                updatedAt: Foundation.Date,
+                                assetsDeletedAt: Foundation.Date? = nil
                             ) {
                                 self.id = id
-                                self.status = status
-                                self.buildStartedAt = buildStartedAt
-                                self.buildFinishedAt = buildFinishedAt
-                                self.runtime = runtime
-                                self.commitId = commitId
-                                self.commitUrl = commitUrl
+                                self.buildSourceId = buildSourceId
+                                self.buildRun = buildRun
+                                self.image = image
+                                self.createdAt = createdAt
+                                self.updatedAt = updatedAt
+                                self.assetsDeletedAt = assetsDeletedAt
                             }
                             public enum CodingKeys: String, CodingKey {
                                 case id
-                                case status
-                                case buildStartedAt
-                                case buildFinishedAt
-                                case runtime
-                                case commitId
-                                case commitUrl
+                                case buildSourceId
+                                case buildRun
+                                case image
+                                case createdAt
+                                case updatedAt
+                                case assetsDeletedAt
                             }
                         }
-                        /// The Render build run that produced this build. Present when the build source is currently build-based. Mutually exclusive with `image`.
-                        ///
-                        ///
-                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/buildRun`.
-                        public var buildRun: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.BuildRunPayload?
-                        /// Present when the build source is currently image-based. Mutually exclusive with `buildRun`.
-                        ///
-                        ///
-                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/image`.
-                        public struct ImagePayload: Codable, Hashable, Sendable {
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/image/imageVersionId`.
-                            public var imageVersionId: Swift.String?
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/image/SHA`.
-                            public var sha: Swift.String?
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/image/ref`.
-                            public var ref: Swift.String?
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/image/imageUrl`.
-                            public var imageUrl: Swift.String?
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/image/registryCredentialId`.
-                            public var registryCredentialId: Swift.String?
-                            /// Creates a new `ImagePayload`.
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1`.
+                        public var value1: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value1Payload
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value2`.
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value2/DeploysPayload`.
+                            public struct DeploysPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value2/DeploysPayload/serviceId`.
+                                public var serviceId: Swift.String
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value2/DeploysPayload/deployId`.
+                                public var deployId: Swift.String
+                                /// Creates a new `DeploysPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - serviceId:
+                                ///   - deployId:
+                                public init(
+                                    serviceId: Swift.String,
+                                    deployId: Swift.String
+                                ) {
+                                    self.serviceId = serviceId
+                                    self.deployId = deployId
+                                }
+                                public enum CodingKeys: String, CodingKey {
+                                    case serviceId
+                                    case deployId
+                                }
+                            }
+                            /// The deploys that the build started, one for each service.
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value2/deploys`.
+                            public typealias DeploysPayload = [Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value2Payload.DeploysPayloadPayload]
+                            /// The deploys that the build started, one for each service.
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value2/deploys`.
+                            public var deploys: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value2Payload.DeploysPayload
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value2/SkippedServicesPayload`.
+                            public struct SkippedServicesPayloadPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value2/SkippedServicesPayload/serviceId`.
+                                public var serviceId: Swift.String
+                                /// Why the service did not get a deploy:
+                                ///
+                                /// - `suspended`: the service is suspended.
+                                /// - `deploys_shut_off`: Render has temporarily paused deploys for the service's plan tier.
+                                ///
+                                ///
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value2/SkippedServicesPayload/reason`.
+                                @frozen public enum ReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case suspended = "suspended"
+                                    case deploysShutOff = "deploys_shut_off"
+                                }
+                                /// Why the service did not get a deploy:
+                                ///
+                                /// - `suspended`: the service is suspended.
+                                /// - `deploys_shut_off`: Render has temporarily paused deploys for the service's plan tier.
+                                ///
+                                ///
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value2/SkippedServicesPayload/reason`.
+                                public var reason: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value2Payload.SkippedServicesPayloadPayload.ReasonPayload
+                                /// Creates a new `SkippedServicesPayloadPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - serviceId:
+                                ///   - reason: Why the service did not get a deploy:
+                                public init(
+                                    serviceId: Swift.String,
+                                    reason: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value2Payload.SkippedServicesPayloadPayload.ReasonPayload
+                                ) {
+                                    self.serviceId = serviceId
+                                    self.reason = reason
+                                }
+                                public enum CodingKeys: String, CodingKey {
+                                    case serviceId
+                                    case reason
+                                }
+                            }
+                            /// Services in `deploy.serviceScope` that did not get a deploy, with the reason for each. The build still runs for the other services. For `autodeploy_only`, suspended services are not listed.
+                            ///
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value2/skippedServices`.
+                            public typealias SkippedServicesPayload = [Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value2Payload.SkippedServicesPayloadPayload]
+                            /// Services in `deploy.serviceScope` that did not get a deploy, with the reason for each. The build still runs for the other services. For `autodeploy_only`, suspended services are not listed.
+                            ///
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value2/skippedServices`.
+                            public var skippedServices: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value2Payload.SkippedServicesPayload
+                            /// Creates a new `Value2Payload`.
                             ///
                             /// - Parameters:
-                            ///   - imageVersionId:
-                            ///   - sha:
-                            ///   - ref:
-                            ///   - imageUrl:
-                            ///   - registryCredentialId:
+                            ///   - deploys: The deploys that the build started, one for each service.
+                            ///   - skippedServices: Services in `deploy.serviceScope` that did not get a deploy, with the reason for each. The build still runs for the other services. For `autodeploy_only`, suspended services are not listed.
                             public init(
-                                imageVersionId: Swift.String? = nil,
-                                sha: Swift.String? = nil,
-                                ref: Swift.String? = nil,
-                                imageUrl: Swift.String? = nil,
-                                registryCredentialId: Swift.String? = nil
+                                deploys: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value2Payload.DeploysPayload,
+                                skippedServices: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value2Payload.SkippedServicesPayload
                             ) {
-                                self.imageVersionId = imageVersionId
-                                self.sha = sha
-                                self.ref = ref
-                                self.imageUrl = imageUrl
-                                self.registryCredentialId = registryCredentialId
+                                self.deploys = deploys
+                                self.skippedServices = skippedServices
                             }
                             public enum CodingKeys: String, CodingKey {
-                                case imageVersionId
-                                case sha = "SHA"
-                                case ref
-                                case imageUrl
-                                case registryCredentialId
+                                case deploys
+                                case skippedServices
                             }
                         }
-                        /// Present when the build source is currently image-based. Mutually exclusive with `buildRun`.
-                        ///
-                        ///
-                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/image`.
-                        public var image: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.ImagePayload?
-                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/createdAt`.
-                        public var createdAt: Foundation.Date
-                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/updatedAt`.
-                        public var updatedAt: Foundation.Date
-                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/assetsDeletedAt`.
-                        public var assetsDeletedAt: Foundation.Date?
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value2`.
+                        public var value2: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value2Payload
                         /// Creates a new `JsonPayload`.
                         ///
                         /// - Parameters:
-                        ///   - id:
-                        ///   - buildSourceId:
-                        ///   - buildRun: The Render build run that produced this build. Present when the build source is currently build-based. Mutually exclusive with `image`.
-                        ///   - image: Present when the build source is currently image-based. Mutually exclusive with `buildRun`.
-                        ///   - createdAt:
-                        ///   - updatedAt:
-                        ///   - assetsDeletedAt:
+                        ///   - value1:
+                        ///   - value2:
                         public init(
-                            id: Swift.String,
-                            buildSourceId: Swift.String,
-                            buildRun: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.BuildRunPayload? = nil,
-                            image: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.ImagePayload? = nil,
-                            createdAt: Foundation.Date,
-                            updatedAt: Foundation.Date,
-                            assetsDeletedAt: Foundation.Date? = nil
+                            value1: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value1Payload,
+                            value2: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value2Payload
                         ) {
-                            self.id = id
-                            self.buildSourceId = buildSourceId
-                            self.buildRun = buildRun
-                            self.image = image
-                            self.createdAt = createdAt
-                            self.updatedAt = updatedAt
-                            self.assetsDeletedAt = assetsDeletedAt
+                            self.value1 = value1
+                            self.value2 = value2
                         }
-                        public enum CodingKeys: String, CodingKey {
-                            case id
-                            case buildSourceId
-                            case buildRun
-                            case image
-                            case createdAt
-                            case updatedAt
-                            case assetsDeletedAt
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
                         }
                     }
                     /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/application\/json`.
@@ -92332,36 +93825,110 @@ public enum Operations {
             }
         }
         @frozen public enum Output: Sendable, Hashable {
-            public struct Accepted: Sendable, Hashable {
-                /// Creates a new `Accepted`.
-                public init() {}
+            public struct Created: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/workflowversions/POST/responses/201/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/workflowversions/POST/responses/201/content/json`.
+                    public struct JsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/workflowversions/POST/responses/201/content/json/id`.
+                        public var id: Swift.String
+                        /// - Remark: Generated from `#/paths/workflowversions/POST/responses/201/content/json/workflowId`.
+                        public var workflowId: Swift.String
+                        /// - Remark: Generated from `#/paths/workflowversions/POST/responses/201/content/json/name`.
+                        public var name: Swift.String
+                        /// The full Git commit ID used to build this workflow version. Omitted for image-backed versions.
+                        ///
+                        /// - Remark: Generated from `#/paths/workflowversions/POST/responses/201/content/json/commitId`.
+                        public var commitId: Swift.String?
+                        /// - Remark: Generated from `#/paths/workflowversions/POST/responses/201/content/json/createdAt`.
+                        public var createdAt: Foundation.Date
+                        /// - Remark: Generated from `#/paths/workflowversions/POST/responses/201/content/json/status`.
+                        @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case created = "created"
+                            case building = "building"
+                            case registering = "registering"
+                            case buildFailed = "build_failed"
+                            case registrationFailed = "registration_failed"
+                            case ready = "ready"
+                        }
+                        /// - Remark: Generated from `#/paths/workflowversions/POST/responses/201/content/json/status`.
+                        public var status: Operations.CreateWorkflowVersion.Output.Created.Body.JsonPayload.StatusPayload
+                        /// Creates a new `JsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - id:
+                        ///   - workflowId:
+                        ///   - name:
+                        ///   - commitId: The full Git commit ID used to build this workflow version. Omitted for image-backed versions.
+                        ///   - createdAt:
+                        ///   - status:
+                        public init(
+                            id: Swift.String,
+                            workflowId: Swift.String,
+                            name: Swift.String,
+                            commitId: Swift.String? = nil,
+                            createdAt: Foundation.Date,
+                            status: Operations.CreateWorkflowVersion.Output.Created.Body.JsonPayload.StatusPayload
+                        ) {
+                            self.id = id
+                            self.workflowId = workflowId
+                            self.name = name
+                            self.commitId = commitId
+                            self.createdAt = createdAt
+                            self.status = status
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case id
+                            case workflowId
+                            case name
+                            case commitId
+                            case createdAt
+                            case status
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/workflowversions/POST/responses/201/content/application\/json`.
+                    case json(Operations.CreateWorkflowVersion.Output.Created.Body.JsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Operations.CreateWorkflowVersion.Output.Created.Body.JsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.CreateWorkflowVersion.Output.Created.Body
+                /// Creates a new `Created`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.CreateWorkflowVersion.Output.Created.Body) {
+                    self.body = body
+                }
             }
             /// Workflow version created
             ///
-            /// - Remark: Generated from `#/paths//workflowversions/post(createWorkflowVersion)/responses/202`.
+            /// - Remark: Generated from `#/paths//workflowversions/post(createWorkflowVersion)/responses/201`.
             ///
-            /// HTTP response code: `202 accepted`.
-            case accepted(Operations.CreateWorkflowVersion.Output.Accepted)
-            /// Workflow version created
+            /// HTTP response code: `201 created`.
+            case created(Operations.CreateWorkflowVersion.Output.Created)
+            /// The associated value of the enum case if `self` is `.created`.
             ///
-            /// - Remark: Generated from `#/paths//workflowversions/post(createWorkflowVersion)/responses/202`.
-            ///
-            /// HTTP response code: `202 accepted`.
-            public static var accepted: Self {
-                .accepted(.init())
-            }
-            /// The associated value of the enum case if `self` is `.accepted`.
-            ///
-            /// - Throws: An error if `self` is not `.accepted`.
-            /// - SeeAlso: `.accepted`.
-            public var accepted: Operations.CreateWorkflowVersion.Output.Accepted {
+            /// - Throws: An error if `self` is not `.created`.
+            /// - SeeAlso: `.created`.
+            public var created: Operations.CreateWorkflowVersion.Output.Created {
                 get throws {
                     switch self {
-                    case let .accepted(response):
+                    case let .created(response):
                         return response
                     default:
                         try throwUnexpectedResponseStatus(
-                            expectedStatus: "accepted",
+                            expectedStatus: "created",
                             response: self
                         )
                     }
@@ -92600,6 +94167,10 @@ public enum Operations {
                         public var workflowId: Swift.String
                         /// - Remark: Generated from `#/paths/workflowversions/{workflowVersionId}/GET/responses/200/content/json/name`.
                         public var name: Swift.String
+                        /// The full Git commit ID used to build this workflow version. Omitted for image-backed versions.
+                        ///
+                        /// - Remark: Generated from `#/paths/workflowversions/{workflowVersionId}/GET/responses/200/content/json/commitId`.
+                        public var commitId: Swift.String?
                         /// - Remark: Generated from `#/paths/workflowversions/{workflowVersionId}/GET/responses/200/content/json/createdAt`.
                         public var createdAt: Foundation.Date
                         /// - Remark: Generated from `#/paths/workflowversions/{workflowVersionId}/GET/responses/200/content/json/status`.
@@ -92619,18 +94190,21 @@ public enum Operations {
                         ///   - id:
                         ///   - workflowId:
                         ///   - name:
+                        ///   - commitId: The full Git commit ID used to build this workflow version. Omitted for image-backed versions.
                         ///   - createdAt:
                         ///   - status:
                         public init(
                             id: Swift.String,
                             workflowId: Swift.String,
                             name: Swift.String,
+                            commitId: Swift.String? = nil,
                             createdAt: Foundation.Date,
                             status: Operations.GetWorkflowVersion.Output.Ok.Body.JsonPayload.StatusPayload
                         ) {
                             self.id = id
                             self.workflowId = workflowId
                             self.name = name
+                            self.commitId = commitId
                             self.createdAt = createdAt
                             self.status = status
                         }
@@ -92638,6 +94212,7 @@ public enum Operations {
                             case id
                             case workflowId
                             case name
+                            case commitId
                             case createdAt
                             case status
                         }
@@ -97862,6 +99437,391 @@ public enum Operations {
             }
         }
     }
+    /// Deliver flow run signal
+    ///
+    /// Deliver a signal to an active flow run on the provided channel. The flow receives the signal's payload when it waits on that channel. Returns 404 if the flow run doesn't exist, and 409 if it has already finished.
+    ///
+    /// - Remark: HTTP `POST /flow-runs/{flowRunId}/signals/{channelName}`.
+    /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/signals/{channelName}/post(deliverFlowRunSignal)`.
+    public enum DeliverFlowRunSignal {
+        public static let id: Swift.String = "deliverFlowRunSignal"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/signals/{channelName}/POST/path`.
+            public struct Path: Sendable, Hashable {
+                /// The ID of the flow run
+                ///
+                /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/signals/{channelName}/POST/path/flowRunId`.
+                public var flowRunId: Swift.String
+                /// The channel to deliver the signal on. The flow receives it by waiting on this channel. Use 1 to 128 letters, digits, spaces, `.`, `_` or `-`. URL-encode spaces, as in `hello%20world`.
+                ///
+                /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/signals/{channelName}/POST/path/channelName`.
+                public var channelName: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - flowRunId: The ID of the flow run
+                ///   - channelName: The channel to deliver the signal on. The flow receives it by waiting on this channel. Use 1 to 128 letters, digits, spaces, `.`, `_` or `-`. URL-encode spaces, as in `hello%20world`.
+                public init(
+                    flowRunId: Swift.String,
+                    channelName: Swift.String
+                ) {
+                    self.flowRunId = flowRunId
+                    self.channelName = channelName
+                }
+            }
+            public var path: Operations.DeliverFlowRunSignal.Input.Path
+            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/signals/{channelName}/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeliverFlowRunSignal.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.DeliverFlowRunSignal.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.DeliverFlowRunSignal.Input.Headers
+            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/signals/{channelName}/POST/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/signals/{channelName}/POST/requestBody/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// The JSON value the flow receives with the signal, up to 250 KB once whitespace is removed. Omit it, or send null, to deliver a signal with no value.
+                    ///
+                    /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/signals/{channelName}/POST/requestBody/json/payload`.
+                    public var payload: OpenAPIRuntime.OpenAPIValueContainer?
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - payload: The JSON value the flow receives with the signal, up to 250 KB once whitespace is removed. Omit it, or send null, to deliver a signal with no value.
+                    public init(payload: OpenAPIRuntime.OpenAPIValueContainer? = nil) {
+                        self.payload = payload
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case payload
+                    }
+                }
+                /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/signals/{channelName}/POST/requestBody/content/application\/json`.
+                case json(Operations.DeliverFlowRunSignal.Input.Body.JsonPayload)
+            }
+            public var body: Operations.DeliverFlowRunSignal.Input.Body?
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            public init(
+                path: Operations.DeliverFlowRunSignal.Input.Path,
+                headers: Operations.DeliverFlowRunSignal.Input.Headers = .init(),
+                body: Operations.DeliverFlowRunSignal.Input.Body? = nil
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Created: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/signals/{channelName}/POST/responses/201/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/signals/{channelName}/POST/responses/201/content/json`.
+                    public struct JsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/signals/{channelName}/POST/responses/201/content/json/flowRunId`.
+                        public var flowRunId: Swift.String
+                        /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/signals/{channelName}/POST/responses/201/content/json/channelName`.
+                        public var channelName: Swift.String
+                        /// The ID of the delivered signal.
+                        ///
+                        /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/signals/{channelName}/POST/responses/201/content/json/id`.
+                        public var id: Swift.String
+                        /// Creates a new `JsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - flowRunId:
+                        ///   - channelName:
+                        ///   - id: The ID of the delivered signal.
+                        public init(
+                            flowRunId: Swift.String,
+                            channelName: Swift.String,
+                            id: Swift.String
+                        ) {
+                            self.flowRunId = flowRunId
+                            self.channelName = channelName
+                            self.id = id
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case flowRunId
+                            case channelName
+                            case id
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/signals/{channelName}/POST/responses/201/content/application\/json`.
+                    case json(Operations.DeliverFlowRunSignal.Output.Created.Body.JsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Operations.DeliverFlowRunSignal.Output.Created.Body.JsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.DeliverFlowRunSignal.Output.Created.Body
+                /// Creates a new `Created`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.DeliverFlowRunSignal.Output.Created.Body) {
+                    self.body = body
+                }
+            }
+            /// Signal delivered
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/signals/{channelName}/post(deliverFlowRunSignal)/responses/201`.
+            ///
+            /// HTTP response code: `201 created`.
+            case created(Operations.DeliverFlowRunSignal.Output.Created)
+            /// The associated value of the enum case if `self` is `.created`.
+            ///
+            /// - Throws: An error if `self` is not `.created`.
+            /// - SeeAlso: `.created`.
+            public var created: Operations.DeliverFlowRunSignal.Output.Created {
+                get throws {
+                    switch self {
+                    case let .created(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "created",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request could not be understood by the server.
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/signals/{channelName}/post(deliverFlowRunSignal)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses._400BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses._400BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Authorization information is missing or invalid.
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/signals/{channelName}/post(deliverFlowRunSignal)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Components.Responses._401Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Components.Responses._401Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// You do not have permissions for the requested resource. If a scoped API token does not satisfy the endpoint's minimum scope requirements, the response has code insufficient_token_scope and its message lists all minimum required scopes. Broader scopes that include their permissions also satisfy the requirements. Passing this check does not guarantee access to the requested resource or to conditional operations.
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/signals/{channelName}/post(deliverFlowRunSignal)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Components.Responses._403Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Components.Responses._403Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/signals/{channelName}/post(deliverFlowRunSignal)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The current state of the resource conflicts with this request.
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/signals/{channelName}/post(deliverFlowRunSignal)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Components.Responses._409Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            public var conflict: Components.Responses._409Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Rate limit has been surpassed.
+            ///
+            /// Rate-limited endpoints also return `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset` on successful responses so clients can track their remaining quota.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/signals/{channelName}/post(deliverFlowRunSignal)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Components.Responses._429RateLimit)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Components.Responses._429RateLimit {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An unexpected server error has occurred.
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/signals/{channelName}/post(deliverFlowRunSignal)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Components.Responses._500InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Components.Responses._500InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Server currently unavailable.
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/signals/{channelName}/post(deliverFlowRunSignal)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Components.Responses._503ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Components.Responses._503ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// List flow run steps
     ///
     /// List the steps a flow run has recorded, in the order the flow started them. A page can hold fewer than `limit` steps and still have more after it, so page until `hasMore` is false.
@@ -98354,12 +100314,19 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/GET/query/stepKey`.
                 public var stepKey: Swift.String?
+                /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/GET/query/includeAttempts`.
+                public var includeAttempts: Swift.Bool?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
                 ///   - stepKey: The SDK's key for the step, as `stepKey` reports it in the step listing. Steps that share a sequence number are told apart by it. Omit it for a step the SDK recorded without one.
-                public init(stepKey: Swift.String? = nil) {
+                ///   - includeAttempts:
+                public init(
+                    stepKey: Swift.String? = nil,
+                    includeAttempts: Swift.Bool? = nil
+                ) {
                     self.stepKey = stepKey
+                    self.includeAttempts = includeAttempts
                 }
             }
             public var query: Operations.GetFlowRunStep.Input.Query
@@ -98397,6 +100364,51 @@ public enum Operations {
                 @frozen public enum Body: Sendable, Hashable {
                     /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/GET/responses/200/content/json`.
                     public struct JsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/GET/responses/200/content/json/FailedAttemptsPayload`.
+                        public struct FailedAttemptsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/GET/responses/200/content/json/FailedAttemptsPayload/attempt`.
+                            public var attempt: Swift.Int64
+                            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/GET/responses/200/content/json/FailedAttemptsPayload/flowAttempt`.
+                            public var flowAttempt: Swift.Int64
+                            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/GET/responses/200/content/json/FailedAttemptsPayload/startedAt`.
+                            public var startedAt: Foundation.Date
+                            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/GET/responses/200/content/json/FailedAttemptsPayload/completedAt`.
+                            public var completedAt: Foundation.Date
+                            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/GET/responses/200/content/json/FailedAttemptsPayload/retryAt`.
+                            public var retryAt: Foundation.Date?
+                            /// Creates a new `FailedAttemptsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - attempt:
+                            ///   - flowAttempt:
+                            ///   - startedAt:
+                            ///   - completedAt:
+                            ///   - retryAt:
+                            public init(
+                                attempt: Swift.Int64,
+                                flowAttempt: Swift.Int64,
+                                startedAt: Foundation.Date,
+                                completedAt: Foundation.Date,
+                                retryAt: Foundation.Date? = nil
+                            ) {
+                                self.attempt = attempt
+                                self.flowAttempt = flowAttempt
+                                self.startedAt = startedAt
+                                self.completedAt = completedAt
+                                self.retryAt = retryAt
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case attempt
+                                case flowAttempt
+                                case startedAt
+                                case completedAt
+                                case retryAt
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/GET/responses/200/content/json/failedAttempts`.
+                        public typealias FailedAttemptsPayload = [Operations.GetFlowRunStep.Output.Ok.Body.JsonPayload.FailedAttemptsPayloadPayload]
+                        /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/GET/responses/200/content/json/failedAttempts`.
+                        public var failedAttempts: Operations.GetFlowRunStep.Output.Ok.Body.JsonPayload.FailedAttemptsPayload?
                         /// The step's position in the flow run. Steps are numbered densely in the order the flow started them.
                         ///
                         /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/GET/responses/200/content/json/seq`.
@@ -98460,6 +100472,7 @@ public enum Operations {
                         /// Creates a new `JsonPayload`.
                         ///
                         /// - Parameters:
+                        ///   - failedAttempts:
                         ///   - seq: The step's position in the flow run. Steps are numbered densely in the order the flow started them.
                         ///   - stepKey: The SDK's key for the step.
                         ///   - name: For inline steps, the function's name. For detached steps, the task's registered name. Omitted for sleep steps.
@@ -98473,6 +100486,7 @@ public enum Operations {
                         ///   - result: The step's result. Present only when the step succeeded; null when the step returned no value.
                         ///   - error: Error message if the step failed.
                         public init(
+                            failedAttempts: Operations.GetFlowRunStep.Output.Ok.Body.JsonPayload.FailedAttemptsPayload? = nil,
                             seq: Swift.Int,
                             stepKey: Swift.String,
                             name: Swift.String? = nil,
@@ -98486,6 +100500,7 @@ public enum Operations {
                             result: OpenAPIRuntime.OpenAPIValueContainer? = nil,
                             error: Swift.String? = nil
                         ) {
+                            self.failedAttempts = failedAttempts
                             self.seq = seq
                             self.stepKey = stepKey
                             self.name = name
@@ -98500,6 +100515,7 @@ public enum Operations {
                             self.error = error
                         }
                         public enum CodingKeys: String, CodingKey {
+                            case failedAttempts
                             case seq
                             case stepKey
                             case name
@@ -98706,6 +100722,415 @@ public enum Operations {
             /// Server currently unavailable.
             ///
             /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/steps/{stepSeq}/get(getFlowRunStep)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Components.Responses._503ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Components.Responses._503ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Retrieve recorded failed step attempt
+    ///
+    /// - Remark: HTTP `GET /flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}`.
+    /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/get(getFlowRunStepAttempt)`.
+    public enum GetFlowRunStepAttempt {
+        public static let id: Swift.String = "getFlowRunStepAttempt"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/path`.
+            public struct Path: Sendable, Hashable {
+                /// The ID of the flow run
+                ///
+                /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/path/flowRunId`.
+                public var flowRunId: Swift.String
+                /// The sequence number of the step within its flow run
+                ///
+                /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/path/stepSeq`.
+                public var stepSeq: Swift.Int
+                /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/path/attempt`.
+                public var attempt: Swift.Int64
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - flowRunId: The ID of the flow run
+                ///   - stepSeq: The sequence number of the step within its flow run
+                ///   - attempt:
+                public init(
+                    flowRunId: Swift.String,
+                    stepSeq: Swift.Int,
+                    attempt: Swift.Int64
+                ) {
+                    self.flowRunId = flowRunId
+                    self.stepSeq = stepSeq
+                    self.attempt = attempt
+                }
+            }
+            public var path: Operations.GetFlowRunStepAttempt.Input.Path
+            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// The SDK's key for the step, as `stepKey` reports it in the step listing. Steps that share a sequence number are told apart by it. Omit it for a step the SDK recorded without one.
+                ///
+                /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/query/stepKey`.
+                public var stepKey: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - stepKey: The SDK's key for the step, as `stepKey` reports it in the step listing. Steps that share a sequence number are told apart by it. Omit it for a step the SDK recorded without one.
+                public init(stepKey: Swift.String? = nil) {
+                    self.stepKey = stepKey
+                }
+            }
+            public var query: Operations.GetFlowRunStepAttempt.Input.Query
+            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetFlowRunStepAttempt.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetFlowRunStepAttempt.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetFlowRunStepAttempt.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - query:
+            ///   - headers:
+            public init(
+                path: Operations.GetFlowRunStepAttempt.Input.Path,
+                query: Operations.GetFlowRunStepAttempt.Input.Query = .init(),
+                headers: Operations.GetFlowRunStepAttempt.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/responses/200/content/json`.
+                    public struct JsonPayload: Codable, Hashable, Sendable {
+                        /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/responses/200/content/json/value1`.
+                        public struct Value1Payload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/responses/200/content/json/value1/attempt`.
+                            public var attempt: Swift.Int64
+                            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/responses/200/content/json/value1/flowAttempt`.
+                            public var flowAttempt: Swift.Int64
+                            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/responses/200/content/json/value1/startedAt`.
+                            public var startedAt: Foundation.Date
+                            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/responses/200/content/json/value1/completedAt`.
+                            public var completedAt: Foundation.Date
+                            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/responses/200/content/json/value1/retryAt`.
+                            public var retryAt: Foundation.Date?
+                            /// Creates a new `Value1Payload`.
+                            ///
+                            /// - Parameters:
+                            ///   - attempt:
+                            ///   - flowAttempt:
+                            ///   - startedAt:
+                            ///   - completedAt:
+                            ///   - retryAt:
+                            public init(
+                                attempt: Swift.Int64,
+                                flowAttempt: Swift.Int64,
+                                startedAt: Foundation.Date,
+                                completedAt: Foundation.Date,
+                                retryAt: Foundation.Date? = nil
+                            ) {
+                                self.attempt = attempt
+                                self.flowAttempt = flowAttempt
+                                self.startedAt = startedAt
+                                self.completedAt = completedAt
+                                self.retryAt = retryAt
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case attempt
+                                case flowAttempt
+                                case startedAt
+                                case completedAt
+                                case retryAt
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/responses/200/content/json/value1`.
+                        public var value1: Operations.GetFlowRunStepAttempt.Output.Ok.Body.JsonPayload.Value1Payload
+                        /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/responses/200/content/json/value2`.
+                        public struct Value2Payload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/responses/200/content/json/value2/error`.
+                            public var error: Swift.String
+                            /// Creates a new `Value2Payload`.
+                            ///
+                            /// - Parameters:
+                            ///   - error:
+                            public init(error: Swift.String) {
+                                self.error = error
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case error
+                            }
+                        }
+                        /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/responses/200/content/json/value2`.
+                        public var value2: Operations.GetFlowRunStepAttempt.Output.Ok.Body.JsonPayload.Value2Payload
+                        /// Creates a new `JsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - value1:
+                        ///   - value2:
+                        public init(
+                            value1: Operations.GetFlowRunStepAttempt.Output.Ok.Body.JsonPayload.Value1Payload,
+                            value2: Operations.GetFlowRunStepAttempt.Output.Ok.Body.JsonPayload.Value2Payload
+                        ) {
+                            self.value1 = value1
+                            self.value2 = value2
+                        }
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/GET/responses/200/content/application\/json`.
+                    case json(Operations.GetFlowRunStepAttempt.Output.Ok.Body.JsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Operations.GetFlowRunStepAttempt.Output.Ok.Body.JsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetFlowRunStepAttempt.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetFlowRunStepAttempt.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// Flow run step details
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/get(getFlowRunStepAttempt)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetFlowRunStepAttempt.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetFlowRunStepAttempt.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request could not be understood by the server.
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/get(getFlowRunStepAttempt)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses._400BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses._400BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Authorization information is missing or invalid.
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/get(getFlowRunStepAttempt)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Components.Responses._401Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Components.Responses._401Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// You do not have permissions for the requested resource. If a scoped API token does not satisfy the endpoint's minimum scope requirements, the response has code insufficient_token_scope and its message lists all minimum required scopes. Broader scopes that include their permissions also satisfy the requirements. Passing this check does not guarantee access to the requested resource or to conditional operations.
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/get(getFlowRunStepAttempt)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Components.Responses._403Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Components.Responses._403Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/get(getFlowRunStepAttempt)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Rate limit has been surpassed.
+            ///
+            /// Rate-limited endpoints also return `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset` on successful responses so clients can track their remaining quota.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/get(getFlowRunStepAttempt)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Components.Responses._429RateLimit)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Components.Responses._429RateLimit {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An unexpected server error has occurred.
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/get(getFlowRunStepAttempt)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Components.Responses._500InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Components.Responses._500InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Server currently unavailable.
+            ///
+            /// - Remark: Generated from `#/paths//flow-runs/{flowRunId}/steps/{stepSeq}/attempts/{attempt}/get(getFlowRunStepAttempt)/responses/503`.
             ///
             /// HTTP response code: `503 serviceUnavailable`.
             case serviceUnavailable(Components.Responses._503ServiceUnavailable)
@@ -99323,7 +101748,7 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/sandboxes/POST/requestBody/json/timeoutSeconds`.
                     public var timeoutSeconds: Swift.Int?
-                    /// The number of seconds of inactivity before Render suspends the sandbox. Use 0 to disable automatic idle suspension. Positive values must be between 300 and 86400. Defaults to 900, or to the source sandbox's idle timeout when creating a sandbox from a snapshot.
+                    /// The number of seconds of inactivity before Render suspends the sandbox. Use 0 to disable automatic idle suspension. Positive values must be between 60 and 86400. Defaults to 900, or to the source sandbox's idle timeout when creating a sandbox from a snapshot.
                     ///
                     ///
                     /// - Remark: Generated from `#/paths/sandboxes/POST/requestBody/json/idleTimeoutSeconds`.
@@ -99379,7 +101804,7 @@ public enum Operations {
                     ///   - networkPolicy: The outbound traffic policy to apply to the sandbox. Provide `type` or its deprecated alias `default`. If both are provided, they must match.
                     ///   - plan: The compute plan for the sandbox. See `sandboxPlan` for known values.
                     ///   - timeoutSeconds: The maximum time the sandbox can run continuously, in seconds. The sandbox terminates when this time elapses. If the sandbox is suspended and later resumed, this timeout restarts.
-                    ///   - idleTimeoutSeconds: The number of seconds of inactivity before Render suspends the sandbox. Use 0 to disable automatic idle suspension. Positive values must be between 300 and 86400. Defaults to 900, or to the source sandbox's idle timeout when creating a sandbox from a snapshot.
+                    ///   - idleTimeoutSeconds: The number of seconds of inactivity before Render suspends the sandbox. Use 0 to disable automatic idle suspension. Positive values must be between 60 and 86400. Defaults to 900, or to the source sandbox's idle timeout when creating a sandbox from a snapshot.
                     ///   - env: The environment variables to set when creating the sandbox.
                     ///   - snapshotId: The ID of the sandbox snapshot.
                     ///   - snapshotName: A case-sensitive name for snapshots in a sandbox group, up to 64 characters. Must not start with `snp-`. Multiple snapshots can share a name. When creating a sandbox by snapshot name, Render uses the most recently created snapshot with that name that is `available` and unexpired.
@@ -99448,277 +101873,306 @@ public enum Operations {
             public struct Created: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content`.
                 @frozen public enum Body: Sendable, Hashable {
-                    /// An isolated compute environment for running code, executing commands, and transferring files.
-                    ///
                     /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json`.
                     public struct JsonPayload: Codable, Hashable, Sendable {
-                        /// The ID of the sandbox.
+                        /// An isolated compute environment for running code, executing commands, and transferring files.
                         ///
-                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/id`.
-                        public var id: Swift.String
-                        /// The label set when the sandbox was created.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/name`.
-                        public var name: Swift.String?
-                        /// The ID of the sandbox group.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/sandboxGroupId`.
-                        public var sandboxGroupId: Swift.String?
-                        /// The sandbox's current status.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/status`.
-                        @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case creating = "creating"
-                            case running = "running"
-                            case suspending = "suspending"
-                            case suspended = "suspended"
-                            case resuming = "resuming"
-                            case errored = "errored"
-                            case terminated = "terminated"
-                        }
-                        /// The sandbox's current status.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/status`.
-                        public var status: Operations.CreateSandbox.Output.Created.Body.JsonPayload.StatusPayload
-                        /// The sandbox's compute plan. See `sandboxPlan` for known values.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/plan`.
-                        public struct PlanPayload: Codable, Hashable, Sendable {
-                            /// The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated.
+                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1`.
+                        public struct Value1Payload: Codable, Hashable, Sendable {
+                            /// The ID of the sandbox.
                             ///
-                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/plan/value1`.
-                            @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case starter = "starter"
-                                case standard = "standard"
-                                case pro = "pro"
-                                case _1c2g = "1c-2g"
-                                case _2c4g = "2c-4g"
-                                case _4c8g = "4c-8g"
-                                case _8c16g = "8c-16g"
+                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/id`.
+                            public var id: Swift.String
+                            /// The label set when the sandbox was created.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/name`.
+                            public var name: Swift.String?
+                            /// The ID of the sandbox group.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/sandboxGroupId`.
+                            public var sandboxGroupId: Swift.String?
+                            /// The sandbox's current status.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/status`.
+                            @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case creating = "creating"
+                                case running = "running"
+                                case suspending = "suspending"
+                                case suspended = "suspended"
+                                case resuming = "resuming"
+                                case errored = "errored"
+                                case terminated = "terminated"
                             }
-                            /// The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated.
+                            /// The sandbox's current status.
                             ///
-                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/plan/value1`.
-                            public var value1: Operations.CreateSandbox.Output.Created.Body.JsonPayload.PlanPayload.Value1Payload?
-                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/plan/value2`.
-                            public var value2: Swift.String?
-                            /// Creates a new `PlanPayload`.
+                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/status`.
+                            public var status: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.StatusPayload
+                            /// The sandbox's compute plan. See `sandboxPlan` for known values.
                             ///
-                            /// - Parameters:
-                            ///   - value1: The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated.
-                            ///   - value2:
-                            public init(
-                                value1: Operations.CreateSandbox.Output.Created.Body.JsonPayload.PlanPayload.Value1Payload? = nil,
-                                value2: Swift.String? = nil
-                            ) {
-                                self.value1 = value1
-                                self.value2 = value2
-                            }
-                            public init(from decoder: any Swift.Decoder) throws {
-                                var errors: [any Swift.Error] = []
-                                do {
-                                    self.value1 = try decoder.decodeFromSingleValueContainer()
-                                } catch {
-                                    errors.append(error)
+                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/plan`.
+                            public struct PlanPayload: Codable, Hashable, Sendable {
+                                /// The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated.
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/plan/value1`.
+                                @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case starter = "starter"
+                                    case standard = "standard"
+                                    case pro = "pro"
+                                    case _1c2g = "1c-2g"
+                                    case _2c4g = "2c-4g"
+                                    case _4c8g = "4c-8g"
+                                    case _8c16g = "8c-16g"
                                 }
-                                do {
-                                    self.value2 = try decoder.decodeFromSingleValueContainer()
-                                } catch {
-                                    errors.append(error)
-                                }
-                                try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
-                                    [
-                                        self.value1,
-                                        self.value2
-                                    ],
-                                    type: Self.self,
-                                    codingPath: decoder.codingPath,
-                                    errors: errors
-                                )
-                            }
-                            public func encode(to encoder: any Swift.Encoder) throws {
-                                try encoder.encodeFirstNonNilValueToSingleValueContainer([
-                                    self.value1,
-                                    self.value2
-                                ])
-                            }
-                        }
-                        /// The sandbox's compute plan. See `sandboxPlan` for known values.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/plan`.
-                        public var plan: Operations.CreateSandbox.Output.Created.Body.JsonPayload.PlanPayload
-                        /// The policy that controls outbound traffic from the sandbox.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/networkPolicy`.
-                        public struct NetworkPolicyPayload: Codable, Hashable, Sendable {
-                            /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                            ///
-                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/networkPolicy/type`.
-                            @frozen public enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case allowAll = "allow-all"
-                                case denyAll = "deny-all"
-                                case allowList = "allow-list"
-                            }
-                            /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                            ///
-                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/networkPolicy/type`.
-                            public var _type: Operations.CreateSandbox.Output.Created.Body.JsonPayload.NetworkPolicyPayload._TypePayload
-                            /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                            ///
-                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/networkPolicy/default`.
-                            @frozen public enum DefaultPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case allowAll = "allow-all"
-                                case denyAll = "deny-all"
-                                case allowList = "allow-list"
-                            }
-                            /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                            ///
-                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/networkPolicy/default`.
-                            @available(*, deprecated)
-                            public var _default: Operations.CreateSandbox.Output.Created.Body.JsonPayload.NetworkPolicyPayload.DefaultPayload?
-                            /// A destination that sandboxes can access when the network policy is `allow-list`.
-                            ///
-                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/networkPolicy/RulesPayload`.
-                            public struct RulesPayloadPayload: Codable, Hashable, Sendable {
-                                /// The hostname this rule allows, up to 253 characters. Matching is exact: `foo.local` does not match `api.foo.local`. Use a separate rule or `*.foo.local` for subdomains. A wildcard is allowed only as the leftmost label.
+                                /// The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated.
                                 ///
-                                ///
-                                /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/networkPolicy/RulesPayload/domain`.
-                                public var domain: Swift.String
-                                /// The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
-                                ///
-                                /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/networkPolicy/RulesPayload/protocol`.
-                                @frozen public enum _ProtocolPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                    case https = "https"
-                                }
-                                /// The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
-                                ///
-                                /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/networkPolicy/RulesPayload/protocol`.
-                                public var _protocol: Operations.CreateSandbox.Output.Created.Body.JsonPayload.NetworkPolicyPayload.RulesPayloadPayload._ProtocolPayload?
-                                /// Creates a new `RulesPayloadPayload`.
+                                /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/plan/value1`.
+                                public var value1: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.PlanPayload.Value1Payload?
+                                /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/plan/value2`.
+                                public var value2: Swift.String?
+                                /// Creates a new `PlanPayload`.
                                 ///
                                 /// - Parameters:
-                                ///   - domain: The hostname this rule allows, up to 253 characters. Matching is exact: `foo.local` does not match `api.foo.local`. Use a separate rule or `*.foo.local` for subdomains. A wildcard is allowed only as the leftmost label.
-                                ///   - _protocol: The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
+                                ///   - value1: The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated.
+                                ///   - value2:
                                 public init(
-                                    domain: Swift.String,
-                                    _protocol: Operations.CreateSandbox.Output.Created.Body.JsonPayload.NetworkPolicyPayload.RulesPayloadPayload._ProtocolPayload? = nil
+                                    value1: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.PlanPayload.Value1Payload? = nil,
+                                    value2: Swift.String? = nil
                                 ) {
-                                    self.domain = domain
-                                    self._protocol = _protocol
+                                    self.value1 = value1
+                                    self.value2 = value2
+                                }
+                                public init(from decoder: any Swift.Decoder) throws {
+                                    var errors: [any Swift.Error] = []
+                                    do {
+                                        self.value1 = try decoder.decodeFromSingleValueContainer()
+                                    } catch {
+                                        errors.append(error)
+                                    }
+                                    do {
+                                        self.value2 = try decoder.decodeFromSingleValueContainer()
+                                    } catch {
+                                        errors.append(error)
+                                    }
+                                    try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                                        [
+                                            self.value1,
+                                            self.value2
+                                        ],
+                                        type: Self.self,
+                                        codingPath: decoder.codingPath,
+                                        errors: errors
+                                    )
+                                }
+                                public func encode(to encoder: any Swift.Encoder) throws {
+                                    try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                                        self.value1,
+                                        self.value2
+                                    ])
+                                }
+                            }
+                            /// The sandbox's compute plan. See `sandboxPlan` for known values.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/plan`.
+                            public var plan: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.PlanPayload
+                            /// The policy that controls outbound traffic from the sandbox.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/networkPolicy`.
+                            public struct NetworkPolicyPayload: Codable, Hashable, Sendable {
+                                /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/networkPolicy/type`.
+                                @frozen public enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case allowAll = "allow-all"
+                                    case denyAll = "deny-all"
+                                    case allowList = "allow-list"
+                                }
+                                /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/networkPolicy/type`.
+                                public var _type: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.NetworkPolicyPayload._TypePayload
+                                /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/networkPolicy/default`.
+                                @frozen public enum DefaultPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case allowAll = "allow-all"
+                                    case denyAll = "deny-all"
+                                    case allowList = "allow-list"
+                                }
+                                /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/networkPolicy/default`.
+                                @available(*, deprecated)
+                                public var _default: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.DefaultPayload?
+                                /// A destination that sandboxes can access when the network policy is `allow-list`.
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/networkPolicy/RulesPayload`.
+                                public struct RulesPayloadPayload: Codable, Hashable, Sendable {
+                                    /// The hostname this rule allows, up to 253 characters. Matching is exact: `foo.local` does not match `api.foo.local`. Use a separate rule or `*.foo.local` for subdomains. A wildcard is allowed only as the leftmost label.
+                                    ///
+                                    ///
+                                    /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/networkPolicy/RulesPayload/domain`.
+                                    public var domain: Swift.String
+                                    /// The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
+                                    ///
+                                    /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/networkPolicy/RulesPayload/protocol`.
+                                    @frozen public enum _ProtocolPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                        case https = "https"
+                                    }
+                                    /// The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
+                                    ///
+                                    /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/networkPolicy/RulesPayload/protocol`.
+                                    public var _protocol: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.RulesPayloadPayload._ProtocolPayload?
+                                    /// Creates a new `RulesPayloadPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - domain: The hostname this rule allows, up to 253 characters. Matching is exact: `foo.local` does not match `api.foo.local`. Use a separate rule or `*.foo.local` for subdomains. A wildcard is allowed only as the leftmost label.
+                                    ///   - _protocol: The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
+                                    public init(
+                                        domain: Swift.String,
+                                        _protocol: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.RulesPayloadPayload._ProtocolPayload? = nil
+                                    ) {
+                                        self.domain = domain
+                                        self._protocol = _protocol
+                                    }
+                                    public enum CodingKeys: String, CodingKey {
+                                        case domain
+                                        case _protocol = "protocol"
+                                    }
+                                }
+                                /// Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.
+                                ///
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/networkPolicy/rules`.
+                                public typealias RulesPayload = [Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.RulesPayloadPayload]
+                                /// Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.
+                                ///
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/networkPolicy/rules`.
+                                public var rules: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.RulesPayload?
+                                /// Creates a new `NetworkPolicyPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - _type: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                ///   - _default: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                ///   - rules: Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.
+                                public init(
+                                    _type: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.NetworkPolicyPayload._TypePayload,
+                                    _default: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.DefaultPayload? = nil,
+                                    rules: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.RulesPayload? = nil
+                                ) {
+                                    self._type = _type
+                                    self._default = _default
+                                    self.rules = rules
                                 }
                                 public enum CodingKeys: String, CodingKey {
-                                    case domain
-                                    case _protocol = "protocol"
+                                    case _type = "type"
+                                    case _default = "default"
+                                    case rules
                                 }
                             }
-                            /// Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.
+                            /// The policy that controls outbound traffic from the sandbox.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/networkPolicy`.
+                            public var networkPolicy: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.NetworkPolicyPayload
+                            /// The Render region where the sandbox runs.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/region`.
+                            public var region: Swift.String
+                            /// The maximum time the sandbox can run continuously, in seconds. The sandbox terminates when this time elapses. If the sandbox is suspended and later resumed, this timeout restarts. A value of 0 disables the runtime timeout.
                             ///
                             ///
-                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/networkPolicy/rules`.
-                            public typealias RulesPayload = [Operations.CreateSandbox.Output.Created.Body.JsonPayload.NetworkPolicyPayload.RulesPayloadPayload]
-                            /// Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.
+                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/timeoutSeconds`.
+                            public var timeoutSeconds: Swift.Int
+                            /// The number of seconds of inactivity before Render suspends the sandbox. A value of 0 disables automatic idle suspension.
                             ///
+                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/idleTimeoutSeconds`.
+                            public var idleTimeoutSeconds: Swift.Int
+                            /// The timestamp when the sandbox was created, in ISO 8601 format.
                             ///
-                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/networkPolicy/rules`.
-                            public var rules: Operations.CreateSandbox.Output.Created.Body.JsonPayload.NetworkPolicyPayload.RulesPayload?
-                            /// Creates a new `NetworkPolicyPayload`.
+                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/createdAt`.
+                            public var createdAt: Foundation.Date
+                            /// The timestamp when the sandbox was terminated, in ISO 8601 format. Null if the sandbox has not been terminated.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1/terminatedAt`.
+                            public var terminatedAt: Foundation.Date?
+                            /// Creates a new `Value1Payload`.
                             ///
                             /// - Parameters:
-                            ///   - _type: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                            ///   - _default: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                            ///   - rules: Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.
+                            ///   - id: The ID of the sandbox.
+                            ///   - name: The label set when the sandbox was created.
+                            ///   - sandboxGroupId: The ID of the sandbox group.
+                            ///   - status: The sandbox's current status.
+                            ///   - plan: The sandbox's compute plan. See `sandboxPlan` for known values.
+                            ///   - networkPolicy: The policy that controls outbound traffic from the sandbox.
+                            ///   - region: The Render region where the sandbox runs.
+                            ///   - timeoutSeconds: The maximum time the sandbox can run continuously, in seconds. The sandbox terminates when this time elapses. If the sandbox is suspended and later resumed, this timeout restarts. A value of 0 disables the runtime timeout.
+                            ///   - idleTimeoutSeconds: The number of seconds of inactivity before Render suspends the sandbox. A value of 0 disables automatic idle suspension.
+                            ///   - createdAt: The timestamp when the sandbox was created, in ISO 8601 format.
+                            ///   - terminatedAt: The timestamp when the sandbox was terminated, in ISO 8601 format. Null if the sandbox has not been terminated.
                             public init(
-                                _type: Operations.CreateSandbox.Output.Created.Body.JsonPayload.NetworkPolicyPayload._TypePayload,
-                                _default: Operations.CreateSandbox.Output.Created.Body.JsonPayload.NetworkPolicyPayload.DefaultPayload? = nil,
-                                rules: Operations.CreateSandbox.Output.Created.Body.JsonPayload.NetworkPolicyPayload.RulesPayload? = nil
+                                id: Swift.String,
+                                name: Swift.String? = nil,
+                                sandboxGroupId: Swift.String? = nil,
+                                status: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.StatusPayload,
+                                plan: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.PlanPayload,
+                                networkPolicy: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload.NetworkPolicyPayload,
+                                region: Swift.String,
+                                timeoutSeconds: Swift.Int,
+                                idleTimeoutSeconds: Swift.Int,
+                                createdAt: Foundation.Date,
+                                terminatedAt: Foundation.Date? = nil
                             ) {
-                                self._type = _type
-                                self._default = _default
-                                self.rules = rules
+                                self.id = id
+                                self.name = name
+                                self.sandboxGroupId = sandboxGroupId
+                                self.status = status
+                                self.plan = plan
+                                self.networkPolicy = networkPolicy
+                                self.region = region
+                                self.timeoutSeconds = timeoutSeconds
+                                self.idleTimeoutSeconds = idleTimeoutSeconds
+                                self.createdAt = createdAt
+                                self.terminatedAt = terminatedAt
                             }
                             public enum CodingKeys: String, CodingKey {
-                                case _type = "type"
-                                case _default = "default"
-                                case rules
+                                case id
+                                case name
+                                case sandboxGroupId
+                                case status
+                                case plan
+                                case networkPolicy
+                                case region
+                                case timeoutSeconds
+                                case idleTimeoutSeconds
+                                case createdAt
+                                case terminatedAt
                             }
                         }
-                        /// The policy that controls outbound traffic from the sandbox.
+                        /// An isolated compute environment for running code, executing commands, and transferring files.
                         ///
-                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/networkPolicy`.
-                        public var networkPolicy: Operations.CreateSandbox.Output.Created.Body.JsonPayload.NetworkPolicyPayload
-                        /// The Render region where the sandbox runs.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/region`.
-                        public var region: Swift.String
-                        /// The maximum time the sandbox can run continuously, in seconds. The sandbox terminates when this time elapses. If the sandbox is suspended and later resumed, this timeout restarts. A value of 0 disables the runtime timeout.
-                        ///
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/timeoutSeconds`.
-                        public var timeoutSeconds: Swift.Int
-                        /// The number of seconds of inactivity before Render suspends the sandbox. A value of 0 disables automatic idle suspension.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/idleTimeoutSeconds`.
-                        public var idleTimeoutSeconds: Swift.Int
-                        /// The timestamp when the sandbox was created, in ISO 8601 format.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/createdAt`.
-                        public var createdAt: Foundation.Date
-                        /// The timestamp when the sandbox was terminated, in ISO 8601 format. Null if the sandbox has not been terminated.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/terminatedAt`.
-                        public var terminatedAt: Foundation.Date?
+                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value1`.
+                        public var value1: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload
+                        /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/json/value2`.
+                        public var value2: OpenAPIRuntime.OpenAPIObjectContainer
                         /// Creates a new `JsonPayload`.
                         ///
                         /// - Parameters:
-                        ///   - id: The ID of the sandbox.
-                        ///   - name: The label set when the sandbox was created.
-                        ///   - sandboxGroupId: The ID of the sandbox group.
-                        ///   - status: The sandbox's current status.
-                        ///   - plan: The sandbox's compute plan. See `sandboxPlan` for known values.
-                        ///   - networkPolicy: The policy that controls outbound traffic from the sandbox.
-                        ///   - region: The Render region where the sandbox runs.
-                        ///   - timeoutSeconds: The maximum time the sandbox can run continuously, in seconds. The sandbox terminates when this time elapses. If the sandbox is suspended and later resumed, this timeout restarts. A value of 0 disables the runtime timeout.
-                        ///   - idleTimeoutSeconds: The number of seconds of inactivity before Render suspends the sandbox. A value of 0 disables automatic idle suspension.
-                        ///   - createdAt: The timestamp when the sandbox was created, in ISO 8601 format.
-                        ///   - terminatedAt: The timestamp when the sandbox was terminated, in ISO 8601 format. Null if the sandbox has not been terminated.
+                        ///   - value1: An isolated compute environment for running code, executing commands, and transferring files.
+                        ///   - value2:
                         public init(
-                            id: Swift.String,
-                            name: Swift.String? = nil,
-                            sandboxGroupId: Swift.String? = nil,
-                            status: Operations.CreateSandbox.Output.Created.Body.JsonPayload.StatusPayload,
-                            plan: Operations.CreateSandbox.Output.Created.Body.JsonPayload.PlanPayload,
-                            networkPolicy: Operations.CreateSandbox.Output.Created.Body.JsonPayload.NetworkPolicyPayload,
-                            region: Swift.String,
-                            timeoutSeconds: Swift.Int,
-                            idleTimeoutSeconds: Swift.Int,
-                            createdAt: Foundation.Date,
-                            terminatedAt: Foundation.Date? = nil
+                            value1: Operations.CreateSandbox.Output.Created.Body.JsonPayload.Value1Payload,
+                            value2: OpenAPIRuntime.OpenAPIObjectContainer
                         ) {
-                            self.id = id
-                            self.name = name
-                            self.sandboxGroupId = sandboxGroupId
-                            self.status = status
-                            self.plan = plan
-                            self.networkPolicy = networkPolicy
-                            self.region = region
-                            self.timeoutSeconds = timeoutSeconds
-                            self.idleTimeoutSeconds = idleTimeoutSeconds
-                            self.createdAt = createdAt
-                            self.terminatedAt = terminatedAt
+                            self.value1 = value1
+                            self.value2 = value2
                         }
-                        public enum CodingKeys: String, CodingKey {
-                            case id
-                            case name
-                            case sandboxGroupId
-                            case status
-                            case plan
-                            case networkPolicy
-                            case region
-                            case timeoutSeconds
-                            case idleTimeoutSeconds
-                            case createdAt
-                            case terminatedAt
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
                         }
                     }
                     /// - Remark: Generated from `#/paths/sandboxes/POST/responses/201/content/application\/json`.
@@ -100441,25 +102895,33 @@ public enum Operations {
                     ///
                     /// - Remark: Generated from `#/paths/sandbox-groups/POST/requestBody/json/region`.
                     public var region: Swift.String?
+                    /// The ID of an environment in the workspace to create the group in. If you omit it, the group isn't in a project. Creating a group in a protected environment requires an admin.
+                    ///
+                    /// - Remark: Generated from `#/paths/sandbox-groups/POST/requestBody/json/environmentId`.
+                    public var environmentId: Swift.String?
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
                     ///   - ownerId: The ID of the workspace to create the sandbox group in.
                     ///   - name: The sandbox group's name. Must be unique within the workspace.
                     ///   - region: The Render region where the group's sandboxes run. Defaults to `oregon`.
+                    ///   - environmentId: The ID of an environment in the workspace to create the group in. If you omit it, the group isn't in a project. Creating a group in a protected environment requires an admin.
                     public init(
                         ownerId: Swift.String,
                         name: Swift.String,
-                        region: Swift.String? = nil
+                        region: Swift.String? = nil,
+                        environmentId: Swift.String? = nil
                     ) {
                         self.ownerId = ownerId
                         self.name = name
                         self.region = region
+                        self.environmentId = environmentId
                     }
                     public enum CodingKeys: String, CodingKey {
                         case ownerId
                         case name
                         case region
+                        case environmentId
                     }
                 }
                 /// - Remark: Generated from `#/paths/sandbox-groups/POST/requestBody/content/application\/json`.
@@ -100507,7 +102969,7 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/sandbox-groups/POST/responses/201/content/json/isDefault`.
                         public var isDefault: Swift.Bool
-                        /// The ID of the environment this sandbox group belongs to, if any.
+                        /// The ID of the environment that contains this group. Null if the group isn't in a project. To move a group, add it to or remove it from an environment with `/environments/{environmentId}/resources`.
                         ///
                         /// - Remark: Generated from `#/paths/sandbox-groups/POST/responses/201/content/json/environmentId`.
                         public var environmentId: Swift.String?
@@ -100531,7 +102993,7 @@ public enum Operations {
                         ///   - name: The sandbox group's name.
                         ///   - region: The Render region where the group's sandboxes run.
                         ///   - isDefault: Whether this is the workspace's default sandbox group. Create requests that omit `sandboxGroupId` use this group.
-                        ///   - environmentId: The ID of the environment this sandbox group belongs to, if any.
+                        ///   - environmentId: The ID of the environment that contains this group. Null if the group isn't in a project. To move a group, add it to or remove it from an environment with `/environments/{environmentId}/resources`.
                         ///   - concurrencyLimit: The maximum number of active sandboxes allowed in this group, capped by Render's limit for the workspace.
                         ///   - createdAt: The timestamp when the sandbox group was created, in ISO 8601 format.
                         ///   - updatedAt: The timestamp when the sandbox group was last updated, in ISO 8601 format.
@@ -100936,277 +103398,306 @@ public enum Operations {
             public struct Ok: Sendable, Hashable {
                 /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content`.
                 @frozen public enum Body: Sendable, Hashable {
-                    /// An isolated compute environment for running code, executing commands, and transferring files.
-                    ///
                     /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json`.
                     public struct JsonPayload: Codable, Hashable, Sendable {
-                        /// The ID of the sandbox.
+                        /// An isolated compute environment for running code, executing commands, and transferring files.
                         ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/id`.
-                        public var id: Swift.String
-                        /// The label set when the sandbox was created.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/name`.
-                        public var name: Swift.String?
-                        /// The ID of the sandbox group.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/sandboxGroupId`.
-                        public var sandboxGroupId: Swift.String?
-                        /// The sandbox's current status.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/status`.
-                        @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case creating = "creating"
-                            case running = "running"
-                            case suspending = "suspending"
-                            case suspended = "suspended"
-                            case resuming = "resuming"
-                            case errored = "errored"
-                            case terminated = "terminated"
-                        }
-                        /// The sandbox's current status.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/status`.
-                        public var status: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.StatusPayload
-                        /// The sandbox's compute plan. See `sandboxPlan` for known values.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/plan`.
-                        public struct PlanPayload: Codable, Hashable, Sendable {
-                            /// The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated.
+                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1`.
+                        public struct Value1Payload: Codable, Hashable, Sendable {
+                            /// The ID of the sandbox.
                             ///
-                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/plan/value1`.
-                            @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case starter = "starter"
-                                case standard = "standard"
-                                case pro = "pro"
-                                case _1c2g = "1c-2g"
-                                case _2c4g = "2c-4g"
-                                case _4c8g = "4c-8g"
-                                case _8c16g = "8c-16g"
+                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/id`.
+                            public var id: Swift.String
+                            /// The label set when the sandbox was created.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/name`.
+                            public var name: Swift.String?
+                            /// The ID of the sandbox group.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/sandboxGroupId`.
+                            public var sandboxGroupId: Swift.String?
+                            /// The sandbox's current status.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/status`.
+                            @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case creating = "creating"
+                                case running = "running"
+                                case suspending = "suspending"
+                                case suspended = "suspended"
+                                case resuming = "resuming"
+                                case errored = "errored"
+                                case terminated = "terminated"
                             }
-                            /// The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated.
+                            /// The sandbox's current status.
                             ///
-                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/plan/value1`.
-                            public var value1: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.PlanPayload.Value1Payload?
-                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/plan/value2`.
-                            public var value2: Swift.String?
-                            /// Creates a new `PlanPayload`.
+                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/status`.
+                            public var status: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.StatusPayload
+                            /// The sandbox's compute plan. See `sandboxPlan` for known values.
                             ///
-                            /// - Parameters:
-                            ///   - value1: The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated.
-                            ///   - value2:
-                            public init(
-                                value1: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.PlanPayload.Value1Payload? = nil,
-                                value2: Swift.String? = nil
-                            ) {
-                                self.value1 = value1
-                                self.value2 = value2
-                            }
-                            public init(from decoder: any Swift.Decoder) throws {
-                                var errors: [any Swift.Error] = []
-                                do {
-                                    self.value1 = try decoder.decodeFromSingleValueContainer()
-                                } catch {
-                                    errors.append(error)
+                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/plan`.
+                            public struct PlanPayload: Codable, Hashable, Sendable {
+                                /// The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated.
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/plan/value1`.
+                                @frozen public enum Value1Payload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case starter = "starter"
+                                    case standard = "standard"
+                                    case pro = "pro"
+                                    case _1c2g = "1c-2g"
+                                    case _2c4g = "2c-4g"
+                                    case _4c8g = "4c-8g"
+                                    case _8c16g = "8c-16g"
                                 }
-                                do {
-                                    self.value2 = try decoder.decodeFromSingleValueContainer()
-                                } catch {
-                                    errors.append(error)
-                                }
-                                try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
-                                    [
-                                        self.value1,
-                                        self.value2
-                                    ],
-                                    type: Self.self,
-                                    codingPath: decoder.codingPath,
-                                    errors: errors
-                                )
-                            }
-                            public func encode(to encoder: any Swift.Encoder) throws {
-                                try encoder.encodeFirstNonNilValueToSingleValueContainer([
-                                    self.value1,
-                                    self.value2
-                                ])
-                            }
-                        }
-                        /// The sandbox's compute plan. See `sandboxPlan` for known values.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/plan`.
-                        public var plan: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.PlanPayload
-                        /// The policy that controls outbound traffic from the sandbox.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/networkPolicy`.
-                        public struct NetworkPolicyPayload: Codable, Hashable, Sendable {
-                            /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                            ///
-                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/networkPolicy/type`.
-                            @frozen public enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case allowAll = "allow-all"
-                                case denyAll = "deny-all"
-                                case allowList = "allow-list"
-                            }
-                            /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                            ///
-                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/networkPolicy/type`.
-                            public var _type: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.NetworkPolicyPayload._TypePayload
-                            /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                            ///
-                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/networkPolicy/default`.
-                            @frozen public enum DefaultPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case allowAll = "allow-all"
-                                case denyAll = "deny-all"
-                                case allowList = "allow-list"
-                            }
-                            /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                            ///
-                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/networkPolicy/default`.
-                            @available(*, deprecated)
-                            public var _default: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.NetworkPolicyPayload.DefaultPayload?
-                            /// A destination that sandboxes can access when the network policy is `allow-list`.
-                            ///
-                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/networkPolicy/RulesPayload`.
-                            public struct RulesPayloadPayload: Codable, Hashable, Sendable {
-                                /// The hostname this rule allows, up to 253 characters. Matching is exact: `foo.local` does not match `api.foo.local`. Use a separate rule or `*.foo.local` for subdomains. A wildcard is allowed only as the leftmost label.
+                                /// The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated.
                                 ///
-                                ///
-                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/networkPolicy/RulesPayload/domain`.
-                                public var domain: Swift.String
-                                /// The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
-                                ///
-                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/networkPolicy/RulesPayload/protocol`.
-                                @frozen public enum _ProtocolPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                    case https = "https"
-                                }
-                                /// The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
-                                ///
-                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/networkPolicy/RulesPayload/protocol`.
-                                public var _protocol: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.NetworkPolicyPayload.RulesPayloadPayload._ProtocolPayload?
-                                /// Creates a new `RulesPayloadPayload`.
+                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/plan/value1`.
+                                public var value1: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.PlanPayload.Value1Payload?
+                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/plan/value2`.
+                                public var value2: Swift.String?
+                                /// Creates a new `PlanPayload`.
                                 ///
                                 /// - Parameters:
-                                ///   - domain: The hostname this rule allows, up to 253 characters. Matching is exact: `foo.local` does not match `api.foo.local`. Use a separate rule or `*.foo.local` for subdomains. A wildcard is allowed only as the leftmost label.
-                                ///   - _protocol: The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
+                                ///   - value1: The compute plan for the sandbox. The `starter`, `standard`, and `pro` plans are deprecated.
+                                ///   - value2:
                                 public init(
-                                    domain: Swift.String,
-                                    _protocol: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.NetworkPolicyPayload.RulesPayloadPayload._ProtocolPayload? = nil
+                                    value1: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.PlanPayload.Value1Payload? = nil,
+                                    value2: Swift.String? = nil
                                 ) {
-                                    self.domain = domain
-                                    self._protocol = _protocol
+                                    self.value1 = value1
+                                    self.value2 = value2
+                                }
+                                public init(from decoder: any Swift.Decoder) throws {
+                                    var errors: [any Swift.Error] = []
+                                    do {
+                                        self.value1 = try decoder.decodeFromSingleValueContainer()
+                                    } catch {
+                                        errors.append(error)
+                                    }
+                                    do {
+                                        self.value2 = try decoder.decodeFromSingleValueContainer()
+                                    } catch {
+                                        errors.append(error)
+                                    }
+                                    try Swift.DecodingError.verifyAtLeastOneSchemaIsNotNil(
+                                        [
+                                            self.value1,
+                                            self.value2
+                                        ],
+                                        type: Self.self,
+                                        codingPath: decoder.codingPath,
+                                        errors: errors
+                                    )
+                                }
+                                public func encode(to encoder: any Swift.Encoder) throws {
+                                    try encoder.encodeFirstNonNilValueToSingleValueContainer([
+                                        self.value1,
+                                        self.value2
+                                    ])
+                                }
+                            }
+                            /// The sandbox's compute plan. See `sandboxPlan` for known values.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/plan`.
+                            public var plan: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.PlanPayload
+                            /// The policy that controls outbound traffic from the sandbox.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy`.
+                            public struct NetworkPolicyPayload: Codable, Hashable, Sendable {
+                                /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/type`.
+                                @frozen public enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case allowAll = "allow-all"
+                                    case denyAll = "deny-all"
+                                    case allowList = "allow-list"
+                                }
+                                /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/type`.
+                                public var _type: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload._TypePayload
+                                /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/default`.
+                                @frozen public enum DefaultPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                    case allowAll = "allow-all"
+                                    case denyAll = "deny-all"
+                                    case allowList = "allow-list"
+                                }
+                                /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/default`.
+                                @available(*, deprecated)
+                                public var _default: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.DefaultPayload?
+                                /// A destination that sandboxes can access when the network policy is `allow-list`.
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/RulesPayload`.
+                                public struct RulesPayloadPayload: Codable, Hashable, Sendable {
+                                    /// The hostname this rule allows, up to 253 characters. Matching is exact: `foo.local` does not match `api.foo.local`. Use a separate rule or `*.foo.local` for subdomains. A wildcard is allowed only as the leftmost label.
+                                    ///
+                                    ///
+                                    /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/RulesPayload/domain`.
+                                    public var domain: Swift.String
+                                    /// The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
+                                    ///
+                                    /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/RulesPayload/protocol`.
+                                    @frozen public enum _ProtocolPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                        case https = "https"
+                                    }
+                                    /// The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
+                                    ///
+                                    /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/RulesPayload/protocol`.
+                                    public var _protocol: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.RulesPayloadPayload._ProtocolPayload?
+                                    /// Creates a new `RulesPayloadPayload`.
+                                    ///
+                                    /// - Parameters:
+                                    ///   - domain: The hostname this rule allows, up to 253 characters. Matching is exact: `foo.local` does not match `api.foo.local`. Use a separate rule or `*.foo.local` for subdomains. A wildcard is allowed only as the leftmost label.
+                                    ///   - _protocol: The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
+                                    public init(
+                                        domain: Swift.String,
+                                        _protocol: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.RulesPayloadPayload._ProtocolPayload? = nil
+                                    ) {
+                                        self.domain = domain
+                                        self._protocol = _protocol
+                                    }
+                                    public enum CodingKeys: String, CodingKey {
+                                        case domain
+                                        case _protocol = "protocol"
+                                    }
+                                }
+                                /// Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.
+                                ///
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/rules`.
+                                public typealias RulesPayload = [Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.RulesPayloadPayload]
+                                /// Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.
+                                ///
+                                ///
+                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/rules`.
+                                public var rules: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.RulesPayload?
+                                /// Creates a new `NetworkPolicyPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - _type: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                ///   - _default: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                ///   - rules: Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.
+                                public init(
+                                    _type: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload._TypePayload,
+                                    _default: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.DefaultPayload? = nil,
+                                    rules: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.RulesPayload? = nil
+                                ) {
+                                    self._type = _type
+                                    self._default = _default
+                                    self.rules = rules
                                 }
                                 public enum CodingKeys: String, CodingKey {
-                                    case domain
-                                    case _protocol = "protocol"
+                                    case _type = "type"
+                                    case _default = "default"
+                                    case rules
                                 }
                             }
-                            /// Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.
+                            /// The policy that controls outbound traffic from the sandbox.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy`.
+                            public var networkPolicy: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload
+                            /// The Render region where the sandbox runs.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/region`.
+                            public var region: Swift.String
+                            /// The maximum time the sandbox can run continuously, in seconds. The sandbox terminates when this time elapses. If the sandbox is suspended and later resumed, this timeout restarts. A value of 0 disables the runtime timeout.
                             ///
                             ///
-                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/networkPolicy/rules`.
-                            public typealias RulesPayload = [Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.NetworkPolicyPayload.RulesPayloadPayload]
-                            /// Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.
+                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/timeoutSeconds`.
+                            public var timeoutSeconds: Swift.Int
+                            /// The number of seconds of inactivity before Render suspends the sandbox. A value of 0 disables automatic idle suspension.
                             ///
+                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/idleTimeoutSeconds`.
+                            public var idleTimeoutSeconds: Swift.Int
+                            /// The timestamp when the sandbox was created, in ISO 8601 format.
                             ///
-                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/networkPolicy/rules`.
-                            public var rules: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.NetworkPolicyPayload.RulesPayload?
-                            /// Creates a new `NetworkPolicyPayload`.
+                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/createdAt`.
+                            public var createdAt: Foundation.Date
+                            /// The timestamp when the sandbox was terminated, in ISO 8601 format. Null if the sandbox has not been terminated.
+                            ///
+                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/terminatedAt`.
+                            public var terminatedAt: Foundation.Date?
+                            /// Creates a new `Value1Payload`.
                             ///
                             /// - Parameters:
-                            ///   - _type: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                            ///   - _default: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                            ///   - rules: Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.
+                            ///   - id: The ID of the sandbox.
+                            ///   - name: The label set when the sandbox was created.
+                            ///   - sandboxGroupId: The ID of the sandbox group.
+                            ///   - status: The sandbox's current status.
+                            ///   - plan: The sandbox's compute plan. See `sandboxPlan` for known values.
+                            ///   - networkPolicy: The policy that controls outbound traffic from the sandbox.
+                            ///   - region: The Render region where the sandbox runs.
+                            ///   - timeoutSeconds: The maximum time the sandbox can run continuously, in seconds. The sandbox terminates when this time elapses. If the sandbox is suspended and later resumed, this timeout restarts. A value of 0 disables the runtime timeout.
+                            ///   - idleTimeoutSeconds: The number of seconds of inactivity before Render suspends the sandbox. A value of 0 disables automatic idle suspension.
+                            ///   - createdAt: The timestamp when the sandbox was created, in ISO 8601 format.
+                            ///   - terminatedAt: The timestamp when the sandbox was terminated, in ISO 8601 format. Null if the sandbox has not been terminated.
                             public init(
-                                _type: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.NetworkPolicyPayload._TypePayload,
-                                _default: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.NetworkPolicyPayload.DefaultPayload? = nil,
-                                rules: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.NetworkPolicyPayload.RulesPayload? = nil
+                                id: Swift.String,
+                                name: Swift.String? = nil,
+                                sandboxGroupId: Swift.String? = nil,
+                                status: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.StatusPayload,
+                                plan: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.PlanPayload,
+                                networkPolicy: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload,
+                                region: Swift.String,
+                                timeoutSeconds: Swift.Int,
+                                idleTimeoutSeconds: Swift.Int,
+                                createdAt: Foundation.Date,
+                                terminatedAt: Foundation.Date? = nil
                             ) {
-                                self._type = _type
-                                self._default = _default
-                                self.rules = rules
+                                self.id = id
+                                self.name = name
+                                self.sandboxGroupId = sandboxGroupId
+                                self.status = status
+                                self.plan = plan
+                                self.networkPolicy = networkPolicy
+                                self.region = region
+                                self.timeoutSeconds = timeoutSeconds
+                                self.idleTimeoutSeconds = idleTimeoutSeconds
+                                self.createdAt = createdAt
+                                self.terminatedAt = terminatedAt
                             }
                             public enum CodingKeys: String, CodingKey {
-                                case _type = "type"
-                                case _default = "default"
-                                case rules
+                                case id
+                                case name
+                                case sandboxGroupId
+                                case status
+                                case plan
+                                case networkPolicy
+                                case region
+                                case timeoutSeconds
+                                case idleTimeoutSeconds
+                                case createdAt
+                                case terminatedAt
                             }
                         }
-                        /// The policy that controls outbound traffic from the sandbox.
+                        /// An isolated compute environment for running code, executing commands, and transferring files.
                         ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/networkPolicy`.
-                        public var networkPolicy: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.NetworkPolicyPayload
-                        /// The Render region where the sandbox runs.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/region`.
-                        public var region: Swift.String
-                        /// The maximum time the sandbox can run continuously, in seconds. The sandbox terminates when this time elapses. If the sandbox is suspended and later resumed, this timeout restarts. A value of 0 disables the runtime timeout.
-                        ///
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/timeoutSeconds`.
-                        public var timeoutSeconds: Swift.Int
-                        /// The number of seconds of inactivity before Render suspends the sandbox. A value of 0 disables automatic idle suspension.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/idleTimeoutSeconds`.
-                        public var idleTimeoutSeconds: Swift.Int
-                        /// The timestamp when the sandbox was created, in ISO 8601 format.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/createdAt`.
-                        public var createdAt: Foundation.Date
-                        /// The timestamp when the sandbox was terminated, in ISO 8601 format. Null if the sandbox has not been terminated.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/terminatedAt`.
-                        public var terminatedAt: Foundation.Date?
+                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1`.
+                        public var value1: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload
+                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value2`.
+                        public var value2: OpenAPIRuntime.OpenAPIObjectContainer
                         /// Creates a new `JsonPayload`.
                         ///
                         /// - Parameters:
-                        ///   - id: The ID of the sandbox.
-                        ///   - name: The label set when the sandbox was created.
-                        ///   - sandboxGroupId: The ID of the sandbox group.
-                        ///   - status: The sandbox's current status.
-                        ///   - plan: The sandbox's compute plan. See `sandboxPlan` for known values.
-                        ///   - networkPolicy: The policy that controls outbound traffic from the sandbox.
-                        ///   - region: The Render region where the sandbox runs.
-                        ///   - timeoutSeconds: The maximum time the sandbox can run continuously, in seconds. The sandbox terminates when this time elapses. If the sandbox is suspended and later resumed, this timeout restarts. A value of 0 disables the runtime timeout.
-                        ///   - idleTimeoutSeconds: The number of seconds of inactivity before Render suspends the sandbox. A value of 0 disables automatic idle suspension.
-                        ///   - createdAt: The timestamp when the sandbox was created, in ISO 8601 format.
-                        ///   - terminatedAt: The timestamp when the sandbox was terminated, in ISO 8601 format. Null if the sandbox has not been terminated.
+                        ///   - value1: An isolated compute environment for running code, executing commands, and transferring files.
+                        ///   - value2:
                         public init(
-                            id: Swift.String,
-                            name: Swift.String? = nil,
-                            sandboxGroupId: Swift.String? = nil,
-                            status: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.StatusPayload,
-                            plan: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.PlanPayload,
-                            networkPolicy: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.NetworkPolicyPayload,
-                            region: Swift.String,
-                            timeoutSeconds: Swift.Int,
-                            idleTimeoutSeconds: Swift.Int,
-                            createdAt: Foundation.Date,
-                            terminatedAt: Foundation.Date? = nil
+                            value1: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload,
+                            value2: OpenAPIRuntime.OpenAPIObjectContainer
                         ) {
-                            self.id = id
-                            self.name = name
-                            self.sandboxGroupId = sandboxGroupId
-                            self.status = status
-                            self.plan = plan
-                            self.networkPolicy = networkPolicy
-                            self.region = region
-                            self.timeoutSeconds = timeoutSeconds
-                            self.idleTimeoutSeconds = idleTimeoutSeconds
-                            self.createdAt = createdAt
-                            self.terminatedAt = terminatedAt
+                            self.value1 = value1
+                            self.value2 = value2
                         }
-                        public enum CodingKeys: String, CodingKey {
-                            case id
-                            case name
-                            case sandboxGroupId
-                            case status
-                            case plan
-                            case networkPolicy
-                            case region
-                            case timeoutSeconds
-                            case idleTimeoutSeconds
-                            case createdAt
-                            case terminatedAt
+                        public init(from decoder: any Swift.Decoder) throws {
+                            self.value1 = try .init(from: decoder)
+                            self.value2 = try .init(from: decoder)
+                        }
+                        public func encode(to encoder: any Swift.Encoder) throws {
+                            try self.value1.encode(to: encoder)
+                            try self.value2.encode(to: encoder)
                         }
                     }
                     /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/application\/json`.
@@ -102162,6 +104653,316 @@ public enum Operations {
             }
         }
     }
+    /// Stop execution
+    ///
+    /// Stop a running command without terminating the sandbox. This operation is
+    /// idempotent when the command has already finished. File-transfer executions
+    /// cannot be stopped with this endpoint.
+    ///
+    ///
+    /// - Remark: HTTP `POST /sandboxes/{sandboxId}/execs/{execId}/stop`.
+    /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/execs/{execId}/stop/post(stop-sandbox-execution)`.
+    public enum StopSandboxExecution {
+        public static let id: Swift.String = "stop-sandbox-execution"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/execs/{execId}/stop/POST/path`.
+            public struct Path: Sendable, Hashable {
+                /// The ID of the sandbox.
+                ///
+                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/execs/{execId}/stop/POST/path/sandboxId`.
+                public var sandboxId: Swift.String
+                /// The ID of the sandbox execution.
+                ///
+                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/execs/{execId}/stop/POST/path/execId`.
+                public var execId: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - sandboxId: The ID of the sandbox.
+                ///   - execId: The ID of the sandbox execution.
+                public init(
+                    sandboxId: Swift.String,
+                    execId: Swift.String
+                ) {
+                    self.sandboxId = sandboxId
+                    self.execId = execId
+                }
+            }
+            public var path: Operations.StopSandboxExecution.Input.Path
+            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/execs/{execId}/stop/POST/query`.
+            public struct Query: Sendable, Hashable {
+                /// The ID of the workspace the sandbox belongs to. If provided, it must match the sandbox's workspace. If omitted, Render determines the workspace from the sandbox ID.
+                ///
+                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/execs/{execId}/stop/POST/query/ownerId`.
+                public var ownerId: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - ownerId: The ID of the workspace the sandbox belongs to. If provided, it must match the sandbox's workspace. If omitted, Render determines the workspace from the sandbox ID.
+                public init(ownerId: Swift.String? = nil) {
+                    self.ownerId = ownerId
+                }
+            }
+            public var query: Operations.StopSandboxExecution.Input.Query
+            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/execs/{execId}/stop/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.StopSandboxExecution.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.StopSandboxExecution.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.StopSandboxExecution.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - query:
+            ///   - headers:
+            public init(
+                path: Operations.StopSandboxExecution.Input.Path,
+                query: Operations.StopSandboxExecution.Input.Query = .init(),
+                headers: Operations.StopSandboxExecution.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct NoContent: Sendable, Hashable {
+                /// Creates a new `NoContent`.
+                public init() {}
+            }
+            /// Command stopped or already finished.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/execs/{execId}/stop/post(stop-sandbox-execution)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            case noContent(Operations.StopSandboxExecution.Output.NoContent)
+            /// Command stopped or already finished.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/execs/{execId}/stop/post(stop-sandbox-execution)/responses/204`.
+            ///
+            /// HTTP response code: `204 noContent`.
+            public static var noContent: Self {
+                .noContent(.init())
+            }
+            /// The associated value of the enum case if `self` is `.noContent`.
+            ///
+            /// - Throws: An error if `self` is not `.noContent`.
+            /// - SeeAlso: `.noContent`.
+            public var noContent: Operations.StopSandboxExecution.Output.NoContent {
+                get throws {
+                    switch self {
+                    case let .noContent(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "noContent",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request could not be understood by the server.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/execs/{execId}/stop/post(stop-sandbox-execution)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses._400BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses._400BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Authorization information is missing or invalid.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/execs/{execId}/stop/post(stop-sandbox-execution)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Components.Responses._401Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Components.Responses._401Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// You do not have permissions for the requested resource. If a scoped API token does not satisfy the endpoint's minimum scope requirements, the response has code insufficient_token_scope and its message lists all minimum required scopes. Broader scopes that include their permissions also satisfy the requirements. Passing this check does not guarantee access to the requested resource or to conditional operations.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/execs/{execId}/stop/post(stop-sandbox-execution)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Components.Responses._403Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Components.Responses._403Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/execs/{execId}/stop/post(stop-sandbox-execution)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Rate limit has been surpassed.
+            ///
+            /// Rate-limited endpoints also return `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset` on successful responses so clients can track their remaining quota.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/execs/{execId}/stop/post(stop-sandbox-execution)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Components.Responses._429RateLimit)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Components.Responses._429RateLimit {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An unexpected server error has occurred.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/execs/{execId}/stop/post(stop-sandbox-execution)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Components.Responses._500InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Components.Responses._500InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Server currently unavailable.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/execs/{execId}/stop/post(stop-sandbox-execution)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Components.Responses._503ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Components.Responses._503ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Terminate sandbox
     ///
     /// Terminate the sandbox with the provided ID. Returns HTTP 204 even if the sandbox is already terminated. You can also terminate a sandbox while it is starting (`creating`).
@@ -102387,6 +105188,359 @@ public enum Operations {
             /// Server currently unavailable.
             ///
             /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/terminate/post(terminate-sandbox)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Components.Responses._503ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Components.Responses._503ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Suspend sandbox
+    ///
+    /// Suspend the running sandbox with the provided ID. Returns HTTP 202 after the sandbox starts suspending, or if it is already `suspending` or `suspended`. Retrieve the sandbox until its status is `suspended`. Open commands and connections end. The next connection resumes the sandbox.
+    ///
+    ///
+    /// - Remark: HTTP `POST /sandboxes/{sandboxId}/suspend`.
+    /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/suspend/post(suspend-sandbox)`.
+    public enum SuspendSandbox {
+        public static let id: Swift.String = "suspend-sandbox"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/suspend/POST/path`.
+            public struct Path: Sendable, Hashable {
+                /// The ID of the sandbox.
+                ///
+                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/suspend/POST/path/sandboxId`.
+                public var sandboxId: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - sandboxId: The ID of the sandbox.
+                public init(sandboxId: Swift.String) {
+                    self.sandboxId = sandboxId
+                }
+            }
+            public var path: Operations.SuspendSandbox.Input.Path
+            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/suspend/POST/query`.
+            public struct Query: Sendable, Hashable {
+                /// The ID of the workspace the sandbox belongs to. If provided, it must match the sandbox's workspace. If omitted, Render determines the workspace from the sandbox ID.
+                ///
+                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/suspend/POST/query/ownerId`.
+                public var ownerId: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - ownerId: The ID of the workspace the sandbox belongs to. If provided, it must match the sandbox's workspace. If omitted, Render determines the workspace from the sandbox ID.
+                public init(ownerId: Swift.String? = nil) {
+                    self.ownerId = ownerId
+                }
+            }
+            public var query: Operations.SuspendSandbox.Input.Query
+            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/suspend/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SuspendSandbox.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.SuspendSandbox.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.SuspendSandbox.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - query:
+            ///   - headers:
+            public init(
+                path: Operations.SuspendSandbox.Input.Path,
+                query: Operations.SuspendSandbox.Input.Query = .init(),
+                headers: Operations.SuspendSandbox.Input.Headers = .init()
+            ) {
+                self.path = path
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Accepted: Sendable, Hashable {
+                /// Creates a new `Accepted`.
+                public init() {}
+            }
+            /// The sandbox is suspending or is already suspended.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/suspend/post(suspend-sandbox)/responses/202`.
+            ///
+            /// HTTP response code: `202 accepted`.
+            case accepted(Operations.SuspendSandbox.Output.Accepted)
+            /// The sandbox is suspending or is already suspended.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/suspend/post(suspend-sandbox)/responses/202`.
+            ///
+            /// HTTP response code: `202 accepted`.
+            public static var accepted: Self {
+                .accepted(.init())
+            }
+            /// The associated value of the enum case if `self` is `.accepted`.
+            ///
+            /// - Throws: An error if `self` is not `.accepted`.
+            /// - SeeAlso: `.accepted`.
+            public var accepted: Operations.SuspendSandbox.Output.Accepted {
+                get throws {
+                    switch self {
+                    case let .accepted(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "accepted",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request could not be understood by the server.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/suspend/post(suspend-sandbox)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses._400BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses._400BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Authorization information is missing or invalid.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/suspend/post(suspend-sandbox)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Components.Responses._401Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Components.Responses._401Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// You do not have permissions for the requested resource. If a scoped API token does not satisfy the endpoint's minimum scope requirements, the response has code insufficient_token_scope and its message lists all minimum required scopes. Broader scopes that include their permissions also satisfy the requirements. Passing this check does not guarantee access to the requested resource or to conditional operations.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/suspend/post(suspend-sandbox)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Components.Responses._403Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Components.Responses._403Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/suspend/post(suspend-sandbox)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            public struct Conflict: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/suspend/POST/responses/409/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/suspend/POST/responses/409/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.SuspendSandbox.Output.Conflict.Body
+                /// Creates a new `Conflict`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.SuspendSandbox.Output.Conflict.Body) {
+                    self.body = body
+                }
+            }
+            /// The current state of the resource conflicts with this request.
+            ///
+            /// - `sandbox_not_running`: The sandbox is not `running`, `suspending`, or `suspended`.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/suspend/post(suspend-sandbox)/responses/409`.
+            ///
+            /// HTTP response code: `409 conflict`.
+            case conflict(Operations.SuspendSandbox.Output.Conflict)
+            /// The associated value of the enum case if `self` is `.conflict`.
+            ///
+            /// - Throws: An error if `self` is not `.conflict`.
+            /// - SeeAlso: `.conflict`.
+            public var conflict: Operations.SuspendSandbox.Output.Conflict {
+                get throws {
+                    switch self {
+                    case let .conflict(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "conflict",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Rate limit has been surpassed.
+            ///
+            /// Rate-limited endpoints also return `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset` on successful responses so clients can track their remaining quota.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/suspend/post(suspend-sandbox)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Components.Responses._429RateLimit)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Components.Responses._429RateLimit {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An unexpected server error has occurred.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/suspend/post(suspend-sandbox)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Components.Responses._500InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Components.Responses._500InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Server currently unavailable.
+            ///
+            /// - Remark: Generated from `#/paths//sandboxes/{sandboxId}/suspend/post(suspend-sandbox)/responses/503`.
             ///
             /// HTTP response code: `503 serviceUnavailable`.
             case serviceUnavailable(Components.Responses._503ServiceUnavailable)
@@ -103183,7 +106337,7 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/GET/responses/200/content/json/isDefault`.
                         public var isDefault: Swift.Bool
-                        /// The ID of the environment this sandbox group belongs to, if any.
+                        /// The ID of the environment that contains this group. Null if the group isn't in a project. To move a group, add it to or remove it from an environment with `/environments/{environmentId}/resources`.
                         ///
                         /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/GET/responses/200/content/json/environmentId`.
                         public var environmentId: Swift.String?
@@ -103207,7 +106361,7 @@ public enum Operations {
                         ///   - name: The sandbox group's name.
                         ///   - region: The Render region where the group's sandboxes run.
                         ///   - isDefault: Whether this is the workspace's default sandbox group. Create requests that omit `sandboxGroupId` use this group.
-                        ///   - environmentId: The ID of the environment this sandbox group belongs to, if any.
+                        ///   - environmentId: The ID of the environment that contains this group. Null if the group isn't in a project. To move a group, add it to or remove it from an environment with `/environments/{environmentId}/resources`.
                         ///   - concurrencyLimit: The maximum number of active sandboxes allowed in this group, capped by Render's limit for the workspace.
                         ///   - createdAt: The timestamp when the sandbox group was created, in ISO 8601 format.
                         ///   - updatedAt: The timestamp when the sandbox group was last updated, in ISO 8601 format.
@@ -103597,7 +106751,7 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/PATCH/responses/200/content/json/isDefault`.
                         public var isDefault: Swift.Bool
-                        /// The ID of the environment this sandbox group belongs to, if any.
+                        /// The ID of the environment that contains this group. Null if the group isn't in a project. To move a group, add it to or remove it from an environment with `/environments/{environmentId}/resources`.
                         ///
                         /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/PATCH/responses/200/content/json/environmentId`.
                         public var environmentId: Swift.String?
@@ -103621,7 +106775,7 @@ public enum Operations {
                         ///   - name: The sandbox group's name.
                         ///   - region: The Render region where the group's sandboxes run.
                         ///   - isDefault: Whether this is the workspace's default sandbox group. Create requests that omit `sandboxGroupId` use this group.
-                        ///   - environmentId: The ID of the environment this sandbox group belongs to, if any.
+                        ///   - environmentId: The ID of the environment that contains this group. Null if the group isn't in a project. To move a group, add it to or remove it from an environment with `/environments/{environmentId}/resources`.
                         ///   - concurrencyLimit: The maximum number of active sandboxes allowed in this group, capped by Render's limit for the workspace.
                         ///   - createdAt: The timestamp when the sandbox group was created, in ISO 8601 format.
                         ///   - updatedAt: The timestamp when the sandbox group was last updated, in ISO 8601 format.
@@ -107920,7 +111074,7 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/builds/POST/requestBody/json`.
                 public struct JsonPayload: Codable, Hashable, Sendable {
-                    /// The name used to select this image when creating a sandbox, between 1 and 255 characters. Multiple builds can share a name.
+                    /// The name used to select this image when creating a sandbox, between 1 and 255 characters. Can't start with `sbb-`, the prefix reserved for build IDs. Multiple builds can share a name.
                     ///
                     /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/builds/POST/requestBody/json/name`.
                     public var name: Swift.String
@@ -107964,7 +111118,7 @@ public enum Operations {
                     /// Creates a new `JsonPayload`.
                     ///
                     /// - Parameters:
-                    ///   - name: The name used to select this image when creating a sandbox, between 1 and 255 characters. Multiple builds can share a name.
+                    ///   - name: The name used to select this image when creating a sandbox, between 1 and 255 characters. Can't start with `sbb-`, the prefix reserved for build IDs. Multiple builds can share a name.
                     ///   - sourceImage: The container image to convert, specified by tag or digest.
                     ///   - registryCredential: Credentials used to pull `sourceImage` from a private registry for this build.
                     public init(
