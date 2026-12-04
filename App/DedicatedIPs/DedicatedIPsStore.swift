@@ -115,7 +115,8 @@ final class DedicatedIPsStore {
                 }
             errorMessage = nil
         } catch {
-            guard current == generation else { return }
+            // A cancelled request isn't a failure: keep what's on screen and say nothing.
+            guard !Task.isCancelled, current == generation else { return }
             errorMessage = RenderError.wrapping(error).errorDescription ?? "Something went wrong."
         }
         hasLoaded = true

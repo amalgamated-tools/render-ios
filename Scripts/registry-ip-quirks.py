@@ -6,8 +6,10 @@ a list is decoded whole, so one credential for a registry Render adds later, or 
 status, would fail the whole list. As with maintenance-quirks.py, this is ahead of a failure, not
 after one: the test workspace has one GitHub credential and no dedicated IPs.
 
-Only the response schemas change. The create and update request bodies keep their enums, since the
-app only sends registries it knows.
+The credential and dedicated IP create and update request bodies keep their enums, since the app
+only sends registries it knows. One request body is loosened too: a cron job's create body reaches
+`registryCredential` through `envSpecificDetails` and `dockerDetails`. The app doesn't create
+services, and Render still validates the value, so that costs nothing.
 
 Covers `registryCredential.registry` (every registry credential response), and
 `dedicatedIP.status` and `dedicatedIP.region` (every dedicated IP response). Only the dedicated IP's
