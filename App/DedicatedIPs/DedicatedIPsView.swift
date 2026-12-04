@@ -66,6 +66,11 @@ private struct DedicatedIPSetView: View {
 
     var body: some View {
         List {
+            if let message = store.errorMessage {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.subheadline)
+                    .foregroundStyle(.orange)
+            }
             if let set = store.set(id: setID) {
                 Section {
                     LabeledContent("Region", value: set.regionTitle)
