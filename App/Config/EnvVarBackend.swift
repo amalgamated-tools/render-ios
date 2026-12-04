@@ -87,7 +87,11 @@ extension EnvVarBackend {
                     .retrieveEnvGroup(path: .init(envGroupId: groupID))
                     .ok.body.json
                     .value2.envVars
-                    .map(EnvVarEntry.init)
+                // Render leaves the list out, rather than sending it empty, when the key can't read
+                // the group's secret values. An empty screen would claim the group has none.
+                guard let entries = entries?.map(EnvVarEntry.init) else {
+                    throw RenderError.forbidden(message: "You don't have permission to read this group's environment variables.")
+                }
                 return CollectedList(elements: entries, isComplete: true, limit: entries.count)
             },
             save: { key, value in
@@ -95,8 +99,10 @@ extension EnvVarBackend {
                     path: .init(envGroupId: groupID, envVarKey: key),
                     body: .json(.EnvVarValue(.init(value: value)))
                 ).ok.body.json
-                // A group write hands back the entire group, so take all of it.
-                return .wholeSet(group.value2.envVars.map(EnvVarEntry.init))
+                // A group write hands back the entire group, so take all of it. Without the permission
+                // to read secret values the list is left out, but the write landed: trust what was sent.
+                guard let envVars = group.value2.envVars else { return .entry(EnvVarEntry(key: key, value: value)) }
+                return .wholeSet(envVars.map(EnvVarEntry.init))
             },
             delete: { key in
                 try await client.api.deleteEnvGroupEnvVar(
