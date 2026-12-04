@@ -26549,7 +26549,8 @@
             "description": "Descriptive name for this credential"
           },
           "registry": {
-            "$ref": "#/components/schemas/registryCredentialRegistry"
+            "type": "string",
+            "description": "Free text: see Scripts/registry-ip-quirks.py."
           },
           "username": {
             "type": "string",
@@ -26606,7 +26607,8 @@
             "description": "The ID of the workspace that owns this dedicated IP set."
           },
           "region": {
-            "$ref": "#/components/schemas/region"
+            "type": "string",
+            "description": "Free text: see Scripts/registry-ip-quirks.py."
           },
           "environmentIds": {
             "type": "array",
@@ -26623,7 +26625,8 @@
             }
           },
           "status": {
-            "$ref": "#/components/schemas/dedicatedIPStatus"
+            "type": "string",
+            "description": "Free text: see Scripts/registry-ip-quirks.py."
           },
           "createdAt": {
             "type": "string",

@@ -7735,8 +7735,10 @@ public enum Components {
             ///
             /// - Remark: Generated from `#/components/schemas/registryCredential/name`.
             public var name: Swift.String
+            /// Free text: see Scripts/registry-ip-quirks.py.
+            ///
             /// - Remark: Generated from `#/components/schemas/registryCredential/registry`.
-            public var registry: Components.Schemas.RegistryCredentialRegistry
+            public var registry: Swift.String
             /// The username associated with the credential
             ///
             /// - Remark: Generated from `#/components/schemas/registryCredential/username`.
@@ -7750,13 +7752,13 @@ public enum Components {
             /// - Parameters:
             ///   - id: Unique identifier for this credential
             ///   - name: Descriptive name for this credential
-            ///   - registry:
+            ///   - registry: Free text: see Scripts/registry-ip-quirks.py.
             ///   - username: The username associated with the credential
             ///   - updatedAt: Last updated time for the credential
             public init(
                 id: Swift.String,
                 name: Swift.String,
-                registry: Components.Schemas.RegistryCredentialRegistry,
+                registry: Swift.String,
                 username: Swift.String,
                 updatedAt: Foundation.Date
             ) {
@@ -7804,8 +7806,10 @@ public enum Components {
             ///
             /// - Remark: Generated from `#/components/schemas/dedicatedIP/ownerId`.
             public var ownerId: Swift.String
+            /// Free text: see Scripts/registry-ip-quirks.py.
+            ///
             /// - Remark: Generated from `#/components/schemas/dedicatedIP/region`.
-            public var region: Components.Schemas.Region
+            public var region: Swift.String
             /// Environments this dedicated IP set applies to. If empty, it applies to all services in the workspace within its region.
             ///
             ///
@@ -7816,8 +7820,10 @@ public enum Components {
             ///
             /// - Remark: Generated from `#/components/schemas/dedicatedIP/ips`.
             public var ips: [Swift.String]
+            /// Free text: see Scripts/registry-ip-quirks.py.
+            ///
             /// - Remark: Generated from `#/components/schemas/dedicatedIP/status`.
-            public var status: Components.Schemas.DedicatedIPStatus
+            public var status: Swift.String
             /// Time the dedicated IP set was created.
             ///
             /// - Remark: Generated from `#/components/schemas/dedicatedIP/createdAt`.
@@ -7833,10 +7839,10 @@ public enum Components {
             ///   - name: Descriptive name for this dedicated IP set.
             ///   - description: Free-form description for this dedicated IP set.
             ///   - ownerId: The ID of the workspace that owns this dedicated IP set.
-            ///   - region:
+            ///   - region: Free text: see Scripts/registry-ip-quirks.py.
             ///   - environmentIds: Environments this dedicated IP set applies to. If empty, it applies to all services in the workspace within its region.
             ///   - ips: The IPv4 addresses assigned to this dedicated IP set.
-            ///   - status:
+            ///   - status: Free text: see Scripts/registry-ip-quirks.py.
             ///   - createdAt: Time the dedicated IP set was created.
             ///   - updatedAt: Time the dedicated IP set was last updated.
             public init(
@@ -7844,10 +7850,10 @@ public enum Components {
                 name: Swift.String,
                 description: Swift.String,
                 ownerId: Swift.String,
-                region: Components.Schemas.Region,
+                region: Swift.String,
                 environmentIds: [Swift.String],
                 ips: [Swift.String],
-                status: Components.Schemas.DedicatedIPStatus,
+                status: Swift.String,
                 createdAt: Foundation.Date,
                 updatedAt: Foundation.Date? = nil
             ) {

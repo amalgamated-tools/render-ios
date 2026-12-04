@@ -43,6 +43,18 @@ struct WorkspaceDetailView: View {
                             Label("Maintenance", systemImage: "wrench.and.screwdriver")
                         }
                     }
+                    Section {
+                        NavigationLink {
+                            RegistryCredentialsView(client: client, ownerID: store.ownerID)
+                        } label: {
+                            Label("Registry Credentials", systemImage: "key")
+                        }
+                        NavigationLink {
+                            DedicatedIPsView(client: client, ownerID: store.ownerID)
+                        } label: {
+                            Label("Dedicated IPs", systemImage: "network")
+                        }
+                    }
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
                 }
