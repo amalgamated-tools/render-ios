@@ -164,18 +164,18 @@ struct ServiceDetailView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.large)
 
-                    let domains = store.verifiedWebsiteDomains
-                    if domains.count > 1 {
-                        let selectedID = domains.first { $0.id == selectedDomainID }?.id ?? domains.first?.id
+                    let links = store.websiteLinks(fallback: service.details.url)
+                    if links.count > 1 {
+                        let selectedID = links.first { $0.id == selectedDomainID }?.id ?? links.first?.id
                         Menu {
-                            ForEach(domains) { domain in
+                            ForEach(links) { link in
                                 Button {
-                                    selectedDomainID = domain.id
+                                    selectedDomainID = link.id
                                 } label: {
-                                    if domain.id == selectedID {
-                                        Label(domain.name, systemImage: "checkmark")
+                                    if link.id == selectedID {
+                                        Label(link.name, systemImage: "checkmark")
                                     } else {
-                                        Text(domain.name)
+                                        Text(link.name)
                                     }
                                 }
                             }

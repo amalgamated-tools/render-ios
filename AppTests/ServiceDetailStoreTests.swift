@@ -124,10 +124,18 @@ struct ServiceDetailStoreTests {
         await store.load()
 
         #expect(store.verifiedWebsiteDomains.map(\.name) == ["example.com", "www.example.com"])
+        #expect(
+            store.websiteLinks(fallback: "https://x.onrender.com").map(\.name)
+                == ["example.com", "www.example.com", "x.onrender.com"]
+        )
         #expect(store.websiteURL(fallback: "https://x.onrender.com")?.host() == "example.com")
         #expect(
             store.websiteURL(fallback: "https://x.onrender.com", selectedDomainID: "dom-www")?.host()
                 == "www.example.com"
+        )
+        #expect(
+            store.websiteURL(fallback: "https://x.onrender.com", selectedDomainID: WebsiteLink.serviceHostnameID)?
+                .absoluteString == "https://x.onrender.com"
         )
         store.stopPolling()
     }
@@ -151,6 +159,33 @@ struct ServiceDetailStoreTests {
         await store.load()
 
         #expect(store.websiteURL(fallback: "https://x.onrender.com")?.host() == "x.onrender.com")
+        // Only one place to go, so the screen shows no picker.
+        #expect(store.websiteLinks(fallback: "https://x.onrender.com").map(\.name) == ["x.onrender.com"])
+        store.stopPolling()
+    }
+
+    @Test("one verified custom domain still offers the service hostname as the second link")
+    func oneCustomDomainKeepsServiceHostname() async {
+        let service = Fixtures.serviceJSON(type: "web_service", details: Fixtures.serviceDetailsJSON(for: "web_service"))
+        let (client, _) = RenderClient.routed { path in
+            if path.contains("/custom-domains") {
+                return (200, Fixtures.customDomainsPage([
+                    Fixtures.customDomain(id: "dom-1", name: "app.example.com", verificationStatus: "verified")
+                ]))
+            }
+            if path.contains("/deploys") {
+                return (200, Fixtures.deploysPage([(id: "dep-1", status: "live")]))
+            }
+            return (200, service)
+        }
+        let store = ServiceDetailStore(client: client, serviceID: "srv-1", pollInterval: .seconds(3600))
+
+        await store.load()
+
+        let links = store.websiteLinks(fallback: "https://x.onrender.com")
+        #expect(links.map(\.name) == ["app.example.com", "x.onrender.com"])
+        #expect(links.map(\.id) == ["dom-1", WebsiteLink.serviceHostnameID])
+        #expect(store.websiteURL(fallback: "https://x.onrender.com")?.host() == "app.example.com")
         store.stopPolling()
     }
 

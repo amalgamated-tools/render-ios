@@ -72,6 +72,16 @@ struct FinishedCronRun: Hashable, Sendable {
 /// and its latest deploy, because these endpoints are asynchronous and the local copy is stale the
 /// moment they return. While a deploy is in progress the store polls until it settles, so a triggered
 /// deploy visibly transitions without the user pulling to refresh.
+/// One address the service screen's website button can open.
+struct WebsiteLink: Identifiable, Hashable, Sendable {
+    /// The id of the service's own `onrender.com` hostname, which has no custom domain id.
+    static let serviceHostnameID = "service-hostname"
+
+    let id: String
+    let name: String
+    let url: URL
+}
+
 @MainActor
 @Observable
 final class ServiceDetailStore {
@@ -98,6 +108,8 @@ final class ServiceDetailStore {
         activeCronRun != nil && activeCronRun?.id == cancelRequestedRunID
     }
 
+    /// Verified custom domains that can open the site, redirects (like the `www` copy of an apex)
+    /// after the domains they redirect to.
     var verifiedWebsiteDomains: [CustomDomainEntry] {
         customDomains
             .filter { $0.isVerified && $0.websiteURL != nil }
@@ -107,10 +119,22 @@ final class ServiceDetailStore {
             }
     }
 
+    /// Where the website button can go: the verified custom domains, then the service's own
+    /// `onrender.com` hostname. The hostname stays on the list because it skips whatever sits in
+    /// front of a custom domain (DNS, a proxy, a CDN), which is how to tell whether the service or
+    /// the domain is broken.
+    func websiteLinks(fallback: String?) -> [WebsiteLink] {
+        let custom = verifiedWebsiteDomains.compactMap { domain in
+            domain.websiteURL.map { WebsiteLink(id: domain.id, name: domain.name, url: $0) }
+        }
+        guard let fallback, let url = URL(string: fallback) else { return custom }
+        return custom + [WebsiteLink(id: WebsiteLink.serviceHostnameID, name: url.host() ?? fallback, url: url)]
+    }
+
+    /// The chosen link's address, else the first: a verified custom domain when there is one.
     func websiteURL(fallback: String?, selectedDomainID: String? = nil) -> URL? {
-        let domains = verifiedWebsiteDomains
-        let selected = domains.first { $0.id == selectedDomainID } ?? domains.first
-        return selected?.websiteURL ?? fallback.flatMap(URL.init(string:))
+        let links = websiteLinks(fallback: fallback)
+        return (links.first { $0.id == selectedDomainID } ?? links.first)?.url
     }
 
     struct ActionResult: Identifiable, ActionOutcome {
