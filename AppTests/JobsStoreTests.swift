@@ -213,7 +213,7 @@ struct JobsStoreTests {
 
     // MARK: - Review fixes (PR #58)
 
-    @Test("a page requested before a refresh is thrown away, not appended to the new list")
+    @Test("a page requested before a refresh is thrown away, not appended, and loaded again after the refresh")
     func stalePageIsDiscarded() async {
         let gate = Gate()
         let (client, _) = Self.held(gate) { path in
@@ -231,7 +231,9 @@ struct JobsStoreTests {
         await gate.release()
         await paging.value
 
-        #expect(store.jobs.map(\.id) == ["job-1"])
+        // The stale answer is dropped; the refresh then loads that page once more, because the
+        // paging footer that asked for it stays on screen and won't ask again.
+        #expect(store.jobs.map(\.id) == ["job-1", "job-old"])
         #expect(!store.isLoading)
     }
 

@@ -112,8 +112,9 @@ final class LogsStore {
     /// page arrives, so a refresh that fails or is cancelled leaves them as they were.
     func refresh() async {
         await refreshFirstPage()
-        // A page asked for while the refresh was loading was turned away; load it now.
-        if loads.takePageWantedAfterRefresh(), !Task.isCancelled { await loadNextPage() }
+        // A page asked for around the refresh was turned away or dropped; load it now. A cancelled
+        // refresh leaves the request for the next one.
+        if !Task.isCancelled, loads.takePageWantedAfterRefresh() { await loadNextPage() }
     }
 
     private func refreshFirstPage() async {

@@ -10,14 +10,18 @@ struct PagedLoads {
     private var loadingGeneration: Int?
     /// Whether the load that's out is a refresh rather than a page.
     private(set) var isRefreshing = false
-    /// Set when a page was asked for while a refresh was loading. The refresh keeps the rows, so the
-    /// paging footer that asked stays on screen and won't ask again; the refresh loads it instead.
+    /// Set when a page was asked for while a refresh was loading, or was still loading when a refresh
+    /// replaced it. The refresh keeps the rows, so the paging footer that asked stays on screen and
+    /// won't ask again; the refresh loads the page instead. It stays set through a cancelled refresh,
+    /// so the next one still loads it, and clears once a page load starts.
     private var pageWantedAfterRefresh = false
 
     var isLoading: Bool { loadingGeneration != nil }
 
     /// Starts a refresh, which goes ahead even while an older page is loading.
     mutating func beginRefresh() -> Int {
+        // The page being replaced was asked for, and its answer will be dropped.
+        if loadingGeneration != nil && !isRefreshing { pageWantedAfterRefresh = true }
         generation += 1
         loadingGeneration = generation
         isRefreshing = true
@@ -32,6 +36,7 @@ struct PagedLoads {
         }
         loadingGeneration = generation
         isRefreshing = false
+        pageWantedAfterRefresh = false
         return generation
     }
 

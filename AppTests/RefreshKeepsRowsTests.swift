@@ -282,21 +282,50 @@ struct RefreshKeepsRowsTests {
         #expect(testCase.isNextPage(transport.requests.last?.path ?? ""))
     }
 
-    @Test("a refresh while a page is loading goes ahead, and that page isn't appended to the new list", arguments: cases)
+    @Test("a refresh while a page is loading goes ahead, drops that page, and loads it again after", arguments: cases)
     func pageDuringRefresh(_ testCase: Case) async throws {
         let gate = LoadGate()
-        let (subject, _, _, _) = await loaded(testCase, holdingNextPageAt: gate)
+        let (subject, _, _, transport) = await loaded(testCase, holdingNextPageAt: gate)
         let firstIDs = subject.rowIDs()
+        func firstPagesSent() -> Int { transport.requests.filter { !testCase.isNextPage($0.path ?? "") }.count }
 
         let paging = Task { await subject.loadNextPage() }
         await gate.waitUntilEntered(count: 1)
-        await subject.refresh()
-        // The page answers only now, after the refresh replaced the list it was meant to extend.
+        let before = firstPagesSent()
+        let refreshing = Task { await subject.refresh() }
+        while firstPagesSent() == before { try await Task.sleep(for: .milliseconds(5)) }
+        // The held page answers only now, after the refresh replaced the list it was meant to
+        // extend. The paging footer that asked for it stays mounted and won't ask again.
         await gate.open()
         await paging.value
+        await refreshing.value
 
-        #expect(subject.rowIDs() == firstIDs, "the stale page would add a second row")
+        #expect(subject.rowIDs().count == 2, "one row: the dropped page was never reloaded; three: the stale page was appended")
+        #expect(subject.rowIDs().first == firstIDs.first)
         #expect(subject.errorMessage() == nil)
+    }
+
+    @Test("a page asked for during a cancelled refresh is loaded by the next refresh", arguments: cases)
+    func pageAskedForDuringCancelledRefresh(_ testCase: Case) async throws {
+        let gate = LoadGate()
+        let holding = FailSwitch()
+        let (subject, _, _, transport) = await loaded(testCase, holdingFirstPageAt: gate, while: holding)
+        let firstIDs = subject.rowIDs()
+
+        holding.isOn = true
+        let refreshing = Task { await subject.refresh() }
+        await gate.waitUntilEntered(count: 1)
+        holding.isOn = false
+        await subject.loadNextPage()
+        refreshing.cancel()
+        await gate.open()
+        await refreshing.value
+
+        #expect(subject.rowIDs() == firstIDs)
+        #expect(!transport.requests.contains { testCase.isNextPage($0.path ?? "") })
+
+        await subject.refresh()
+        #expect(subject.rowIDs().count == 2, "the cancelled refresh dropped the page request")
     }
 }
 
