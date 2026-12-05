@@ -7470,11 +7470,7 @@
                     },
                     "preview": {
                       "type": "string",
-                      "description": "Whether to send logs or drop them.",
-                      "enum": [
-                        "send",
-                        "drop"
-                      ]
+                      "description": "Free text: see Scripts/stream-quirks.py."
                     }
                   }
                 }
@@ -7578,11 +7574,7 @@
                     },
                     "preview": {
                       "type": "string",
-                      "description": "Whether to send logs or drop them.",
-                      "enum": [
-                        "send",
-                        "drop"
-                      ]
+                      "description": "Free text: see Scripts/stream-quirks.py."
                     }
                   }
                 }
@@ -7733,14 +7725,11 @@
                       },
                       "setting": {
                         "type": "string",
-                        "description": "Whether to send logs or drop them.",
-                        "enum": [
-                          "send",
-                          "drop"
-                        ]
+                        "description": "Free text: see Scripts/stream-quirks.py."
                       }
                     }
-                  }
+                  },
+                  "nullable": true
                 }
               }
             }
@@ -7813,11 +7802,7 @@
                     },
                     "setting": {
                       "type": "string",
-                      "description": "Whether to send logs or drop them.",
-                      "enum": [
-                        "send",
-                        "drop"
-                      ]
+                      "description": "Free text: see Scripts/stream-quirks.py."
                     }
                   }
                 }
@@ -7921,11 +7906,7 @@
                     },
                     "setting": {
                       "type": "string",
-                      "description": "Whether to send logs or drop them.",
-                      "enum": [
-                        "send",
-                        "drop"
-                      ]
+                      "description": "Free text: see Scripts/stream-quirks.py."
                     }
                   }
                 }
@@ -8042,18 +8023,7 @@
                     },
                     "provider": {
                       "type": "string",
-                      "description": "Provider to send metrics to",
-                      "enum": [
-                        "BETTER_STACK",
-                        "GRAFANA",
-                        "DATADOG",
-                        "NEW_RELIC",
-                        "HONEYCOMB",
-                        "SIGNOZ",
-                        "GROUNDCOVER",
-                        "LOGFIRE",
-                        "CUSTOM"
-                      ]
+                      "description": "Free text: see Scripts/stream-quirks.py."
                     },
                     "url": {
                       "description": "The endpoint URL to stream metrics to",
@@ -8137,18 +8107,7 @@
                     },
                     "provider": {
                       "type": "string",
-                      "description": "Provider to send metrics to",
-                      "enum": [
-                        "BETTER_STACK",
-                        "GRAFANA",
-                        "DATADOG",
-                        "NEW_RELIC",
-                        "HONEYCOMB",
-                        "SIGNOZ",
-                        "GROUNDCOVER",
-                        "LOGFIRE",
-                        "CUSTOM"
-                      ]
+                      "description": "Free text: see Scripts/stream-quirks.py."
                     },
                     "url": {
                       "description": "The endpoint URL to stream metrics to",
