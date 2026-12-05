@@ -70,14 +70,19 @@ struct ServiceEvent: Identifiable, Hashable, Sendable {
 @Observable
 final class ServiceEventsStore {
     private(set) var events: [ServiceEvent] = []
-    private(set) var isLoading = false
     private(set) var errorMessage: String?
     private(set) var hasMore = true
+
+    var isLoading: Bool { loads.isLoading }
 
     private let client: RenderClient
     private let serviceID: String
     private let pageSize: Int
     private var seenIDs: Set<String> = []
+    private var loads = PagedLoads()
+    /// Whether ``errorMessage`` came from a refresh rather than a page load. The screen shows it at
+    /// the top of the list instead of the bottom, and `retry()` repeats the refresh.
+    private(set) var refreshFailed = false
 
     /// - Parameter pageSize: The endpoint caps `limit` at 100.
     init(client: RenderClient, serviceID: String, pageSize: Int = 30) {
@@ -86,40 +91,84 @@ final class ServiceEventsStore {
         self.pageSize = pageSize
     }
 
+    /// Reloads the newest page. The events on screen stay until it arrives, so a refresh that fails
+    /// or is cancelled leaves them, and paging carries on from the oldest one held.
     func refresh() async {
-        events = []
-        seenIDs = []
-        hasMore = true
+        await refreshFirstPage()
+        // A page asked for around the refresh was turned away or dropped; load it now. A cancelled
+        // refresh leaves the request for the next one.
+        if !Task.isCancelled, loads.takePageWantedAfterRefresh() { await loadNextPage() }
+    }
+
+    private func refreshFirstPage() async {
+        // A cancelled refresh puts these back, so it leaves the list as it was.
+        let earlierError = (errorMessage, refreshFailed)
         errorMessage = nil
-        await loadNextPage()
+        refreshFailed = false
+        let generation = loads.beginRefresh()
+        defer { loads.end(generation) }
+
+        do {
+            let page = try await fetchPage(endTime: nil)
+            guard loads.isCurrent(generation), !Task.isCancelled else {
+                if loads.isCurrent(generation) { (errorMessage, refreshFailed) = earlierError }
+                return
+            }
+            var seen: Set<String> = []
+            events = page.filter { seen.insert($0.id).inserted }
+            seenIDs = seen
+            hasMore = page.count >= pageSize && !events.isEmpty
+        } catch {
+            guard !Task.isCancelled, loads.isCurrent(generation) else {
+                if loads.isCurrent(generation) { (errorMessage, refreshFailed) = earlierError }
+                return
+            }
+            errorMessage = RenderError.wrapping(error).errorDescription
+            refreshFailed = true
+            // With nothing on screen there's nothing to page from; `retry()` refreshes instead.
+            if events.isEmpty { hasMore = false }
+        }
     }
 
     func loadNextPage() async {
-        guard hasMore, !isLoading else { return }
-        isLoading = true
-        defer { isLoading = false }
+        guard hasMore, let generation = loads.beginPage() else { return }
+        defer { loads.end(generation) }
 
         do {
-            let page = try await client.api
-                .listEvents(
-                    path: .init(serviceId: serviceID),
-                    // `endTime` is inclusive, so re-requesting the oldest timestamp can return events
-                    // already held; the ID filter below removes them.
-                    query: .init(endTime: events.last?.timestamp, limit: pageSize)
-                )
-                .ok.body.json
-                .map { ServiceEvent($0.event) }
+            // `endTime` is inclusive, so re-requesting the oldest timestamp can return events
+            // already held; the ID filter below removes them.
+            let page = try await fetchPage(endTime: events.last?.timestamp)
+            // A refresh that started meanwhile has replaced the timeline this page would extend.
+            guard loads.isCurrent(generation) else { return }
 
             let fresh = page.filter { seenIDs.insert($0.id).inserted }
             events.append(contentsOf: fresh)
             // Two independent stops: a short page means the service has no older events, and an
             // all-duplicates page means the window can't advance (every event shares a timestamp).
             hasMore = page.count >= pageSize && !fresh.isEmpty
-            errorMessage = nil
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, loads.isCurrent(generation) else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
+            refreshFailed = false
             hasMore = false
         }
+    }
+
+    /// Tries again after an error: the refresh if that's what failed, otherwise the same page.
+    func retry() async {
+        if refreshFailed {
+            await refresh()
+        } else {
+            errorMessage = nil
+            hasMore = true
+            await loadNextPage()
+        }
+    }
+
+    private func fetchPage(endTime: Date?) async throws -> [ServiceEvent] {
+        try await client.api
+            .listEvents(path: .init(serviceId: serviceID), query: .init(endTime: endTime, limit: pageSize))
+            .ok.body.json
+            .map { ServiceEvent($0.event) }
     }
 }

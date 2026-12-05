@@ -24,11 +24,17 @@ struct ServicesListView: View {
 
     var body: some View {
         List {
+            if let message = store.errorMessage, store.refreshFailed, !store.services.isEmpty {
+                ListErrorRow(message: message) { await store.retry() }
+            }
             ForEach(store.visibleServices) { service in
                 row(for: service)
             }
-            if store.hasMore && store.errorMessage == nil {
+            if store.hasMore && (store.errorMessage == nil || store.refreshFailed) {
                 loadingFooter
+            }
+            if let message = store.errorMessage, !store.refreshFailed, !store.services.isEmpty {
+                ListErrorRow(message: message) { await store.retry() }
             }
         }
         .listStyle(.plain)

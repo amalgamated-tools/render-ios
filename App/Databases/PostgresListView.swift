@@ -19,11 +19,17 @@ struct PostgresListView: View {
 
     var body: some View {
         List {
+            if let message = store.errorMessage, store.refreshFailed, !store.databases.isEmpty {
+                ListErrorRow(message: message) { await store.retry() }
+            }
             ForEach(store.visibleDatabases) { database in
                 row(for: database)
             }
-            if store.hasMore && store.errorMessage == nil {
+            if store.hasMore && (store.errorMessage == nil || store.refreshFailed) {
                 loadingFooter
+            }
+            if let message = store.errorMessage, !store.refreshFailed, !store.databases.isEmpty {
+                ListErrorRow(message: message) { await store.retry() }
             }
         }
         .listStyle(.plain)

@@ -35,9 +35,10 @@ struct ServiceSummary: Identifiable, Hashable, Sendable {
 @Observable
 final class ServicesStore {
     private(set) var services: [ServiceSummary] = []
-    private(set) var isLoading = false
     private(set) var errorMessage: String?
     private(set) var hasMore = true
+
+    var isLoading: Bool { loads.isLoading }
 
     var searchText = ""
     var typeFilter: Components.Schemas.ServiceType?
@@ -47,6 +48,10 @@ final class ServicesStore {
     private let environmentIDs: [String]?
     private let pageSize: Int
     private var nextCursor: String?
+    private var loads = PagedLoads()
+    /// Whether ``errorMessage`` came from a refresh rather than a page load. The screen shows it at
+    /// the top of the list instead of the bottom, and `retry()` repeats the refresh.
+    private(set) var refreshFailed = false
 
     /// - Parameter environmentIDs: The environments to restrict the list to, or `nil` for the whole
     ///   workspace. A project scope arrives here as the project's environments, since services
@@ -72,38 +77,90 @@ final class ServicesStore {
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    /// Discards everything and reloads the first page. Backs pull-to-refresh and first appearance.
+    /// Reloads the first page. Backs pull-to-refresh and first appearance. The rows on screen stay
+    /// until the new page arrives, so a refresh that fails or is cancelled leaves them, and paging
+    /// carries on from where it was.
     func refresh() async {
-        services = []
-        nextCursor = nil
-        hasMore = true
+        await refreshFirstPage()
+        // A page asked for around the refresh was turned away or dropped; load it now. A cancelled
+        // refresh leaves the request for the next one.
+        if !Task.isCancelled, loads.takePageWantedAfterRefresh() { await loadNextPage() }
+    }
+
+    private func refreshFirstPage() async {
+        // A cancelled refresh puts these back, so it leaves the list as it was.
+        let earlierError = (errorMessage, refreshFailed)
         errorMessage = nil
-        await loadNextPage()
+        refreshFailed = false
+        // Starts before the empty-project return too, so an older page still loading can't
+        // append to the emptied list.
+        let generation = loads.beginRefresh()
+        defer { loads.end(generation) }
+
+        // A project with no environments holds no services, and an empty `environmentId` filter
+        // would be sent as no filter at all — i.e. the entire workspace.
+        if let environmentIDs, environmentIDs.isEmpty {
+            services = []
+            nextCursor = nil
+            hasMore = false
+            return
+        }
+
+        do {
+            let page = try await makePaginator().firstPage()
+            guard loads.isCurrent(generation), !Task.isCancelled else {
+                if loads.isCurrent(generation) { (errorMessage, refreshFailed) = earlierError }
+                return
+            }
+            services = page.elements
+            nextCursor = page.nextCursor
+            hasMore = page.nextCursor != nil
+        } catch {
+            guard !Task.isCancelled, loads.isCurrent(generation) else {
+                if loads.isCurrent(generation) { (errorMessage, refreshFailed) = earlierError }
+                return
+            }
+            errorMessage = RenderError.wrapping(error).errorDescription
+            refreshFailed = true
+            // With nothing on screen there's nothing to page from; `retry()` refreshes instead.
+            if services.isEmpty { hasMore = false }
+        }
     }
 
     /// Loads the page after the current cursor. A no-op when a load is in flight or the list is
     /// exhausted, so it's safe to call from an on-appear handler on the last row.
     func loadNextPage() async {
-        guard hasMore, !isLoading else { return }
-        // A project with no environments holds no services, and an empty `environmentId` filter
-        // would be sent as no filter at all — i.e. the entire workspace.
+        guard hasMore else { return }
         if let environmentIDs, environmentIDs.isEmpty {
             hasMore = false
             return
         }
-        isLoading = true
-        defer { isLoading = false }
+        guard let generation = loads.beginPage() else { return }
+        defer { loads.end(generation) }
 
-        let paginator = makePaginator()
         do {
-            let page = try await paginator.firstPage(after: nextCursor)
+            let page = try await makePaginator().firstPage(after: nextCursor)
+            // A refresh that started meanwhile has replaced the list this page would extend.
+            guard loads.isCurrent(generation) else { return }
             services.append(contentsOf: page.elements)
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, loads.isCurrent(generation) else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
+            refreshFailed = false
             hasMore = false
+        }
+    }
+
+    /// Tries again after an error: the refresh if that's what failed, otherwise the same page.
+    func retry() async {
+        if refreshFailed {
+            await refresh()
+        } else {
+            errorMessage = nil
+            hasMore = true
+            await loadNextPage()
         }
     }
 

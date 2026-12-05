@@ -28,6 +28,9 @@ struct JobsListView: View {
                 }
             }
             Section {
+                if let message = store.errorMessage, store.refreshFailed, !store.jobs.isEmpty {
+                    ListErrorRow(message: message) { await store.retry() }
+                }
                 ForEach(store.jobs) { job in
                     NavigationLink {
                         JobDetailView(store: store, jobID: job.id, serviceName: serviceName)
@@ -43,10 +46,13 @@ struct JobsListView: View {
                         }
                     }
                 }
-                if store.hasMore && store.errorMessage == nil && !store.jobs.isEmpty {
+                if store.hasMore && (store.errorMessage == nil || store.refreshFailed) && !store.jobs.isEmpty {
                     HStack { Spacer(); ProgressView(); Spacer() }
                         .listRowSeparator(.hidden)
                         .onAppear { Task { await store.loadNextPage() } }
+                }
+                if let message = store.errorMessage, !store.refreshFailed, !store.jobs.isEmpty {
+                    ListErrorRow(message: message) { await store.retry() }
                 }
             }
         }

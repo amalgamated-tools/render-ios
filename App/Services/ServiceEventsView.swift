@@ -17,6 +17,9 @@ struct ServiceEventsView: View {
 
     var body: some View {
         List {
+            if let message = store.errorMessage, store.refreshFailed, !store.events.isEmpty {
+                ListErrorRow(message: message) { await store.retry() }
+            }
             ForEach(store.events) { event in
                 NavigationLink {
                     EventDetailView(client: client, eventID: event.id, preview: event)
@@ -41,7 +44,7 @@ struct ServiceEventsView: View {
                     }
                 }
             }
-            if store.hasMore && store.errorMessage == nil {
+            if store.hasMore && (store.errorMessage == nil || store.refreshFailed) {
                 HStack {
                     Spacer()
                     ProgressView()
@@ -49,6 +52,9 @@ struct ServiceEventsView: View {
                 }
                 .listRowSeparator(.hidden)
                 .onAppear { Task { await store.loadNextPage() } }
+            }
+            if let message = store.errorMessage, !store.refreshFailed, !store.events.isEmpty {
+                ListErrorRow(message: message) { await store.retry() }
             }
         }
         .listStyle(.plain)
