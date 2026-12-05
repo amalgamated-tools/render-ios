@@ -223,7 +223,7 @@ final class PostgresBackupsStore {
         reloadGeneration += 1
         let generation = reloadGeneration
         let (exportsResult, recoveryResult) = await (exportsAttempt, recoveryAttempt)
-        guard generation == reloadGeneration else { return }
+        guard !Task.isCancelled, generation == reloadGeneration else { return }
 
         switch exportsResult {
         case .success(let listed):

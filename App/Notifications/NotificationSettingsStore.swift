@@ -136,7 +136,7 @@ final class NotificationSettingsStore {
             overridesNextCursor = page.nextCursor
             overridesErrorMessage = nil
         } catch {
-            guard generation == overridesGeneration else { return }
+            guard !Task.isCancelled, generation == overridesGeneration else { return }
             overridesErrorMessage = RenderError.wrapping(error).errorDescription
         }
     }
@@ -156,6 +156,7 @@ final class NotificationSettingsStore {
             )
             errorMessage = nil
         } catch {
+            guard !Task.isCancelled else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
         }
     }

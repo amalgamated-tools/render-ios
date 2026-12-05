@@ -92,6 +92,7 @@ final class SecretFilesStore {
             truncatedAt = listed.truncatedAt
             errorMessage = nil
         } catch {
+            guard !Task.isCancelled else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
         }
     }

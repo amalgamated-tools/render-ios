@@ -54,6 +54,7 @@ final class EnvGroupDetailStore {
                 .ok.body.json
             apply(EnvGroupSummary(group))
         } catch {
+            guard !Task.isCancelled else { return }
             // A failed refresh leaves the group as it was rather than replacing the screen with an
             // error: everything shown is still what Render last said.
             actionResult = .failure(error)

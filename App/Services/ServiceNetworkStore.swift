@@ -65,6 +65,7 @@ final class ServiceNetworkStore {
             instancesError = nil
             hasLoadedInstances = true
         } catch {
+            guard !Task.isCancelled else { return }
             instancesError = Self.failureMessage(error)
         }
     }
@@ -81,6 +82,7 @@ final class ServiceNetworkStore {
             )
             outboundIPsError = nil
         } catch {
+            guard !Task.isCancelled else { return }
             outboundIPsError = Self.failureMessage(error)
         }
     }

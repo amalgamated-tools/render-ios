@@ -127,7 +127,7 @@ final class ProjectsStore {
                 self.selectedProjectID = nil
             }
         } catch {
-            guard current == generation else { return }
+            guard !Task.isCancelled, current == generation else { return }
             // Keep what's shown, including anything created while this load ran. A failed refresh
             // shouldn't drop the projects, or the remembered scope with them.
             errorMessage = RenderError.wrapping(error).errorDescription

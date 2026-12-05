@@ -85,7 +85,7 @@ final class WebhookDeliveriesStore {
             nextCursor = page.nextCursor
             errorMessage = nil
         } catch {
-            guard current == generation else { return }
+            guard !Task.isCancelled, current == generation else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
         }
         hasLoaded = true

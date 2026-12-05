@@ -232,7 +232,7 @@ final class BlueprintsStore {
             blueprints = listed.elements.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             errorMessage = nil
         } catch {
-            guard current == generation else { return }
+            guard !Task.isCancelled, current == generation else { return }
             errorMessage = RenderError.wrapping(error).errorDescription ?? "Something went wrong."
         }
         hasLoaded = true
@@ -335,7 +335,7 @@ final class BlueprintDetailStore {
                 }
             errorMessage = nil
         } catch {
-            guard current == generation else { return }
+            guard !Task.isCancelled, current == generation else { return }
             errorMessage = Self.message(for: error)
         }
         hasLoaded = true
@@ -350,7 +350,7 @@ final class BlueprintDetailStore {
             syncs = page.map { BlueprintSync($0.sync) }
             syncsErrorMessage = nil
         } catch {
-            guard current == generation else { return }
+            guard !Task.isCancelled, current == generation else { return }
             syncsErrorMessage = Self.message(for: error)
         }
         hasLoadedSyncs = true

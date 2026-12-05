@@ -362,6 +362,27 @@ struct MaintenanceStoreTests {
         #expect(store.run(id: "mrn-1")?.state == .inProgress)
     }
 
+    @Test("a refresh cancelled during the name lookups keeps the runs on screen")
+    func refreshCancelledDuringNames() async throws {
+        let backend = Backend()
+        backend.list = (200, "[" + Self.runJSON(id: "mrn-1", resource: "srv-web", state: "scheduled") + "]")
+        let (store, _) = store(backend)
+        await store.load()
+        #expect(store.runs.map(\.id) == ["mrn-1"])
+
+        backend.list = (200, "[" + Self.runJSON(id: "mrn-2", resource: "srv-web", state: "scheduled") + "]")
+        let gate = Gate()
+        backend.holdNext(.name, at: gate)
+        let refresh = Task { await store.load() }
+        await gate.waitUntilEntered()
+        refresh.cancel()
+        await gate.open()
+        await refresh.value
+
+        #expect(store.runs.map(\.id) == ["mrn-1"], "a cancelled refresh mustn't replace the runs")
+        #expect(store.errorMessage == nil)
+    }
+
     @Test("a refresh sent while Run Now is in flight, answered after it, can't make the run scheduled again")
     func refreshDuringTrigger() async throws {
         let backend = Backend()

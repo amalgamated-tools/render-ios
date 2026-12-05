@@ -112,6 +112,7 @@ final class EnvVarsStore {
             truncatedAt = listed.truncatedAt
             errorMessage = nil
         } catch {
+            guard !Task.isCancelled else { return }
             // Keep whatever is already on screen: a failed refresh is a reason to say so, not a
             // reason to blank a list the user may be reading.
             errorMessage = RenderError.wrapping(error).errorDescription

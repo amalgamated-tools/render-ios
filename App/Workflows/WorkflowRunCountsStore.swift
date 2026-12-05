@@ -53,6 +53,7 @@ final class WorkflowRunCountsStore {
             counts = Self.counts(from: series)
             errorMessage = nil
         } catch {
+            guard !Task.isCancelled else { return }
             // Keep the last counts on screen; a refresh that fails shouldn't blank them.
             errorMessage = RenderError.wrapping(error).errorDescription
         }
