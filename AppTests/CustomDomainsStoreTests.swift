@@ -43,6 +43,20 @@ struct CustomDomainsStoreTests {
         #expect(store.domains.first?.redirectForName == "example.com")
     }
 
+    @Test("a custom domain opens over HTTPS")
+    func websiteURLUsesHTTPS() async throws {
+        let (client, _) = RenderClient.routed { _ in
+            (200, Fixtures.customDomainsPage([
+                Fixtures.customDomain(id: "dom-1", name: "api.example.com")
+            ]))
+        }
+        let store = CustomDomainsStore(client: client, serviceID: "srv-1")
+
+        await store.load()
+
+        #expect(store.domains.first?.websiteURL?.absoluteString == "https://api.example.com")
+    }
+
     @Test("a name is lower-cased and trimmed before it becomes a domain")
     func normalisesName() async throws {
         let recorder = BodyRecorder()

@@ -98,6 +98,62 @@ struct ServiceDetailStoreTests {
         return (store, transport)
     }
 
+    @Test("verified custom domains are preferred over the service hostname")
+    func loadsVerifiedCustomDomains() async {
+        let service = Fixtures.serviceJSON(type: "web_service", details: Fixtures.serviceDetailsJSON(for: "web_service"))
+        let (client, _) = RenderClient.routed { path in
+            if path.contains("/custom-domains") {
+                return (200, Fixtures.customDomainsPage([
+                    Fixtures.customDomain(id: "dom-unverified", name: "pending.example.com"),
+                    Fixtures.customDomain(
+                        id: "dom-www",
+                        name: "www.example.com",
+                        verificationStatus: "verified",
+                        redirectForName: "example.com"
+                    ),
+                    Fixtures.customDomain(id: "dom-apex", name: "example.com", verificationStatus: "verified"),
+                ]))
+            }
+            if path.contains("/deploys") {
+                return (200, Fixtures.deploysPage([(id: "dep-1", status: "live")]))
+            }
+            return (200, service)
+        }
+        let store = ServiceDetailStore(client: client, serviceID: "srv-1", pollInterval: .seconds(3600))
+
+        await store.load()
+
+        #expect(store.verifiedWebsiteDomains.map(\.name) == ["example.com", "www.example.com"])
+        #expect(store.websiteURL(fallback: "https://x.onrender.com")?.host() == "example.com")
+        #expect(
+            store.websiteURL(fallback: "https://x.onrender.com", selectedDomainID: "dom-www")?.host()
+                == "www.example.com"
+        )
+        store.stopPolling()
+    }
+
+    @Test("an unverified custom domain leaves the service hostname as the website link")
+    func unverifiedCustomDomainUsesServiceHostname() async {
+        let service = Fixtures.serviceJSON(type: "web_service", details: Fixtures.serviceDetailsJSON(for: "web_service"))
+        let (client, _) = RenderClient.routed { path in
+            if path.contains("/custom-domains") {
+                return (200, Fixtures.customDomainsPage([
+                    Fixtures.customDomain(id: "dom-1", name: "pending.example.com")
+                ]))
+            }
+            if path.contains("/deploys") {
+                return (200, Fixtures.deploysPage([(id: "dep-1", status: "live")]))
+            }
+            return (200, service)
+        }
+        let store = ServiceDetailStore(client: client, serviceID: "srv-1", pollInterval: .seconds(3600))
+
+        await store.load()
+
+        #expect(store.websiteURL(fallback: "https://x.onrender.com")?.host() == "x.onrender.com")
+        store.stopPolling()
+    }
+
     @Test("a start with no matching end is a run in progress, and offers Cancel")
     func unmatchedStartIsActive() async {
         let feed = Feed()
