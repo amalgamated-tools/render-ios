@@ -186,3 +186,13 @@ extension Operations.DeleteDisk.Output: NoContentWrite {
         return nil
     }
 }
+
+// Workflows: the delete is documented as `204`. It hasn't been checked live, because the test
+// workspace's only workflow is the fixture for the workflow screens. Any 2xx is accepted.
+
+extension Operations.DeleteWorkflow.Output: NoContentWrite {
+    public var undocumentedStatusCode: Int? {
+        if case .undocumented(let statusCode, _) = self { return statusCode }
+        return nil
+    }
+}

@@ -6,11 +6,25 @@ import SwiftUI
 struct WorkflowDetailView: View {
     @State private var store: WorkflowDetailStore
     @State private var runCounts: WorkflowRunCountsStore
+    @State private var isRenaming = false
+    @State private var draftName = ""
+    @State private var isConfirmingDelete = false
+    @Environment(\.dismiss) private var dismiss
     private let client: RenderClient
 
-    init(client: RenderClient, workflow: WorkflowSummary) {
+    /// - Parameters:
+    ///   - onChange: Handed the renamed workflow, so the list behind this screen stays current.
+    ///   - onDelete: Handed the workflow once Render has deleted it. The screen then closes.
+    init(
+        client: RenderClient,
+        workflow: WorkflowSummary,
+        onChange: @escaping (WorkflowSummary) -> Void = { _ in },
+        onDelete: @escaping (WorkflowSummary) -> Void = { _ in }
+    ) {
         self.client = client
-        _store = State(initialValue: WorkflowDetailStore(client: client, workflow: workflow))
+        _store = State(initialValue: WorkflowDetailStore(
+            client: client, workflow: workflow, onChange: onChange, onDelete: onDelete
+        ))
         _runCounts = State(initialValue: WorkflowRunCountsStore(client: client, workflowID: workflow.id))
     }
 
@@ -43,11 +57,48 @@ struct WorkflowDetailView: View {
             entriesSection("Tasks", entries: store.tasks, empty: "No tasks in this version.")
             entriesSection("Flows", entries: store.flows, empty: "No flows in this version.")
             versionsSection
+            Section {
+                Button("Delete Workflow", systemImage: "trash", role: .destructive) {
+                    isConfirmingDelete = true
+                }
+                .disabled(store.isSaving)
+            }
         }
         .navigationTitle(workflow.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Rename Workflow", systemImage: "pencil") {
+                    draftName = workflow.name
+                    isRenaming = true
+                }
+                .disabled(store.isSaving)
+            }
+        }
+        .renameAlert(
+            "Rename Workflow", isPresented: $isRenaming, name: $draftName,
+            message: "The slug stays \(workflow.slug), so code that starts its tasks keeps working."
+        ) {
+            Task { await store.rename(to: draftName) }
+        }
+        .sheet(isPresented: $isConfirmingDelete) {
+            DeleteByNameSheet(
+                title: "Delete Workflow",
+                name: workflow.name,
+                explanation: "This can't be undone. Code that starts this workflow's tasks or flows by \(workflow.slug)/… will fail once it's gone."
+            ) { await store.delete() }
+        }
+        .onChange(of: store.isDeleted) { _, isDeleted in
+            if isDeleted { dismiss() }
+        }
         .refreshable { await load() }
         .task { await load() }
+        .safeAreaInset(edge: .bottom) {
+            if let result = store.actionResult {
+                ProjectActionBanner(result: result) { store.dismissActionResult() }
+            }
+        }
+        .actionOutcomeFeedback(store.actionResult)
     }
 
     private func load() async {
