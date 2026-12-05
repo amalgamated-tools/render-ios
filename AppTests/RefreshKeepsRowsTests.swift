@@ -151,7 +151,9 @@ struct RefreshKeepsRowsTests {
     /// A store that has loaded its first page, with a client whose requests can be held or failed.
     private func loaded(
         _ testCase: Case,
-        holdingNextPageAt gate: LoadGate? = nil
+        holdingNextPageAt gate: LoadGate? = nil,
+        holdingFirstPageAt firstPageGate: LoadGate? = nil,
+        while holdingFirstPage: FailSwitch? = nil
     ) async -> (Subject, StalledPaths, FailSwitch, StubTransport) {
         let stalled = StalledPaths()
         let failing = FailSwitch()
@@ -159,6 +161,9 @@ struct RefreshKeepsRowsTests {
             let path = request.path ?? ""
             if stalled.matches(path) { try await Task.sleep(for: .seconds(30)) }
             if testCase.isNextPage(path), let gate { await gate.hold() }
+            if !testCase.isNextPage(path), holdingFirstPage?.isOn == true, let firstPageGate {
+                await firstPageGate.hold()
+            }
             var response = HTTPResponse(status: failing.isOn ? .internalServerError : .ok)
             response.headerFields = [.contentType: "application/json"]
             let body = failing.isOn
@@ -251,6 +256,29 @@ struct RefreshKeepsRowsTests {
         failing.isOn = false
         await subject.retry()
         #expect(subject.rowIDs().count == 2)
+        #expect(testCase.isNextPage(transport.requests.last?.path ?? ""))
+    }
+
+    @Test("a page asked for while a refresh is loading loads once the refresh lands", arguments: cases)
+    func pageAskedForDuringRefresh(_ testCase: Case) async throws {
+        let gate = LoadGate()
+        let holding = FailSwitch()
+        let (subject, _, _, transport) = await loaded(testCase, holdingFirstPageAt: gate, while: holding)
+        let firstIDs = subject.rowIDs()
+
+        holding.isOn = true
+        let refreshing = Task { await subject.refresh() }
+        await gate.waitUntilEntered(count: 1)
+        holding.isOn = false
+        // The rows stay through the refresh, so the paging footer that comes into view now stays
+        // mounted and this is the only time it asks.
+        await subject.loadNextPage()
+        #expect(subject.rowIDs() == firstIDs)
+        await gate.open()
+        await refreshing.value
+
+        #expect(subject.rowIDs().count == 2, "the page asked for during the refresh was never loaded")
+        #expect(subject.rowIDs().first == firstIDs.first)
         #expect(testCase.isNextPage(transport.requests.last?.path ?? ""))
     }
 

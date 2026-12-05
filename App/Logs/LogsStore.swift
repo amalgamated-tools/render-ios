@@ -111,6 +111,12 @@ final class LogsStore {
     /// Reloads the newest page. The lines, the paging window and the live tail all stay until the
     /// page arrives, so a refresh that fails or is cancelled leaves them as they were.
     func refresh() async {
+        await refreshFirstPage()
+        // A page asked for while the refresh was loading was turned away; load it now.
+        if loads.takePageWantedAfterRefresh(), !Task.isCancelled { await loadNextPage() }
+    }
+
+    private func refreshFirstPage() async {
         // A cancelled refresh puts these back, so it leaves the list as it was.
         let earlierError = (errorMessage, refreshFailed)
         errorMessage = nil

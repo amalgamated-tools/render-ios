@@ -94,6 +94,12 @@ final class ServiceEventsStore {
     /// Reloads the newest page. The events on screen stay until it arrives, so a refresh that fails
     /// or is cancelled leaves them, and paging carries on from the oldest one held.
     func refresh() async {
+        await refreshFirstPage()
+        // A page asked for while the refresh was loading was turned away; load it now.
+        if loads.takePageWantedAfterRefresh(), !Task.isCancelled { await loadNextPage() }
+    }
+
+    private func refreshFirstPage() async {
         // A cancelled refresh puts these back, so it leaves the list as it was.
         let earlierError = (errorMessage, refreshFailed)
         errorMessage = nil
