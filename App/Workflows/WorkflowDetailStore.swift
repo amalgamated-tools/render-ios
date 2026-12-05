@@ -75,13 +75,31 @@ final class WorkflowDetailStore {
     /// The version whose tasks and flows are shown. Kept apart from `currentVersion` because the
     /// default version can be one the versions list doesn't include.
     private(set) var currentVersionID: String?
+    private(set) var isSaving = false
+    private(set) var actionResult: ProjectActionResult?
+    /// Set once Render has deleted the workflow, so the screen closes and nothing reloads it.
+    private(set) var isDeleted = false
+
+    /// A rename made while a load was in flight. That load's copy of the workflow may be older, so
+    /// this wins over it.
+    private var renamedSinceLoad: WorkflowSummary?
     private let client: RenderClient
     private let pageSize: Int
+    private let onChange: (WorkflowSummary) -> Void
+    private let onDelete: (WorkflowSummary) -> Void
 
-    init(client: RenderClient, workflow: WorkflowSummary, pageSize: Int = 100) {
+    init(
+        client: RenderClient,
+        workflow: WorkflowSummary,
+        pageSize: Int = 100,
+        onChange: @escaping (WorkflowSummary) -> Void = { _ in },
+        onDelete: @escaping (WorkflowSummary) -> Void = { _ in }
+    ) {
         self.client = client
         self.workflow = workflow
         self.pageSize = pageSize
+        self.onChange = onChange
+        self.onDelete = onDelete
     }
 
     /// The version whose tasks and flows are shown, when the versions list includes it.
@@ -99,9 +117,11 @@ final class WorkflowDetailStore {
     }
 
     func load() async {
-        guard !isLoading else { return }
+        guard !isLoading, !isDeleted else { return }
         isLoading = true
         defer { isLoading = false }
+        // A load starting now fetches after any earlier rename, so it has nothing to apply over it.
+        renamedSinceLoad = nil
 
         do {
             // First the workflow and its versions, to know which version is current.
@@ -118,8 +138,9 @@ final class WorkflowDetailStore {
             async let loadedTasks = fetchTasks(versionID: versionID)
             async let loadedFlows = fetchFlows(versionID: versionID)
             let (allTasks, allFlows) = try await (loadedTasks, loadedFlows)
+            guard !isDeleted else { return }
 
-            workflow = staged
+            workflow = renamedSinceLoad ?? staged
             versions = allVersions.elements.sorted { $0.createdAt > $1.createdAt }
             currentVersionID = versionID
             tasks = Self.entries(allTasks.elements, in: versionID)
@@ -130,8 +151,58 @@ final class WorkflowDetailStore {
             errorMessage = nil
             hasLoaded = true
         } catch {
+            // Once the workflow is deleted, its loads can only fail, and the screen is closing.
+            guard !isDeleted else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
         }
+    }
+
+    // MARK: - Renaming and deleting
+
+    /// Renames the workflow. Render keeps its slug, so code that starts its tasks and flows by
+    /// `slug/name` keeps working. Render accepts a blank name, so the app refuses one itself.
+    func rename(to name: String) async {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !isSaving, !isDeleted, !name.isEmpty, name != workflow.name else { return }
+        isSaving = true
+        actionResult = nil
+        defer { isSaving = false }
+        do {
+            let updated = try await client.api.updateWorkflow(
+                path: .init(workflowId: workflow.id),
+                body: .json(.init(name: name))
+            ).ok.body.json
+            workflow = WorkflowSummary(updated)
+            renamedSinceLoad = workflow
+            onChange(workflow)
+            actionResult = ProjectActionResult(message: "Renamed to \(workflow.name).", isFailure: false)
+        } catch {
+            actionResult = .failure(error)
+        }
+    }
+
+    /// Deletes the workflow. A workflow that's already gone counts as deleted.
+    /// - Returns: True once the workflow is gone.
+    func delete() async -> Bool {
+        guard !isSaving, !isDeleted else { return false }
+        isSaving = true
+        actionResult = nil
+        defer { isSaving = false }
+        do {
+            try await client.api.deleteWorkflow(path: .init(workflowId: workflow.id)).expectSuccess()
+        } catch {
+            guard case .notFound = RenderError.wrapping(error) else {
+                actionResult = .failure(error)
+                return false
+            }
+        }
+        isDeleted = true
+        onDelete(workflow)
+        return true
+    }
+
+    func dismissActionResult() {
+        actionResult = nil
     }
 
     /// The entries of one version, by name. With no version known there's nothing to pick by, so

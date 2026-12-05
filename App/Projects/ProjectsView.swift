@@ -582,7 +582,8 @@ private struct CreateProblem: View {
 }
 
 /// The outcome of the last write on the project screens.
-private struct ProjectActionBanner: View {
+/// A rename or delete outcome, shown at the bottom of the project and workflow screens.
+struct ProjectActionBanner: View {
     let result: ProjectActionResult
     let dismiss: () -> Void
 
@@ -603,13 +604,18 @@ private struct ProjectActionBanner: View {
     }
 }
 
-private extension View {
-    /// An alert with a name field, for renaming.
-    func renameAlert(_ title: String, isPresented: Binding<Bool>, name: Binding<String>, save: @escaping () -> Void) -> some View {
+extension View {
+    /// An alert with a name field, for renaming, and an optional line saying what a rename changes.
+    func renameAlert(
+        _ title: String, isPresented: Binding<Bool>, name: Binding<String>, message: String? = nil,
+        save: @escaping () -> Void
+    ) -> some View {
         alert(title, isPresented: isPresented) {
             TextField("Name", text: name)
             Button("Cancel", role: .cancel) {}
             Button("Save", action: save)
+        } message: {
+            if let message { Text(message) }
         }
     }
 }
