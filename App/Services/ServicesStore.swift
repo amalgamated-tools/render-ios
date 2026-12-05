@@ -101,6 +101,7 @@ final class ServicesStore {
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
         } catch {
+            guard !Task.isCancelled else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
             hasMore = false
         }

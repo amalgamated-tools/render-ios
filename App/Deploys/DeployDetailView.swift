@@ -81,6 +81,7 @@ struct DeployDetailView: View {
             deploy = DeploySummary(fetched)
             errorMessage = nil
         } catch {
+            guard !Task.isCancelled else { return }
             // The screen already has a usable copy from the list, so a failed refresh is a footnote,
             // not an empty state.
             errorMessage = RenderError.wrapping(error).errorDescription

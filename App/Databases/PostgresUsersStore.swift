@@ -130,7 +130,7 @@ final class PostgresUsersStore {
                 }
             errorMessage = nil
         } catch {
-            guard generation == listGeneration else { return }
+            guard !Task.isCancelled, generation == listGeneration else { return }
             errorMessage = Self.message(for: error)
         }
         hasLoaded = true

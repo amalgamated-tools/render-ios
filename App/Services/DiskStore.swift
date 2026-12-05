@@ -84,6 +84,7 @@ final class DiskStore {
             error = nil
             hasLoaded = true
         } catch {
+            guard !Task.isCancelled else { return }
             self.error = Self.message(for: error)
         }
     }

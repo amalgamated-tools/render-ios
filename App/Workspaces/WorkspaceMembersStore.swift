@@ -157,7 +157,7 @@ final class WorkspaceMembersStore {
             membersResult = .failure(error)
         }
         let owner = await ownerAttempt
-        guard current == generation else { return }
+        guard !Task.isCancelled, current == generation else { return }
 
         switch owner {
         case .success(let summary):

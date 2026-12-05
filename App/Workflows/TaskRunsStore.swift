@@ -65,11 +65,15 @@ final class TaskRunsStore {
         do {
             async let names = taskNamesIfNeeded()
             let page = try await client.api.listTaskRuns(query: query).ok.body.json
+            let loadedNames = await names
+            // The name lookup turns a cancel into nil, so check before saving runs without names.
+            guard !Task.isCancelled else { return }
             runs = page.map { TaskRunSummary($0.taskRun) }.sorted(by: Self.newestFirst)
-            if let loaded = await names { taskNames = loaded }
+            if let loadedNames { taskNames = loadedNames }
             errorMessage = nil
             hasLoaded = true
         } catch {
+            guard !Task.isCancelled else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
         }
     }

@@ -54,6 +54,7 @@ final class EventDetailStore {
             rawDetails = Self.prettyJSON(container)
             errorMessage = nil
         } catch {
+            guard !Task.isCancelled else { return }
             // A row already on screen stays there; the error says why it couldn't be refreshed.
             errorMessage = RenderError.wrapping(error).errorDescription
         }

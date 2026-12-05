@@ -1430,6 +1430,8 @@ Everything in Phase 0 is built and verified. `make check` is green.
   series.~~ **Corrected in Phase 4:** the dropped `unit` is the one on each *datapoint*; the
   series-level `unit` beside it is well-formed and present on all fourteen endpoints, so units are
   read from the response after all. See the [Phase 4 milestone](#phase-4--metrics--done).
+  **Both fixed upstream since:** the spec refreshed in #101 no longer lists the datapoint `unit`,
+  or a workflow version's `image` and `updatedAt`, as required, so neither is dropped any more.
 - **`RetryMiddleware` gates 5xx retries on HTTP method.** A 429 means the request was rejected
   unprocessed, so it is replayed for any method; a 5xx may mean the request *was* processed, so it
   is only replayed for GET/HEAD/PUT/DELETE/OPTIONS. Without that gate, a 500 on

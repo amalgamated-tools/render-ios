@@ -123,6 +123,18 @@ struct FlowRunsStoreTests {
         #expect(store.errorMessage == nil)
     }
 
+    @Test func aLoadCancelledDuringTheNameLookupSavesNothing() async throws {
+        let runs = FlowJSON.page([FlowJSON.run(id: "frn-1", status: "succeeded")])
+        let (client, transport) = stallingClient(StalledPaths(["/flows"])) { _ in (200, runs) }
+        let store = FlowRunsStore(client: client, scope: .workflow(id: "wfl-1"))
+
+        try await cancel({ await store.load() }, at: "/flows", after: ["/flow-runs"], on: transport)
+
+        #expect(store.runs.isEmpty, "runs saved without their names would show flow IDs")
+        #expect(!store.hasLoaded)
+        #expect(store.errorMessage == nil)
+    }
+
     @Test func startsARunWithTheSlugAndAFreshKey() async throws {
         let sent = BodyBox()
         let transport = StubTransport { request, body, _ in
@@ -220,6 +232,18 @@ struct FlowRunDetailStoreTests {
             if path.hasPrefix("/flows/flw-1") { return (200, FlowJSON.flow) }
             return (404, #"{"message":"not found"}"#)
         }
+    }
+
+    @Test func aFailedRunCancelledWhileItsStepsLoadShowsNoError() async throws {
+        let (client, transport) = stallingClient(StalledPaths(["/flow-runs/frn-1/steps"])) { _ in
+            (500, #"{"message":"boom"}"#)
+        }
+        let store = FlowRunDetailStore(client: client, runID: "frn-1")
+
+        try await cancel({ await store.load() }, at: "/flow-runs/frn-1/steps", after: ["/flow-runs/frn-1"], on: transport)
+
+        #expect(store.errorMessage == nil)
+        #expect(store.run == nil)
     }
 
     @Test func loadsARunWithItsStepsInOrder() async throws {

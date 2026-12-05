@@ -181,7 +181,7 @@ final class AuditLogStore {
             nextCursor = page.nextCursor
             errorMessage = nil
         } catch {
-            guard current == generation else { return }
+            guard !Task.isCancelled, current == generation else { return }
             errorMessage = Self.describe(error, scope: scope)
         }
         hasLoaded = true

@@ -74,6 +74,7 @@ final class HeaderRulesStore {
             truncatedAt = listed.truncatedAt
             errorMessage = nil
         } catch {
+            guard !Task.isCancelled else { return }
             // 406 and 410 get plain sentences here — see `ServiceConfigCatalog`.
             errorMessage = ServiceConfigCatalog.loadFailureMessage(error)
         }

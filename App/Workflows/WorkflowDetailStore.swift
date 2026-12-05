@@ -151,6 +151,7 @@ final class WorkflowDetailStore {
             errorMessage = nil
             hasLoaded = true
         } catch {
+            guard !Task.isCancelled else { return }
             // Once the workflow is deleted, its loads can only fail, and the screen is closing.
             guard !isDeleted else { return }
             errorMessage = RenderError.wrapping(error).errorDescription

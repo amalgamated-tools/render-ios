@@ -123,12 +123,15 @@ final class PostgresBackupsStore {
 
     func load() async {
         await reload()
+        // A cancelled reload saved nothing, so the empty list isn't Render's answer.
+        guard !Task.isCancelled else { return }
         hasLoaded = true
         startPollingIfNeeded()
     }
 
     func refresh() async {
         await reload()
+        guard !Task.isCancelled else { return }
         startPollingIfNeeded()
     }
 
@@ -223,7 +226,7 @@ final class PostgresBackupsStore {
         reloadGeneration += 1
         let generation = reloadGeneration
         let (exportsResult, recoveryResult) = await (exportsAttempt, recoveryAttempt)
-        guard generation == reloadGeneration else { return }
+        guard !Task.isCancelled, generation == reloadGeneration else { return }
 
         switch exportsResult {
         case .success(let listed):

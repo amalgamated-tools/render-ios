@@ -126,6 +126,7 @@ final class WorkflowsStore {
             errorMessage = nil
             hasLoaded = true
         } catch {
+            guard !Task.isCancelled else { return }
             // Keep what's on screen: "no workflows" and "couldn't ask" are different answers.
             errorMessage = RenderError.wrapping(error).errorDescription
         }

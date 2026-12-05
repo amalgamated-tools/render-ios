@@ -58,6 +58,7 @@ final class TaskRunDetailStore {
         do {
             loaded = try await client.api.getTaskRun(path: .init(taskRunId: id)).ok.body.json
         } catch {
+            guard !Task.isCancelled else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
             return
         }
