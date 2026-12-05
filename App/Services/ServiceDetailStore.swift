@@ -77,6 +77,7 @@ struct FinishedCronRun: Hashable, Sendable {
 final class ServiceDetailStore {
     private(set) var service: ServiceDetailModel?
     private(set) var latestDeploy: DeploySummary?
+    private(set) var customDomains: [CustomDomainEntry] = []
     private(set) var isLoading = false
     private(set) var errorMessage: String?
     /// Set when the deploy-history call failed while the service itself loaded — the header then says
@@ -95,6 +96,21 @@ final class ServiceDetailStore {
 
     var isCancelingCronRun: Bool {
         activeCronRun != nil && activeCronRun?.id == cancelRequestedRunID
+    }
+
+    var verifiedWebsiteDomains: [CustomDomainEntry] {
+        customDomains
+            .filter { $0.isVerified && $0.websiteURL != nil }
+            .sorted {
+                if $0.isRedirect != $1.isRedirect { return !$0.isRedirect }
+                return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+    }
+
+    func websiteURL(fallback: String?, selectedDomainID: String? = nil) -> URL? {
+        let domains = verifiedWebsiteDomains
+        let selected = domains.first { $0.id == selectedDomainID } ?? domains.first
+        return selected?.websiteURL ?? fallback.flatMap(URL.init(string:))
     }
 
     struct ActionResult: Identifiable, ActionOutcome {
@@ -169,13 +185,13 @@ final class ServiceDetailStore {
     func load() async {
         isLoading = service == nil
         defer { isLoading = false }
-        await reload()
+        await reload(loadCustomDomains: true)
         startPollingIfNeeded()
     }
 
     /// Pull-to-refresh: same fetch, but never shows the full-screen spinner.
     func refresh() async {
-        await reload()
+        await reload(loadCustomDomains: true)
         startPollingIfNeeded()
     }
 
@@ -274,7 +290,7 @@ final class ServiceDetailStore {
         }
     }
 
-    private func reload() async {
+    private func reload(loadCustomDomains: Bool = false) async {
         let client = client
         let serviceID = serviceID
         // Independent calls, so overlap them — the detail screen shows both at once. The deploy leg
@@ -309,6 +325,22 @@ final class ServiceDetailStore {
 
         if service?.type == .cronJob {
             await reloadCronRuns()
+        }
+        if loadCustomDomains {
+            await reloadCustomDomains()
+        }
+    }
+
+    private func reloadCustomDomains() async {
+        guard let service, ServiceConfigCatalog.hasCustomDomains(service.type) else {
+            customDomains = []
+            return
+        }
+
+        let domainsStore = CustomDomainsStore(client: client, serviceID: service.id)
+        await domainsStore.load()
+        if domainsStore.errorMessage == nil {
+            customDomains = domainsStore.domains
         }
     }
 

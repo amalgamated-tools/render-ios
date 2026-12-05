@@ -16,6 +16,13 @@ struct CustomDomainEntry: Identifiable, Hashable, Sendable {
     var isVerified: Bool { verificationStatus == .verified }
     var isRedirect: Bool { !redirectForName.isEmpty }
 
+    var websiteURL: URL? {
+        var components = URLComponents()
+        components.scheme = "https"
+        components.host = name
+        return components.url
+    }
+
     init(_ domain: Components.Schemas.CustomDomain) {
         self.id = domain.id
         self.name = domain.name
