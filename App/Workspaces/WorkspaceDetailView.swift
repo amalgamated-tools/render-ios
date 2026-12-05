@@ -54,6 +54,11 @@ struct WorkspaceDetailView: View {
                         } label: {
                             Label("Dedicated IPs", systemImage: "network")
                         }
+                        NavigationLink {
+                            StreamsView(client: client, ownerID: store.ownerID)
+                        } label: {
+                            Label("Log & Metrics Streams", systemImage: "arrow.up.forward.app")
+                        }
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
