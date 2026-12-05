@@ -61,4 +61,17 @@ struct CancelledLoadTests {
         #expect(store.overriddenServices == nil, "a cancelled lookup would list the service by its ID")
         #expect(store.overridesErrorMessage == nil)
     }
+
+    @Test("a cancelled first backups load isn't marked loaded, so the screen doesn't say there are no exports")
+    func backupsFirstLoad() async throws {
+        let (client, transport) = stallingClient(StalledPaths(["/postgres/dpg-1/export"])) { _ in
+            (200, #"{"recoveryStatus":"AVAILABLE","startsAt":"2026-11-14T04:00:00Z"}"#)
+        }
+        let store = PostgresBackupsStore(client: client, postgresID: "dpg-1")
+
+        try await cancel({ await store.load() }, at: "/postgres/dpg-1/export", on: transport)
+
+        #expect(!store.hasLoaded)
+        #expect(store.exportsErrorMessage == nil)
+    }
 }

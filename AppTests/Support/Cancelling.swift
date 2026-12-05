@@ -51,7 +51,8 @@ func cancel(_ load: @escaping @MainActor () async -> Void, at path: String, on t
 }
 
 /// Like `cancel(_:at:on:)`, but first waits for requests to every path in `answered`, then gives
-/// their answers a moment to land, so the cancel hits only what's still out.
+/// their answers a moment to land, so the cancel hits only what's still out. An `answered` path
+/// matches exactly, ignoring the query, so "/flow-runs/frn-1" doesn't match its steps request.
 @MainActor
 func cancel(
     _ load: @escaping @MainActor () async -> Void,
@@ -59,9 +60,12 @@ func cancel(
     after answered: [String],
     on transport: StubTransport
 ) async throws {
-    func sent(_ prefix: String) -> Bool { transport.requests.contains { $0.path?.hasPrefix(prefix) == true } }
+    func sent(_ exact: String) -> Bool {
+        transport.requests.contains { $0.path?.split(separator: "?", maxSplits: 1).first.map(String.init) == exact }
+    }
+    func sentPrefix(_ prefix: String) -> Bool { transport.requests.contains { $0.path?.hasPrefix(prefix) == true } }
     let task = Task { await load() }
-    while !(answered + [path]).allSatisfy(sent) {
+    while !(answered.allSatisfy(sent) && sentPrefix(path)) {
         try await Task.sleep(for: .milliseconds(5))
     }
     try await Task.sleep(for: .milliseconds(100))
