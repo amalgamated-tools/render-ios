@@ -142,6 +142,18 @@ struct TaskRunsStoreTests {
         #expect(store.errorMessage == nil)
     }
 
+    @Test func aLoadCancelledDuringTheNameLookupSavesNothing() async throws {
+        let runs = RunJSON.page([RunJSON.run(id: "trn-1", status: "completed")])
+        let (client, transport) = stallingClient(StalledPaths(["/tasks"])) { _ in (200, runs) }
+        let store = TaskRunsStore(client: client, scope: .workflow(id: "wfl-1"))
+
+        try await cancel({ await store.load() }, at: "/tasks", after: ["/task-runs"], on: transport)
+
+        #expect(store.runs.isEmpty, "runs saved without their names would show task IDs")
+        #expect(!store.hasLoaded)
+        #expect(store.errorMessage == nil)
+    }
+
     @Test func aTasksOwnListDoesntLookUpNames() async {
         let (client, transport) = RenderClient.stubbed(jsonBodies: ["[]"])
         let store = TaskRunsStore(client: client, scope: .task(slug: "sample/square"))

@@ -127,7 +127,8 @@ final class NotificationSettingsStore {
                 for await (id, name) in group { names[id] = name }
                 return names
             }
-            guard generation == overridesGeneration else { return }
+            // A cancelled lookup comes back nil, like a deleted service, so don't save its fallback.
+            guard !Task.isCancelled, generation == overridesGeneration else { return }
 
             let loaded = listed.map { OverriddenService(id: $0.id, name: names[$0.id] ?? nil, overrides: $0.overrides) }
             let known = replacing ? [] : (overriddenServices ?? [])

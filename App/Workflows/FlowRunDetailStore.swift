@@ -47,8 +47,8 @@ final class FlowRunDetailStore {
         do {
             loaded = try await detail
         } catch {
-            guard !Task.isCancelled else { return }
             _ = await stepPage
+            guard !Task.isCancelled else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
             return
         }

@@ -49,3 +49,22 @@ func cancel(_ load: @escaping @MainActor () async -> Void, at path: String, on t
     task.cancel()
     await task.value
 }
+
+/// Like `cancel(_:at:on:)`, but first waits for requests to every path in `answered`, then gives
+/// their answers a moment to land, so the cancel hits only what's still out.
+@MainActor
+func cancel(
+    _ load: @escaping @MainActor () async -> Void,
+    at path: String,
+    after answered: [String],
+    on transport: StubTransport
+) async throws {
+    func sent(_ prefix: String) -> Bool { transport.requests.contains { $0.path?.hasPrefix(prefix) == true } }
+    let task = Task { await load() }
+    while !(answered + [path]).allSatisfy(sent) {
+        try await Task.sleep(for: .milliseconds(5))
+    }
+    try await Task.sleep(for: .milliseconds(100))
+    task.cancel()
+    await task.value
+}

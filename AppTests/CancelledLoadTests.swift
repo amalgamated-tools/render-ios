@@ -49,4 +49,16 @@ struct CancelledLoadTests {
         #expect(store.failedKindIDs.isEmpty)
         #expect(store.errorMessage == nil)
     }
+
+    @Test("a workspace override list cancelled during its service-name lookups saves nothing")
+    func overrideNameLookups() async throws {
+        let list = #"[{"cursor":"c1","override":{"serviceId":"srv-1","notificationsToSend":"all","previewNotificationsEnabled":"default"}}]"#
+        let (client, transport) = stallingClient(StalledPaths(["/services/"])) { _ in (200, list) }
+        let store = NotificationSettingsStore(client: client, ownerID: "tea-1")
+
+        try await cancel({ await store.loadOverrides() }, at: "/services/srv-1", on: transport)
+
+        #expect(store.overriddenServices == nil, "a cancelled lookup would list the service by its ID")
+        #expect(store.overridesErrorMessage == nil)
+    }
 }

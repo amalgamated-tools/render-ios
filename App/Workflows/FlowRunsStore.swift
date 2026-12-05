@@ -52,8 +52,11 @@ final class FlowRunsStore {
         do {
             async let names = flowNamesIfNeeded()
             let page = try await client.api.listFlowRuns(query: query).ok.body.json
+            let loadedNames = await names
+            // The name lookup turns a cancel into nil, so check before saving runs without names.
+            guard !Task.isCancelled else { return }
             runs = page.map { FlowRunSummary($0.flowRun) }.sorted(by: FlowRunSummary.newestFirst)
-            if let loaded = await names { flowNames = loaded }
+            if let loadedNames { flowNames = loadedNames }
             errorMessage = nil
             hasLoaded = true
         } catch {
