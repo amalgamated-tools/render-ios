@@ -44,7 +44,7 @@ struct ServiceEventsView: View {
                     }
                 }
             }
-            if store.hasMore && store.errorMessage == nil {
+            if store.hasMore && (store.errorMessage == nil || store.refreshFailed) {
                 HStack {
                     Spacer()
                     ProgressView()

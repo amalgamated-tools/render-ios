@@ -111,6 +111,8 @@ final class LogsStore {
     /// Reloads the newest page. The lines, the paging window and the live tail all stay until the
     /// page arrives, so a refresh that fails or is cancelled leaves them as they were.
     func refresh() async {
+        // A cancelled refresh puts these back, so it leaves the list as it was.
+        let earlierError = (errorMessage, refreshFailed)
         errorMessage = nil
         refreshFailed = false
         tailedDuringRefresh = []
@@ -119,7 +121,10 @@ final class LogsStore {
 
         do {
             let page = try await fetchPage(startTime: nil, endTime: nil)
-            guard loads.isCurrent(generation), !Task.isCancelled else { return }
+            guard loads.isCurrent(generation), !Task.isCancelled else {
+                if loads.isCurrent(generation) { (errorMessage, refreshFailed) = earlierError }
+                return
+            }
             // `pendingLines` is untouched: they're newer than anything shown and already in seenIDs.
             var seen = Set(pendingLines.map(\.id))
             var fresh = (page.logs ?? []).map(LogLine.init).filter { seen.insert($0.id).inserted }
@@ -133,7 +138,10 @@ final class LogsStore {
             nextEndTime = page.nextEndTime
             hasMore = page.hasMore
         } catch {
-            guard !Task.isCancelled, loads.isCurrent(generation) else { return }
+            guard !Task.isCancelled, loads.isCurrent(generation) else {
+                if loads.isCurrent(generation) { (errorMessage, refreshFailed) = earlierError }
+                return
+            }
             errorMessage = RenderError.wrapping(error).errorDescription
             refreshFailed = true
             // With nothing on screen there's nothing to page from; `retry()` refreshes instead.
@@ -154,6 +162,9 @@ final class LogsStore {
         nextEndTime = nil
         // If the load is cancelled, the empty list's footer loads the first page again.
         hasMore = true
+        // The old filter's error doesn't apply, and a cancel mustn't put it back.
+        errorMessage = nil
+        refreshFailed = false
         if isLive { restartLiveTail() }
         await refresh()
     }
@@ -177,6 +188,7 @@ final class LogsStore {
         } catch {
             guard !Task.isCancelled, loads.isCurrent(generation) else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
+            refreshFailed = false
             // Stop the footer from immediately retrying in a loop; the retry button re-arms it.
             hasMore = false
         }

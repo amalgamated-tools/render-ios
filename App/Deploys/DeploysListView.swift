@@ -43,7 +43,7 @@ struct DeploysListView: View {
                     }
                 }
             }
-            if deploysStore.hasMore && deploysStore.errorMessage == nil {
+            if deploysStore.hasMore && (deploysStore.errorMessage == nil || deploysStore.refreshFailed) {
                 loadingFooter
             }
             if let message = deploysStore.errorMessage, !deploysStore.refreshFailed, !deploysStore.deploys.isEmpty {

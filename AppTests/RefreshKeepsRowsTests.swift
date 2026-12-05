@@ -20,6 +20,7 @@ struct RefreshKeepsRowsTests {
         let errorMessage: @MainActor () -> String?
         let refreshFailed: @MainActor () -> Bool
         let hasMore: @MainActor () -> Bool
+        let retry: @MainActor () async -> Void
     }
 
     struct Case: CustomTestStringConvertible, Sendable {
@@ -45,7 +46,8 @@ struct RefreshKeepsRowsTests {
                 return Subject(
                     refresh: store.refresh, loadNextPage: store.loadNextPage,
                     rowIDs: { store.services.map(\.id) }, errorMessage: { store.errorMessage },
-                    refreshFailed: { store.refreshFailed }, hasMore: { store.hasMore }
+                    refreshFailed: { store.refreshFailed }, hasMore: { store.hasMore },
+                    retry: store.retry
                 )
             }
         ),
@@ -59,7 +61,8 @@ struct RefreshKeepsRowsTests {
                 return Subject(
                     refresh: store.refresh, loadNextPage: store.loadNextPage,
                     rowIDs: { store.databases.map(\.id) }, errorMessage: { store.errorMessage },
-                    refreshFailed: { store.refreshFailed }, hasMore: { store.hasMore }
+                    refreshFailed: { store.refreshFailed }, hasMore: { store.hasMore },
+                    retry: store.retry
                 )
             }
         ),
@@ -73,7 +76,8 @@ struct RefreshKeepsRowsTests {
                 return Subject(
                     refresh: store.refresh, loadNextPage: store.loadNextPage,
                     rowIDs: { store.instances.map(\.id) }, errorMessage: { store.errorMessage },
-                    refreshFailed: { store.refreshFailed }, hasMore: { store.hasMore }
+                    refreshFailed: { store.refreshFailed }, hasMore: { store.hasMore },
+                    retry: store.retry
                 )
             }
         ),
@@ -87,7 +91,8 @@ struct RefreshKeepsRowsTests {
                 return Subject(
                     refresh: store.refresh, loadNextPage: store.loadNextPage,
                     rowIDs: { store.deploys.map(\.id) }, errorMessage: { store.errorMessage },
-                    refreshFailed: { store.refreshFailed }, hasMore: { store.hasMore }
+                    refreshFailed: { store.refreshFailed }, hasMore: { store.hasMore },
+                    retry: store.retry
                 )
             }
         ),
@@ -101,7 +106,8 @@ struct RefreshKeepsRowsTests {
                 return Subject(
                     refresh: store.refresh, loadNextPage: store.loadNextPage,
                     rowIDs: { store.events.map(\.id) }, errorMessage: { store.errorMessage },
-                    refreshFailed: { store.refreshFailed }, hasMore: { store.hasMore }
+                    refreshFailed: { store.refreshFailed }, hasMore: { store.hasMore },
+                    retry: store.retry
                 )
             }
         ),
@@ -115,7 +121,8 @@ struct RefreshKeepsRowsTests {
                 return Subject(
                     refresh: store.refresh, loadNextPage: store.loadNextPage,
                     rowIDs: { store.jobs.map(\.id) }, errorMessage: { store.errorMessage },
-                    refreshFailed: { store.refreshFailed }, hasMore: { store.hasMore }
+                    refreshFailed: { store.refreshFailed }, hasMore: { store.hasMore },
+                    retry: store.retry
                 )
             }
         ),
@@ -129,7 +136,8 @@ struct RefreshKeepsRowsTests {
                 return Subject(
                     refresh: store.refresh, loadNextPage: store.loadNextPage,
                     rowIDs: { store.lines.map(\.id) }, errorMessage: { store.errorMessage },
-                    refreshFailed: { store.refreshFailed }, hasMore: { store.hasMore }
+                    refreshFailed: { store.refreshFailed }, hasMore: { store.hasMore },
+                    retry: store.retry
                 )
             }
         ),
@@ -201,6 +209,49 @@ struct RefreshKeepsRowsTests {
         await subject.refresh()
         #expect(subject.errorMessage() == nil)
         #expect(!subject.refreshFailed())
+    }
+
+    @Test("a cancelled refresh after a failed page leaves that page's error, and its retry still pages", arguments: cases)
+    func cancelledRefreshKeepsPageError(_ testCase: Case) async throws {
+        let (subject, stalled, failing, transport) = await loaded(testCase)
+        let firstIDs = subject.rowIDs()
+        failing.isOn = true
+        await subject.loadNextPage()
+        let pageError = try #require(subject.errorMessage())
+        #expect(!subject.hasMore())
+
+        failing.isOn = false
+        stalled.stall("/")
+        try await cancel({ await subject.refresh() }, at: "/", on: transport)
+
+        // Without the error row there'd be no way to page: `hasMore` is still false.
+        #expect(subject.rowIDs() == firstIDs)
+        #expect(subject.errorMessage() == pageError)
+        #expect(!subject.refreshFailed())
+
+        stalled.releaseAll()
+        await subject.retry()
+        #expect(subject.rowIDs().count == 2)
+        #expect(testCase.isNextPage(transport.requests.last?.path ?? ""), "the retry should load the failed page")
+    }
+
+    @Test("after a failed refresh the next page still loads, and its own failure becomes a page error", arguments: cases)
+    func pagingAfterFailedRefresh(_ testCase: Case) async throws {
+        let (subject, _, failing, transport) = await loaded(testCase)
+        failing.isOn = true
+        await subject.refresh()
+        #expect(subject.refreshFailed())
+        // The screen shows the paging footer while there's more, so scrolling down pages from here.
+        #expect(subject.hasMore())
+
+        await subject.loadNextPage()
+        #expect(subject.errorMessage() != nil)
+        #expect(!subject.refreshFailed(), "a failed page should be retried as a page, not as the refresh")
+
+        failing.isOn = false
+        await subject.retry()
+        #expect(subject.rowIDs().count == 2)
+        #expect(testCase.isNextPage(transport.requests.last?.path ?? ""))
     }
 
     @Test("a refresh while a page is loading goes ahead, and that page isn't appended to the new list", arguments: cases)

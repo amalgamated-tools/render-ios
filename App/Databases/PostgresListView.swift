@@ -25,7 +25,7 @@ struct PostgresListView: View {
             ForEach(store.visibleDatabases) { database in
                 row(for: database)
             }
-            if store.hasMore && store.errorMessage == nil {
+            if store.hasMore && (store.errorMessage == nil || store.refreshFailed) {
                 loadingFooter
             }
             if let message = store.errorMessage, !store.refreshFailed, !store.databases.isEmpty {

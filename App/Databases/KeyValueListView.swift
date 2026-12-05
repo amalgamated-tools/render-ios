@@ -25,7 +25,7 @@ struct KeyValueListView: View {
             ForEach(store.visibleInstances) { instance in
                 row(for: instance)
             }
-            if store.hasMore && store.errorMessage == nil {
+            if store.hasMore && (store.errorMessage == nil || store.refreshFailed) {
                 loadingFooter
             }
             if let message = store.errorMessage, !store.refreshFailed, !store.instances.isEmpty {

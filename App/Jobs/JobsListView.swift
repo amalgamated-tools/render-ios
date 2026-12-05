@@ -46,7 +46,7 @@ struct JobsListView: View {
                         }
                     }
                 }
-                if store.hasMore && store.errorMessage == nil && !store.jobs.isEmpty {
+                if store.hasMore && (store.errorMessage == nil || store.refreshFailed) && !store.jobs.isEmpty {
                     HStack { Spacer(); ProgressView(); Spacer() }
                         .listRowSeparator(.hidden)
                         .onAppear { Task { await store.loadNextPage() } }

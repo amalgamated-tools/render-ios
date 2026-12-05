@@ -36,8 +36,9 @@ final class JobsStore {
     /// Whether ``errorMessage`` came from a refresh rather than a page load. The screen shows it at
     /// the top of the list instead of the bottom, and `retry()` repeats the refresh.
     private(set) var refreshFailed = false
-    /// Jobs started since the current refresh was sent. Its page can miss them, so they're kept.
-    private var startedDuringRefresh: [JobSummary] = []
+    /// Jobs started since the current refresh was sent. Its page can miss them, so they're kept, in
+    /// the state the store has for them when the page lands: a cancel or a poll may have moved them.
+    private var startedDuringRefresh: [String] = []
 
     init(client: RenderClient, serviceID: String, pageSize: Int = 20, pollInterval: Duration = .seconds(4)) {
         self.client = client
@@ -57,6 +58,8 @@ final class JobsStore {
     /// Reloads the first page. The jobs on screen stay until it arrives, so a refresh that fails or
     /// is cancelled leaves them, and paging carries on from where it was.
     func refresh() async {
+        // A cancelled refresh puts these back, so it leaves the list as it was.
+        let earlierError = (errorMessage, refreshFailed)
         errorMessage = nil
         refreshFailed = false
         startedDuringRefresh = []
@@ -65,7 +68,10 @@ final class JobsStore {
 
         do {
             let page = try await makePaginator().firstPage()
-            guard loads.isCurrent(generation), !Task.isCancelled else { return }
+            guard loads.isCurrent(generation), !Task.isCancelled else {
+                if loads.isCurrent(generation) { (errorMessage, refreshFailed) = earlierError }
+                return
+            }
             let current = Dictionary(jobs.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             // Polling or a cancel may have moved a job past the page's copy; a job only moves forward.
             let fetched = page.elements.map { job in
@@ -76,11 +82,14 @@ final class JobsStore {
             }
             let fetchedIDs = Set(fetched.map(\.id))
             // A job started while the page was loading may be too new to be on it.
-            jobs = startedDuringRefresh.filter { !fetchedIDs.contains($0.id) } + fetched
+            jobs = startedDuringRefresh.filter { !fetchedIDs.contains($0) }.compactMap { current[$0] } + fetched
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
         } catch {
-            guard !Task.isCancelled, loads.isCurrent(generation) else { return }
+            guard !Task.isCancelled, loads.isCurrent(generation) else {
+                if loads.isCurrent(generation) { (errorMessage, refreshFailed) = earlierError }
+                return
+            }
             errorMessage = RenderError.wrapping(error).errorDescription
             refreshFailed = true
             // With nothing on screen there's nothing to page from; `retry()` refreshes instead.
@@ -105,6 +114,7 @@ final class JobsStore {
         } catch {
             guard !Task.isCancelled, loads.isCurrent(generation) else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
+            refreshFailed = false
             hasMore = false
         }
         // A later page can hold an older job that's still running.
@@ -151,7 +161,7 @@ final class JobsStore {
             let summary = JobSummary(job)
             jobs.removeAll { $0.id == summary.id }
             jobs.insert(summary, at: 0)
-            if loads.isRefreshing { startedDuringRefresh.append(summary) }
+            if loads.isRefreshing { startedDuringRefresh.append(summary.id) }
             actionResult = .success("Job started.")
             startPollingIfNeeded()
             return true

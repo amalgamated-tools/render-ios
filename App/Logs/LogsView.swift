@@ -27,7 +27,7 @@ struct LogsView: View {
             ForEach(store.visibleLines) { line in
                 LogLineRow(line: line)
             }
-            if store.hasMore && store.errorMessage == nil && !store.lines.isEmpty {
+            if store.hasMore && (store.errorMessage == nil || store.refreshFailed) && !store.lines.isEmpty {
                 loadingFooter
             }
             if let message = store.errorMessage, !store.refreshFailed, !store.lines.isEmpty {

@@ -256,6 +256,29 @@ struct JobsStoreTests {
         store.stopPolling()
     }
 
+    @Test("a job started and then canceled while a refresh is loading stays canceled when the refresh lands")
+    func jobCanceledDuringRefreshStaysCanceled() async {
+        let gate = Gate()
+        let (client, _) = Self.held(gate) { path in
+            if path.contains("limit=") { return (200, page([job(id: "job-1", status: "succeeded")])) }
+            return path.hasSuffix("/cancel")
+                ? (200, job(id: "job-new", status: "canceled", finishedAt: "2026-11-14T10:02:00Z"))
+                : (201, job(id: "job-new", status: "pending"))
+        } holding: { $0.contains("limit=") }
+        let store = JobsStore(client: client, serviceID: "srv-1", pollInterval: .seconds(60))
+
+        let refreshing = Task { await store.refresh() }
+        await gate.waitUntilHeld()
+        #expect(await store.start(command: "npm run migrate"))
+        await store.cancel(jobID: "job-new")
+        await gate.release()
+        await refreshing.value
+
+        #expect(store.jobs.map(\.id) == ["job-new", "job-1"])
+        #expect(store.job(id: "job-new")?.status == .canceled, "the start response's pending copy came back")
+        store.stopPolling()
+    }
+
     @Test("a refresh's older copy of a job can't move it back from canceled to running")
     func refreshDoesNotRegressCanceledJob() async {
         let gate = Gate()

@@ -77,6 +77,8 @@ final class KeyValueStore {
     /// until the new page arrives, so a refresh that fails or is cancelled leaves them, and paging
     /// carries on from where it was.
     func refresh() async {
+        // A cancelled refresh puts these back, so it leaves the list as it was.
+        let earlierError = (errorMessage, refreshFailed)
         errorMessage = nil
         refreshFailed = false
         // Starts before the empty-project return too, so an older page still loading can't
@@ -95,12 +97,18 @@ final class KeyValueStore {
 
         do {
             let page = try await makePaginator().firstPage()
-            guard loads.isCurrent(generation), !Task.isCancelled else { return }
+            guard loads.isCurrent(generation), !Task.isCancelled else {
+                if loads.isCurrent(generation) { (errorMessage, refreshFailed) = earlierError }
+                return
+            }
             instances = page.elements
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
         } catch {
-            guard !Task.isCancelled, loads.isCurrent(generation) else { return }
+            guard !Task.isCancelled, loads.isCurrent(generation) else {
+                if loads.isCurrent(generation) { (errorMessage, refreshFailed) = earlierError }
+                return
+            }
             errorMessage = RenderError.wrapping(error).errorDescription
             refreshFailed = true
             // With nothing on screen there's nothing to page from; `retry()` refreshes instead.
@@ -129,6 +137,7 @@ final class KeyValueStore {
         } catch {
             guard !Task.isCancelled, loads.isCurrent(generation) else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
+            refreshFailed = false
             hasMore = false
         }
     }

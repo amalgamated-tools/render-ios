@@ -94,6 +94,8 @@ final class ServiceEventsStore {
     /// Reloads the newest page. The events on screen stay until it arrives, so a refresh that fails
     /// or is cancelled leaves them, and paging carries on from the oldest one held.
     func refresh() async {
+        // A cancelled refresh puts these back, so it leaves the list as it was.
+        let earlierError = (errorMessage, refreshFailed)
         errorMessage = nil
         refreshFailed = false
         let generation = loads.beginRefresh()
@@ -101,13 +103,19 @@ final class ServiceEventsStore {
 
         do {
             let page = try await fetchPage(endTime: nil)
-            guard loads.isCurrent(generation), !Task.isCancelled else { return }
+            guard loads.isCurrent(generation), !Task.isCancelled else {
+                if loads.isCurrent(generation) { (errorMessage, refreshFailed) = earlierError }
+                return
+            }
             var seen: Set<String> = []
             events = page.filter { seen.insert($0.id).inserted }
             seenIDs = seen
             hasMore = page.count >= pageSize && !events.isEmpty
         } catch {
-            guard !Task.isCancelled, loads.isCurrent(generation) else { return }
+            guard !Task.isCancelled, loads.isCurrent(generation) else {
+                if loads.isCurrent(generation) { (errorMessage, refreshFailed) = earlierError }
+                return
+            }
             errorMessage = RenderError.wrapping(error).errorDescription
             refreshFailed = true
             // With nothing on screen there's nothing to page from; `retry()` refreshes instead.
@@ -134,6 +142,7 @@ final class ServiceEventsStore {
         } catch {
             guard !Task.isCancelled, loads.isCurrent(generation) else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
+            refreshFailed = false
             hasMore = false
         }
     }
