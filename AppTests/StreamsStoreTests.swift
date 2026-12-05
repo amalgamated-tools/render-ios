@@ -107,6 +107,39 @@ struct StreamsStoreTests {
         #expect(store.overrides.count == 4)
     }
 
+    @Test("removing an override goes to the workspace stream, nowhere, or somewhere unknown")
+    func destinationAfterRemovingOverride() async {
+        let logStreamFails = LockedFlag()
+        let noLogStream = LockedFlag()
+        let (client, _) = methodRouted { method, path in
+            if path == "/logs/streams/owner/tea-1" {
+                if logStreamFails.value { return (500, #"{"message":"boom"}"#) }
+                if noLogStream.value { return (404, #"{"message":"not found"}"#) }
+            }
+            return Self.routes()(method, path)
+        }
+        let store = StreamsStore(client: client, ownerID: "tea-1")
+        await store.load()
+        #expect(store.destinationAfterRemovingOverride == .stream)
+
+        logStreamFails.value = true
+        await store.load()
+        #expect(store.logStream != nil, "a failed refresh keeps the last answer")
+        #expect(store.destinationAfterRemovingOverride == .unknown, "a kept stream may be out of date")
+
+        logStreamFails.value = false
+        noLogStream.value = true
+        await store.load()
+        #expect(store.destinationAfterRemovingOverride == .nowhere)
+
+        let failsFirst = StreamsStore(client: client, ownerID: "tea-1")
+        noLogStream.value = false
+        logStreamFails.value = true
+        await failsFirst.load()
+        #expect(failsFirst.logStream == nil)
+        #expect(failsFirst.destinationAfterRemovingOverride == .unknown, "not the same as no stream")
+    }
+
     @Test("a full page of overrides says Render may have more")
     func fullPage() async {
         let page = "[" + (0..<StreamsStore.overrideLimit)

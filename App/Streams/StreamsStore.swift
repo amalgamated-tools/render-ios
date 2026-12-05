@@ -111,6 +111,16 @@ final class StreamsStore {
     private(set) var metricsStreamError: String?
     private(set) var overridesError: String?
 
+    /// Where an override's logs go once it's removed: the workspace log stream, nowhere, or
+    /// unknown when the workspace stream's last load failed. A stream kept from an earlier load
+    /// may be out of date, so a failed load always counts as unknown.
+    enum WorkspaceLogDestination: Equatable { case stream, nowhere, unknown }
+
+    var destinationAfterRemovingOverride: WorkspaceLogDestination {
+        if logStreamError != nil { return .unknown }
+        return logStream == nil ? .nowhere : .stream
+    }
+
     private(set) var hasLoaded = false
     private(set) var isSaving = false
     private(set) var actionResult: ActionResult?

@@ -63,7 +63,8 @@ struct StreamsView: View {
         Section {
             if let message = store.logStreamError {
                 ErrorRow(message: message)
-            } else if let stream = store.logStream {
+            }
+            if let stream = store.logStream {
                 LabeledContent("Endpoint") {
                     Text(stream.endpoint.isEmpty ? "None" : stream.endpoint)
                         .font(.caption.monospaced())
@@ -75,7 +76,7 @@ struct StreamsView: View {
                 }
                 Button("Remove Log Stream", role: .destructive) { confirming = .logStream }
                     .disabled(store.isSaving)
-            } else {
+            } else if store.logStreamError == nil {
                 Text("Not set up")
                     .foregroundStyle(.secondary)
             }
@@ -90,7 +91,8 @@ struct StreamsView: View {
         Section {
             if let message = store.metricsStreamError {
                 ErrorRow(message: message)
-            } else if let stream = store.metricsStream {
+            }
+            if let stream = store.metricsStream {
                 LabeledContent("Provider", value: stream.provider.title)
                 LabeledContent("URL") {
                     Text(stream.url)
@@ -100,7 +102,7 @@ struct StreamsView: View {
                 }
                 Button("Remove Metrics Stream", role: .destructive) { confirming = .metricsStream }
                     .disabled(store.isSaving)
-            } else {
+            } else if store.metricsStreamError == nil {
                 Text("Not set up")
                     .foregroundStyle(.secondary)
             }
@@ -188,10 +190,13 @@ struct StreamsView: View {
         case .metricsStream:
             "Render stops sending this workspace's metrics. Setting it up again needs the token, on Render's dashboard."
         case .override(let override):
-            if store.logStream != nil {
+            switch store.destinationAfterRemovingOverride {
+            case .stream:
                 "\(override.displayName)'s logs will go to the workspace log stream."
-            } else {
+            case .nowhere:
                 "\(override.displayName)'s logs will follow the workspace's setting. The workspace has no log stream, so they won't be sent anywhere."
+            case .unknown:
+                "\(override.displayName)'s logs will follow the workspace's setting. The workspace log stream couldn't be loaded, so where they'll go isn't known. Refresh to check first."
             }
         }
     }
