@@ -82,7 +82,8 @@ final class JobsStore {
             }
             let fetchedIDs = Set(fetched.map(\.id))
             // A job started while the page was loading may be too new to be on it.
-            jobs = startedDuringRefresh.filter { !fetchedIDs.contains($0) }.compactMap { current[$0] } + fetched
+            // Recorded oldest first, but the list shows the newest job at the top.
+            jobs = startedDuringRefresh.reversed().filter { !fetchedIDs.contains($0) }.compactMap { current[$0] } + fetched
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
         } catch {

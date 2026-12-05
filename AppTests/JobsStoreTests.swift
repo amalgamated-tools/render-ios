@@ -256,6 +256,33 @@ struct JobsStoreTests {
         store.stopPolling()
     }
 
+    @Test("several jobs started while a refresh is loading keep their newest-first order when it lands")
+    func jobsStartedDuringRefreshKeepOrder() async {
+        let gate = Gate()
+        let starts = OSAllocatedUnfairLock(initialState: 0)
+        let (client, _) = Self.held(gate) { path in
+            if path.contains("limit=") { return (200, page([job(id: "job-1", status: "succeeded")])) }
+            let n = starts.withLock { count in
+                count += 1
+                return count
+            }
+            return (201, job(id: n == 1 ? "job-a" : "job-b", status: "pending"))
+        } holding: { $0.contains("limit=") }
+        let store = JobsStore(client: client, serviceID: "srv-1", pollInterval: .seconds(60))
+
+        let refreshing = Task { await store.refresh() }
+        await gate.waitUntilHeld()
+        #expect(await store.start(command: "npm run migrate"))
+        #expect(await store.start(command: "npm run seed"))
+        #expect(store.jobs.map(\.id) == ["job-b", "job-a"])
+        await gate.release()
+        await refreshing.value
+
+        // Same order as before the refresh landed, with the page's rows after.
+        #expect(store.jobs.map(\.id) == ["job-b", "job-a", "job-1"])
+        store.stopPolling()
+    }
+
     @Test("a job started and then canceled while a refresh is loading stays canceled when the refresh lands")
     func jobCanceledDuringRefreshStaysCanceled() async {
         let gate = Gate()
