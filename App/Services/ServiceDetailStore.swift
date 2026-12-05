@@ -65,13 +65,6 @@ struct FinishedCronRun: Hashable, Sendable {
     }
 }
 
-/// Backs the service detail screen: the service itself, its current deploy, and the lifecycle
-/// actions.
-///
-/// Every action follows the same path — call, show the outcome in a banner, then reload the service
-/// and its latest deploy, because these endpoints are asynchronous and the local copy is stale the
-/// moment they return. While a deploy is in progress the store polls until it settles, so a triggered
-/// deploy visibly transitions without the user pulling to refresh.
 /// One address the service screen's website button can open.
 struct WebsiteLink: Identifiable, Hashable, Sendable {
     /// The id of the service's own `onrender.com` hostname, which has no custom domain id.
@@ -82,6 +75,13 @@ struct WebsiteLink: Identifiable, Hashable, Sendable {
     let url: URL
 }
 
+/// Backs the service detail screen: the service itself, its current deploy, and the lifecycle
+/// actions.
+///
+/// Every action follows the same path — call, show the outcome in a banner, then reload the service
+/// and its latest deploy, because these endpoints are asynchronous and the local copy is stale the
+/// moment they return. While a deploy is in progress the store polls until it settles, so a triggered
+/// deploy visibly transitions without the user pulling to refresh.
 @MainActor
 @Observable
 final class ServiceDetailStore {

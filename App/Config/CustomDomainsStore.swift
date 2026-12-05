@@ -16,7 +16,10 @@ struct CustomDomainEntry: Identifiable, Hashable, Sendable {
     var isVerified: Bool { verificationStatus == .verified }
     var isRedirect: Bool { !redirectForName.isEmpty }
 
+    /// Where the site opens, or `nil` for a wildcard like `*.example.com`, which covers many
+    /// subdomains but isn't itself a hostname a browser can open.
     var websiteURL: URL? {
+        guard !name.contains("*") else { return nil }
         var components = URLComponents()
         components.scheme = "https"
         components.host = name
