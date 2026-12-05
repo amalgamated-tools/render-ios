@@ -193,7 +193,7 @@ final class WebhooksStore {
             truncatedAt = listed.truncatedAt
             errorMessage = nil
         } catch {
-            guard current == generation else { return }
+            guard !Task.isCancelled, current == generation else { return }
             errorMessage = Self.message(for: error)
         }
         hasLoaded = true

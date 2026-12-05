@@ -132,6 +132,9 @@ final class MetricsStore {
             results = await fetch(requiredKinds, start: start, end: end)
             options = await fetchedOptions
         } while range != requested
+        // A cancelled request comes back as a failed chart, so a cancelled load would blank every
+        // chart behind an error. Keep what's on screen instead.
+        guard !Task.isCancelled else { return }
 
         var loaded: [String: [MetricSeries]] = [:]
         var failed: Set<String> = []

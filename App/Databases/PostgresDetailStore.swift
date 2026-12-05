@@ -214,10 +214,13 @@ final class PostgresDetailStore {
             self.database = PostgresDetailModel(detail)
             errorMessage = nil
         } catch {
+            guard !Task.isCancelled else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
         }
 
-        switch await connectionAttempt {
+        let connectionResult = await connectionAttempt
+        guard !Task.isCancelled else { return }
+        switch connectionResult {
         case .success(let connection):
             self.connection = connection
             connectionErrorMessage = nil

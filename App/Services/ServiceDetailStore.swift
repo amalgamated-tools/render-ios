@@ -295,10 +295,13 @@ final class ServiceDetailStore {
             self.service = ServiceDetailModel(service)
             errorMessage = nil
         } catch {
+            guard !Task.isCancelled else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
         }
 
-        switch await deployAttempt {
+        let deployResult = await deployAttempt
+        guard !Task.isCancelled else { return }
+        switch deployResult {
         case .success(let deploy):
             latestDeploy = deploy
             deployErrorMessage = nil

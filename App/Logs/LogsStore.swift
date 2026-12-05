@@ -133,6 +133,7 @@ final class LogsStore {
             hasMore = page.hasMore
             errorMessage = nil
         } catch {
+            guard !Task.isCancelled else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
             // Stop the footer from immediately retrying in a loop; the retry button re-arms it.
             hasMore = false

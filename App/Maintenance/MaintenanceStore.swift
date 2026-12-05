@@ -132,7 +132,7 @@ final class MaintenanceStore {
                     )
                 }
             let names = await Self.resourceNames(for: Set(listed.map(\.resourceID)), client: client)
-            guard current == generation else { return }
+            guard !Task.isCancelled, current == generation else { return }
             runs = Self.sorted(reconcile(listed).map { run in
                 var run = run
                 run.resourceName = names[run.resourceID] ?? nil
@@ -140,7 +140,7 @@ final class MaintenanceStore {
             })
             errorMessage = nil
         } catch {
-            guard current == generation else { return }
+            guard !Task.isCancelled, current == generation else { return }
             errorMessage = Self.message(for: error)
         }
         hasLoaded = true

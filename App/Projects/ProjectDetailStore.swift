@@ -269,7 +269,7 @@ final class ProjectDetailStore {
             deletedSinceLoad = []
             errorMessage = nil
         } catch {
-            guard current == generation else { return }
+            guard !Task.isCancelled, current == generation else { return }
             errorMessage = RenderError.wrapping(error).errorDescription ?? "Something went wrong."
         }
         hasLoaded = true
@@ -447,7 +447,7 @@ final class EnvironmentResourcesStore {
 
         let (loadedServices, loadedPostgres, loadedKeyValues, loadedEnvGroups) =
             await (servicesResult, postgresResult, keyValueResult, envGroupsResult)
-        guard current == generation else { return }
+        guard !Task.isCancelled, current == generation else { return }
 
         var failed: [String] = []
         var firstError: Error?

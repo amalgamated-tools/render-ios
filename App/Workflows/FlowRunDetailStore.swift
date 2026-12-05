@@ -48,6 +48,7 @@ final class FlowRunDetailStore {
             loaded = try await detail
         } catch {
             _ = await stepPage
+            guard !Task.isCancelled else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
             return
         }
@@ -124,6 +125,7 @@ final class FlowRunStepStore {
             detail = FlowRunStepDetail(loaded)
             errorMessage = nil
         } catch {
+            guard !Task.isCancelled else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
         }
     }

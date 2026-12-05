@@ -70,6 +70,7 @@ final class EnvGroupsStore {
             truncatedAt = listed.truncatedAt
             errorMessage = nil
         } catch {
+            guard !Task.isCancelled else { return }
             // Keep whatever is on screen: the difference between "no groups" and "we couldn't ask"
             // matters as much here as it does on a config screen.
             errorMessage = RenderError.wrapping(error).errorDescription

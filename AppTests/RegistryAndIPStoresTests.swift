@@ -23,27 +23,6 @@ struct RegistryAndIPStoresTests {
         return #"{"id":"\#(id)","name":"\#(name)","description":"","ownerId":"tea-1","region":"\#(region)","environmentIds":[\#(envs)],"ips":[\#(addresses)],"status":"\#(status)","createdAt":"2026-11-01T00:00:00Z"}"#
     }
 
-    /// A client whose requests to paths starting with `stall` hang until cancelled; others get `body`.
-    private nonisolated static func stalling(_ stall: String, body: String) -> (RenderClient, StubTransport) {
-        let transport = StubTransport { request, _, _ in
-            if request.path?.hasPrefix(stall) == true { try await Task.sleep(for: .seconds(30)) }
-            var response = HTTPResponse(status: .ok)
-            response.headerFields = [.contentType: "application/json"]
-            return (response, HTTPBody(body))
-        }
-        return (RenderClient(apiKeyProvider: StaticAPIKeyProvider("test-key"), retryPolicy: .none, transport: transport), transport)
-    }
-
-    /// Starts `load`, waits for a request to `path`, then cancels the load and waits for it to end.
-    private func cancel(_ load: @escaping @MainActor () async -> Void, at path: String, on transport: StubTransport) async throws {
-        let task = Task { await load() }
-        while !transport.requests.contains(where: { $0.path?.hasPrefix(path) == true }) {
-            try await Task.sleep(for: .milliseconds(5))
-        }
-        task.cancel()
-        await task.value
-    }
-
     // MARK: - Registry credentials
 
     @Test("credentials decode an unknown registry, sort by name, and ask for one full page")
@@ -103,7 +82,7 @@ struct RegistryAndIPStoresTests {
 
     @Test("a credential load cancelled during the request shows no error")
     func credentialsCancelled() async throws {
-        let (client, transport) = Self.stalling("/registrycredentials", body: "[]")
+        let (client, transport) = stallingClient("/registrycredentials", body: "[]")
         let store = RegistryCredentialsStore(client: client, ownerID: "tea-1")
 
         try await cancel({ await store.load() }, at: "/registrycredentials", on: transport)
@@ -148,7 +127,7 @@ struct RegistryAndIPStoresTests {
     @Test("a load cancelled while naming environments keeps nothing")
     func ipSetsCancelledDuringNames() async throws {
         let list = "[" + Self.ipSetJSON(id: "dip-o", name: "egress", region: "oregon", status: "RUNNING", environments: ["evm-1"]) + "]"
-        let (client, transport) = Self.stalling("/environments/", body: list)
+        let (client, transport) = stallingClient("/environments/", body: list)
         let store = DedicatedIPsStore(client: client, ownerID: "tea-1")
 
         try await cancel({ await store.load() }, at: "/environments/", on: transport)
@@ -160,7 +139,7 @@ struct RegistryAndIPStoresTests {
 
     @Test("a load cancelled during the IP set request shows no error")
     func ipSetsCancelledDuringList() async throws {
-        let (client, transport) = Self.stalling("/dedicated-ips", body: "[]")
+        let (client, transport) = stallingClient("/dedicated-ips", body: "[]")
         let store = DedicatedIPsStore(client: client, ownerID: "tea-1")
 
         try await cancel({ await store.load() }, at: "/dedicated-ips", on: transport)

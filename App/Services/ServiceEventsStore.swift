@@ -117,6 +117,7 @@ final class ServiceEventsStore {
             hasMore = page.count >= pageSize && !fresh.isEmpty
             errorMessage = nil
         } catch {
+            guard !Task.isCancelled else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
             hasMore = false
         }

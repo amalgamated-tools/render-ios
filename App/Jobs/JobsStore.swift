@@ -84,7 +84,7 @@ final class JobsStore {
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
         } catch {
-            guard generation == listGeneration else { return }
+            guard !Task.isCancelled, generation == listGeneration else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
             hasMore = false
         }

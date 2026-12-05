@@ -125,7 +125,7 @@ final class ServiceNotificationOverridesStore {
             result = .failure(error)
         }
 
-        if !startedDuringSave, generationAtStart == writeGeneration {
+        if !Task.isCancelled, !startedDuringSave, generationAtStart == writeGeneration {
             switch result {
             case .success(let loaded):
                 overrides = loaded

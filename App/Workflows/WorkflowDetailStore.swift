@@ -130,6 +130,7 @@ final class WorkflowDetailStore {
             errorMessage = nil
             hasLoaded = true
         } catch {
+            guard !Task.isCancelled else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
         }
     }
