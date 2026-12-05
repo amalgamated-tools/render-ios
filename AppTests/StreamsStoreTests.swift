@@ -140,6 +140,33 @@ struct StreamsStoreTests {
         #expect(failsFirst.destinationAfterRemovingOverride == .unknown, "not the same as no stream")
     }
 
+    @Test("removing a stream after a failed refresh clears the stale error")
+    func removeAfterFailedRefresh() async {
+        let failing = LockedFlag()
+        let (client, _) = methodRouted { method, path in
+            if failing.value, method == .get,
+               path == "/logs/streams/owner/tea-1" || path == "/metrics-stream/tea-1" {
+                return (500, #"{"message":"boom"}"#)
+            }
+            return Self.routes()(method, path)
+        }
+        let store = StreamsStore(client: client, ownerID: "tea-1")
+        await store.load()
+        failing.value = true
+        await store.load()
+        #expect(store.logStreamError != nil)
+        #expect(store.metricsStreamError != nil)
+
+        #expect(await store.removeLogStream())
+        #expect(await store.removeMetricsStream())
+
+        #expect(store.logStream == nil)
+        #expect(store.logStreamError == nil, "Render just confirmed there's no stream")
+        #expect(store.metricsStream == nil)
+        #expect(store.metricsStreamError == nil)
+        #expect(store.destinationAfterRemovingOverride == .nowhere)
+    }
+
     @Test("a full page of overrides says Render may have more")
     func fullPage() async {
         let page = "[" + (0..<StreamsStore.overrideLimit)

@@ -189,7 +189,7 @@ final class StreamsStore {
     func removeLogStream() async -> Bool {
         await write(success: "Removed the log stream.") { client, ownerID in
             _ = try await client.api.deleteOwnerLogStream(path: .init(ownerId: ownerID)).noContent
-        } apply: { $0.logStream = nil }
+        } apply: { $0.logStream = nil; $0.logStreamError = nil }
     }
 
     /// Stops sending the workspace's metrics. Returns whether Render accepted it.
@@ -197,7 +197,7 @@ final class StreamsStore {
     func removeMetricsStream() async -> Bool {
         await write(success: "Removed the metrics stream.") { client, ownerID in
             _ = try await client.api.deleteOwnerMetricsStream(path: .init(ownerId: ownerID)).noContent
-        } apply: { $0.metricsStream = nil }
+        } apply: { $0.metricsStream = nil; $0.metricsStreamError = nil }
     }
 
     /// Puts the resource back on the workspace's log stream. Returns whether Render accepted it.
