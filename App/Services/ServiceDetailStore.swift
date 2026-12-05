@@ -65,6 +65,16 @@ struct FinishedCronRun: Hashable, Sendable {
     }
 }
 
+/// One address the service screen's website button can open.
+struct WebsiteLink: Identifiable, Hashable, Sendable {
+    /// The id of the service's own `onrender.com` hostname, which has no custom domain id.
+    static let serviceHostnameID = "service-hostname"
+
+    let id: String
+    let name: String
+    let url: URL
+}
+
 /// Backs the service detail screen: the service itself, its current deploy, and the lifecycle
 /// actions.
 ///
@@ -77,6 +87,7 @@ struct FinishedCronRun: Hashable, Sendable {
 final class ServiceDetailStore {
     private(set) var service: ServiceDetailModel?
     private(set) var latestDeploy: DeploySummary?
+    private(set) var customDomains: [CustomDomainEntry] = []
     private(set) var isLoading = false
     private(set) var errorMessage: String?
     /// Set when the deploy-history call failed while the service itself loaded — the header then says
@@ -95,6 +106,35 @@ final class ServiceDetailStore {
 
     var isCancelingCronRun: Bool {
         activeCronRun != nil && activeCronRun?.id == cancelRequestedRunID
+    }
+
+    /// Verified custom domains that can open the site, redirects (like the `www` copy of an apex)
+    /// after the domains they redirect to.
+    var verifiedWebsiteDomains: [CustomDomainEntry] {
+        customDomains
+            .filter { $0.isVerified && $0.websiteURL != nil }
+            .sorted {
+                if $0.isRedirect != $1.isRedirect { return !$0.isRedirect }
+                return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+    }
+
+    /// Where the website button can go: the verified custom domains, then the service's own
+    /// `onrender.com` hostname. The hostname stays on the list because it skips whatever sits in
+    /// front of a custom domain (DNS, a proxy, a CDN), which is how to tell whether the service or
+    /// the domain is broken.
+    func websiteLinks(fallback: String?) -> [WebsiteLink] {
+        let custom = verifiedWebsiteDomains.compactMap { domain in
+            domain.websiteURL.map { WebsiteLink(id: domain.id, name: domain.name, url: $0) }
+        }
+        guard let fallback, let url = URL(string: fallback) else { return custom }
+        return custom + [WebsiteLink(id: WebsiteLink.serviceHostnameID, name: url.host() ?? fallback, url: url)]
+    }
+
+    /// The chosen link's address, else the first: a verified custom domain when there is one.
+    func websiteURL(fallback: String?, selectedDomainID: String? = nil) -> URL? {
+        let links = websiteLinks(fallback: fallback)
+        return (links.first { $0.id == selectedDomainID } ?? links.first)?.url
     }
 
     struct ActionResult: Identifiable, ActionOutcome {
@@ -169,13 +209,13 @@ final class ServiceDetailStore {
     func load() async {
         isLoading = service == nil
         defer { isLoading = false }
-        await reload()
+        await reload(loadCustomDomains: true)
         startPollingIfNeeded()
     }
 
     /// Pull-to-refresh: same fetch, but never shows the full-screen spinner.
     func refresh() async {
-        await reload()
+        await reload(loadCustomDomains: true)
         startPollingIfNeeded()
     }
 
@@ -274,7 +314,7 @@ final class ServiceDetailStore {
         }
     }
 
-    private func reload() async {
+    private func reload(loadCustomDomains: Bool = false) async {
         let client = client
         let serviceID = serviceID
         // Independent calls, so overlap them — the detail screen shows both at once. The deploy leg
@@ -312,6 +352,22 @@ final class ServiceDetailStore {
 
         if service?.type == .cronJob {
             await reloadCronRuns()
+        }
+        if loadCustomDomains {
+            await reloadCustomDomains()
+        }
+    }
+
+    private func reloadCustomDomains() async {
+        guard let service, ServiceConfigCatalog.hasCustomDomains(service.type) else {
+            customDomains = []
+            return
+        }
+
+        let domainsStore = CustomDomainsStore(client: client, serviceID: service.id)
+        await domainsStore.load()
+        if domainsStore.errorMessage == nil {
+            customDomains = domainsStore.domains
         }
     }
 

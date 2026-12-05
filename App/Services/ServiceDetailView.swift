@@ -11,6 +11,7 @@ struct ServiceDetailView: View {
     @State private var isShowingScaleSheet = false
     @State private var isShowingAutoscalingSheet = false
     @State private var isShowingAddDisk = false
+    @State private var selectedDomainID: String?
     @State private var watchDenialMessage: String?
     @Environment(FailureWatchCoordinator.self) private var coordinator
     @Environment(NotificationRouter.self) private var router
@@ -142,25 +143,51 @@ struct ServiceDetailView: View {
             // Only public services get the button. A private service's URL is an internal address
             // like http://internal:10000 that can't open outside Render's private network.
             if service.type == .webService || service.type == .staticSite,
-               let url = service.details.url, let parsed = URL(string: url) {
-                Link(destination: parsed) {
-                    // At accessibility sizes a hostname doesn't fit, and every way of squeezing it
-                    // is unreadable: wrapped it breaks into "doc-most-va.onren-der.com", truncated
-                    // it's "docmo…", and minimumScaleFactor is ignored inside this bordered button.
-                    // So say what the button does instead, and drop the icon, which at the largest
-                    // sizes squeezes even that into "Ope-n Webs…"; alone it wraps between words.
-                    if dynamicTypeSize.isAccessibilitySize {
-                        Text("Open Website")
-                            .font(.subheadline.weight(.medium))
-                            .frame(maxWidth: .infinity)
-                    } else {
-                        Label(parsed.host() ?? url, systemImage: "arrow.up.right.square")
-                            .font(.subheadline.weight(.medium))
-                            .frame(maxWidth: .infinity)
+               let url = store.websiteURL(fallback: service.details.url, selectedDomainID: selectedDomainID) {
+                HStack(spacing: Theme.Spacing.tight) {
+                    Link(destination: url) {
+                        // At accessibility sizes a hostname doesn't fit, and every way of squeezing it
+                        // is unreadable: wrapped it breaks into "doc-most-va.onren-der.com", truncated
+                        // it's "docmo…", and minimumScaleFactor is ignored inside this bordered button.
+                        // So say what the button does instead, and drop the icon, which at the largest
+                        // sizes squeezes even that into "Ope-n Webs…"; alone it wraps between words.
+                        if dynamicTypeSize.isAccessibilitySize {
+                            Text("Open Website")
+                                .font(.subheadline.weight(.medium))
+                                .frame(maxWidth: .infinity)
+                        } else {
+                            Label(url.host() ?? url.absoluteString, systemImage: "arrow.up.right.square")
+                                .font(.subheadline.weight(.medium))
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+
+                    let links = store.websiteLinks(fallback: service.details.url)
+                    if links.count > 1 {
+                        let selectedID = links.first { $0.id == selectedDomainID }?.id ?? links.first?.id
+                        Menu {
+                            ForEach(links) { link in
+                                Button {
+                                    selectedDomainID = link.id
+                                } label: {
+                                    if link.id == selectedID {
+                                        Label(link.name, systemImage: "checkmark")
+                                    } else {
+                                        Text(link.name)
+                                    }
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "chevron.down")
+                                .frame(minWidth: 24, minHeight: 24)
+                        }
+                        .accessibilityLabel("Choose alternate domain")
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
                     }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
             }
         }
         .padding(.vertical, Theme.Spacing.tight)
