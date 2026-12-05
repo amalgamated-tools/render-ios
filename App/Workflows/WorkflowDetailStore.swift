@@ -172,7 +172,7 @@ final class WorkflowDetailStore {
                 path: .init(workflowId: workflow.id),
                 body: .json(.init(name: name))
             ).ok.body.json
-            workflow = WorkflowSummary(updated)
+            workflow = WorkflowSummary(updated, keepingSlug: workflow.slug)
             renamedSinceLoad = workflow
             onChange(workflow)
             actionResult = ProjectActionResult(message: "Renamed to \(workflow.name).", isFailure: false)

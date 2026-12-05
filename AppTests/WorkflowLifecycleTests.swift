@@ -129,6 +129,20 @@ struct WorkflowLifecycleTests {
         #expect(store.workflow.name == "renamed")
     }
 
+    @Test("a rename whose response has no slug keeps the old one, not the new name")
+    func renameWithoutSlug() async throws {
+        let (client, _) = Self.client { method, path in
+            guard method == .patch else { return Self.detailRoute(path) }
+            return (200, Self.workflowJSON(name: "renamed").replacingOccurrences(of: #""slug":"sample","#, with: ""))
+        }
+        let store = WorkflowDetailStore(client: client, workflow: try await Self.summary())
+
+        await store.rename(to: "renamed")
+
+        #expect(store.workflow.name == "renamed")
+        #expect(store.workflow.slug == "sample")
+    }
+
     // MARK: - Delete
 
     @Test("a delete closes the screen, tells the list, and stops further loads")
@@ -149,6 +163,33 @@ struct WorkflowLifecycleTests {
 
         await store.load()
         #expect(transport.requests.count == 1)
+    }
+
+    @Test("a load in flight during a delete doesn't fill the closing screen", arguments: [200, 404])
+    func deleteDuringLoad(heldStatus: Int) async throws {
+        let gate = LoadGate()
+        let (client, _) = Self.client { method, path in
+            if method == .delete { return (204, "") }
+            if path.hasPrefix("/workflows?") {
+                await gate.hold()
+                // Either the load's answer from before the delete, or the failure after it.
+                if heldStatus != 200 { return (heldStatus, #"{"message":"not found"}"#) }
+            }
+            return Self.detailRoute(path)
+        }
+        let store = WorkflowDetailStore(client: client, workflow: try await Self.summary())
+
+        let load = Task { await store.load() }
+        await gate.waitUntilEntered(count: 1)
+        #expect(await store.delete())
+        await gate.open()
+        await load.value
+
+        #expect(store.isDeleted)
+        #expect(!store.hasLoaded)
+        #expect(store.errorMessage == nil)
+        #expect(store.versions.isEmpty)
+        #expect(store.workflow.name == "sample")
     }
 
     @Test("a workflow that's already gone counts as deleted")

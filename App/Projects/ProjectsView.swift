@@ -581,7 +581,6 @@ private struct CreateProblem: View {
     }
 }
 
-/// The outcome of the last write on the project screens.
 /// A rename or delete outcome, shown at the bottom of the project and workflow screens.
 struct ProjectActionBanner: View {
     let result: ProjectActionResult

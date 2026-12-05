@@ -33,10 +33,11 @@ struct WorkflowSummary: Identifiable, Hashable, Sendable {
     }
 
     /// What Render returns from a rename. The same fields as a listed workflow, but the generator
-    /// gives the response its own types.
-    init(_ payload: Operations.UpdateWorkflow.Output.Ok.Body.JsonPayload) {
+    /// gives the response its own types. The slug is optional in the response, and a rename keeps
+    /// it, so a missing one falls back to `slug` rather than to the new name.
+    init(_ payload: Operations.UpdateWorkflow.Output.Ok.Body.JsonPayload, keepingSlug slug: String) {
         self.init(
-            id: payload.id, name: payload.name, slug: payload.slug,
+            id: payload.id, name: payload.name, slug: payload.slug.flatMap { $0.isEmpty ? nil : $0 } ?? slug,
             repo: payload.buildConfig.repo, branch: payload.buildConfig.branch, rootDir: payload.buildConfig.rootDir,
             runtime: payload.buildConfig.runtime.rawValue, buildCommand: payload.buildConfig.buildCommand,
             runCommand: payload.runCommand, region: payload.region.rawValue,
@@ -65,6 +66,7 @@ struct WorkflowSummary: Identifiable, Hashable, Sendable {
         self.updatedAt = updatedAt
     }
 
+    /// The repo without its scheme, which is all a phone-width row has room for.
     var repoDisplay: String {
         repo.replacingOccurrences(of: "https://", with: "")
             .replacingOccurrences(of: "http://", with: "")
