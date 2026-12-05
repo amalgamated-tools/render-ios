@@ -269,29 +269,9 @@ final class MaintenanceStore {
         return result
     }
 
-    /// Looks up each resource's name by its ID prefix. A name that can't be found is nil and the ID is
-    /// shown instead; a failed lookup never fails the list.
+    /// Each resource's name, or nil where it can't be found. See `ResourceNames.lookUp`.
     private static func resourceNames(for ids: Set<String>, client: RenderClient) async -> [String: String?] {
-        await withTaskGroup(of: (String, String?).self) { group in
-            for id in ids {
-                group.addTask {
-                    let name: String?
-                    if id.hasPrefix("srv-") || id.hasPrefix("crn-") {
-                        name = try? await client.api.retrieveService(path: .init(serviceId: id)).ok.body.json.name
-                    } else if id.hasPrefix("dpg-") {
-                        name = try? await client.api.retrievePostgres(path: .init(postgresId: id)).ok.body.json.name
-                    } else if id.hasPrefix("red-") {
-                        name = try? await client.api.retrieveKeyValue(path: .init(redisId: id)).ok.body.json.name
-                    } else {
-                        name = nil
-                    }
-                    return (id, name)
-                }
-            }
-            var names: [String: String?] = [:]
-            for await (id, name) in group { names[id] = name }
-            return names
-        }
+        await ResourceNames.lookUp(ids, client: client)
     }
 
     static func sorted(_ runs: [MaintenanceRun]) -> [MaintenanceRun] {

@@ -25959,7 +25959,7 @@ public struct Client: APIProtocol {
                     switch chosenContentType {
                     case "application/json":
                         body = try await converter.getResponseBodyAsJSON(
-                            Operations.ListResourceLogStreams.Output.Ok.Body.JsonPayload.self,
+                            Operations.ListResourceLogStreams.Output.Ok.Body.JsonPayload?.self,
                             from: responseBody,
                             transforming: { value in
                                 .json(value)

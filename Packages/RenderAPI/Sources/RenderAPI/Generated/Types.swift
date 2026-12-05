@@ -50312,27 +50312,20 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/logs/streams/owner/{ownerId}/GET/responses/200/content/json/endpoint`.
                         public var endpoint: Swift.String?
-                        /// Whether to send logs or drop them.
+                        /// Free text: see Scripts/stream-quirks.py.
                         ///
                         /// - Remark: Generated from `#/paths/logs/streams/owner/{ownerId}/GET/responses/200/content/json/preview`.
-                        @frozen public enum PreviewPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case send = "send"
-                            case drop = "drop"
-                        }
-                        /// Whether to send logs or drop them.
-                        ///
-                        /// - Remark: Generated from `#/paths/logs/streams/owner/{ownerId}/GET/responses/200/content/json/preview`.
-                        public var preview: Operations.GetOwnerLogStream.Output.Ok.Body.JsonPayload.PreviewPayload?
+                        public var preview: Swift.String?
                         /// Creates a new `JsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - ownerId: The ID of the owner.
                         ///   - endpoint: The endpoint to stream logs to.
-                        ///   - preview: Whether to send logs or drop them.
+                        ///   - preview: Free text: see Scripts/stream-quirks.py.
                         public init(
                             ownerId: Swift.String? = nil,
                             endpoint: Swift.String? = nil,
-                            preview: Operations.GetOwnerLogStream.Output.Ok.Body.JsonPayload.PreviewPayload? = nil
+                            preview: Swift.String? = nil
                         ) {
                             self.ownerId = ownerId
                             self.endpoint = endpoint
@@ -50749,27 +50742,20 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/logs/streams/owner/{ownerId}/PUT/responses/200/content/json/endpoint`.
                         public var endpoint: Swift.String?
-                        /// Whether to send logs or drop them.
+                        /// Free text: see Scripts/stream-quirks.py.
                         ///
                         /// - Remark: Generated from `#/paths/logs/streams/owner/{ownerId}/PUT/responses/200/content/json/preview`.
-                        @frozen public enum PreviewPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case send = "send"
-                            case drop = "drop"
-                        }
-                        /// Whether to send logs or drop them.
-                        ///
-                        /// - Remark: Generated from `#/paths/logs/streams/owner/{ownerId}/PUT/responses/200/content/json/preview`.
-                        public var preview: Operations.UpdateOwnerLogStream.Output.Ok.Body.JsonPayload.PreviewPayload?
+                        public var preview: Swift.String?
                         /// Creates a new `JsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - ownerId: The ID of the owner.
                         ///   - endpoint: The endpoint to stream logs to.
-                        ///   - preview: Whether to send logs or drop them.
+                        ///   - preview: Free text: see Scripts/stream-quirks.py.
                         public init(
                             ownerId: Swift.String? = nil,
                             endpoint: Swift.String? = nil,
-                            preview: Operations.UpdateOwnerLogStream.Output.Ok.Body.JsonPayload.PreviewPayload? = nil
+                            preview: Swift.String? = nil
                         ) {
                             self.ownerId = ownerId
                             self.endpoint = endpoint
@@ -51438,27 +51424,20 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/logs/streams/resource/GET/responses/200/content/JsonPayload/endpoint`.
                         public var endpoint: Swift.String?
-                        /// Whether to send logs or drop them.
+                        /// Free text: see Scripts/stream-quirks.py.
                         ///
                         /// - Remark: Generated from `#/paths/logs/streams/resource/GET/responses/200/content/JsonPayload/setting`.
-                        @frozen public enum SettingPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case send = "send"
-                            case drop = "drop"
-                        }
-                        /// Whether to send logs or drop them.
-                        ///
-                        /// - Remark: Generated from `#/paths/logs/streams/resource/GET/responses/200/content/JsonPayload/setting`.
-                        public var setting: Operations.ListResourceLogStreams.Output.Ok.Body.JsonPayloadPayload.SettingPayload?
+                        public var setting: Swift.String?
                         /// Creates a new `JsonPayloadPayload`.
                         ///
                         /// - Parameters:
                         ///   - resourceId: The ID of the resource.
                         ///   - endpoint: The endpoint to stream logs to. Must be present if setting is send. Cannot be present if setting is drop.
-                        ///   - setting: Whether to send logs or drop them.
+                        ///   - setting: Free text: see Scripts/stream-quirks.py.
                         public init(
                             resourceId: Swift.String? = nil,
                             endpoint: Swift.String? = nil,
-                            setting: Operations.ListResourceLogStreams.Output.Ok.Body.JsonPayloadPayload.SettingPayload? = nil
+                            setting: Swift.String? = nil
                         ) {
                             self.resourceId = resourceId
                             self.endpoint = endpoint
@@ -51473,12 +51452,12 @@ public enum Operations {
                     /// - Remark: Generated from `#/paths/logs/streams/resource/GET/responses/200/content/json`.
                     public typealias JsonPayload = [Operations.ListResourceLogStreams.Output.Ok.Body.JsonPayloadPayload]
                     /// - Remark: Generated from `#/paths/logs/streams/resource/GET/responses/200/content/application\/json`.
-                    case json(Operations.ListResourceLogStreams.Output.Ok.Body.JsonPayload)
+                    case json(Operations.ListResourceLogStreams.Output.Ok.Body.JsonPayload?)
                     /// The associated value of the enum case if `self` is `.json`.
                     ///
                     /// - Throws: An error if `self` is not `.json`.
                     /// - SeeAlso: `.json`.
-                    public var json: Operations.ListResourceLogStreams.Output.Ok.Body.JsonPayload {
+                    public var json: Operations.ListResourceLogStreams.Output.Ok.Body.JsonPayload? {
                         get throws {
                             switch self {
                             case let .json(body):
@@ -51826,27 +51805,20 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/logs/streams/resource/{resourceId}/GET/responses/200/content/json/endpoint`.
                         public var endpoint: Swift.String?
-                        /// Whether to send logs or drop them.
+                        /// Free text: see Scripts/stream-quirks.py.
                         ///
                         /// - Remark: Generated from `#/paths/logs/streams/resource/{resourceId}/GET/responses/200/content/json/setting`.
-                        @frozen public enum SettingPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case send = "send"
-                            case drop = "drop"
-                        }
-                        /// Whether to send logs or drop them.
-                        ///
-                        /// - Remark: Generated from `#/paths/logs/streams/resource/{resourceId}/GET/responses/200/content/json/setting`.
-                        public var setting: Operations.GetResourceLogStream.Output.Ok.Body.JsonPayload.SettingPayload?
+                        public var setting: Swift.String?
                         /// Creates a new `JsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - resourceId: The ID of the resource.
                         ///   - endpoint: The endpoint to stream logs to. Must be present if setting is send. Cannot be present if setting is drop.
-                        ///   - setting: Whether to send logs or drop them.
+                        ///   - setting: Free text: see Scripts/stream-quirks.py.
                         public init(
                             resourceId: Swift.String? = nil,
                             endpoint: Swift.String? = nil,
-                            setting: Operations.GetResourceLogStream.Output.Ok.Body.JsonPayload.SettingPayload? = nil
+                            setting: Swift.String? = nil
                         ) {
                             self.resourceId = resourceId
                             self.endpoint = endpoint
@@ -52263,27 +52235,20 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/logs/streams/resource/{resourceId}/PUT/responses/200/content/json/endpoint`.
                         public var endpoint: Swift.String?
-                        /// Whether to send logs or drop them.
+                        /// Free text: see Scripts/stream-quirks.py.
                         ///
                         /// - Remark: Generated from `#/paths/logs/streams/resource/{resourceId}/PUT/responses/200/content/json/setting`.
-                        @frozen public enum SettingPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case send = "send"
-                            case drop = "drop"
-                        }
-                        /// Whether to send logs or drop them.
-                        ///
-                        /// - Remark: Generated from `#/paths/logs/streams/resource/{resourceId}/PUT/responses/200/content/json/setting`.
-                        public var setting: Operations.UpdateResourceLogStream.Output.Ok.Body.JsonPayload.SettingPayload?
+                        public var setting: Swift.String?
                         /// Creates a new `JsonPayload`.
                         ///
                         /// - Parameters:
                         ///   - resourceId: The ID of the resource.
                         ///   - endpoint: The endpoint to stream logs to. Must be present if setting is send. Cannot be present if setting is drop.
-                        ///   - setting: Whether to send logs or drop them.
+                        ///   - setting: Free text: see Scripts/stream-quirks.py.
                         public init(
                             resourceId: Swift.String? = nil,
                             endpoint: Swift.String? = nil,
-                            setting: Operations.UpdateResourceLogStream.Output.Ok.Body.JsonPayload.SettingPayload? = nil
+                            setting: Swift.String? = nil
                         ) {
                             self.resourceId = resourceId
                             self.endpoint = endpoint
@@ -52900,24 +52865,10 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/metrics-stream/{ownerId}/GET/responses/200/content/json/ownerId`.
                         public var ownerId: Swift.String
-                        /// Provider to send metrics to
+                        /// Free text: see Scripts/stream-quirks.py.
                         ///
                         /// - Remark: Generated from `#/paths/metrics-stream/{ownerId}/GET/responses/200/content/json/provider`.
-                        @frozen public enum ProviderPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case betterStack = "BETTER_STACK"
-                            case grafana = "GRAFANA"
-                            case datadog = "DATADOG"
-                            case newRelic = "NEW_RELIC"
-                            case honeycomb = "HONEYCOMB"
-                            case signoz = "SIGNOZ"
-                            case groundcover = "GROUNDCOVER"
-                            case logfire = "LOGFIRE"
-                            case custom = "CUSTOM"
-                        }
-                        /// Provider to send metrics to
-                        ///
-                        /// - Remark: Generated from `#/paths/metrics-stream/{ownerId}/GET/responses/200/content/json/provider`.
-                        public var provider: Operations.GetOwnerMetricsStream.Output.Ok.Body.JsonPayload.ProviderPayload
+                        public var provider: Swift.String
                         /// The endpoint URL to stream metrics to
                         ///
                         /// - Remark: Generated from `#/paths/metrics-stream/{ownerId}/GET/responses/200/content/json/url`.
@@ -52926,11 +52877,11 @@ public enum Operations {
                         ///
                         /// - Parameters:
                         ///   - ownerId: The ID of the owner
-                        ///   - provider: Provider to send metrics to
+                        ///   - provider: Free text: see Scripts/stream-quirks.py.
                         ///   - url: The endpoint URL to stream metrics to
                         public init(
                             ownerId: Swift.String,
-                            provider: Operations.GetOwnerMetricsStream.Output.Ok.Body.JsonPayload.ProviderPayload,
+                            provider: Swift.String,
                             url: Swift.String
                         ) {
                             self.ownerId = ownerId
@@ -53222,24 +53173,10 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/metrics-stream/{ownerId}/PUT/responses/200/content/json/ownerId`.
                         public var ownerId: Swift.String
-                        /// Provider to send metrics to
+                        /// Free text: see Scripts/stream-quirks.py.
                         ///
                         /// - Remark: Generated from `#/paths/metrics-stream/{ownerId}/PUT/responses/200/content/json/provider`.
-                        @frozen public enum ProviderPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case betterStack = "BETTER_STACK"
-                            case grafana = "GRAFANA"
-                            case datadog = "DATADOG"
-                            case newRelic = "NEW_RELIC"
-                            case honeycomb = "HONEYCOMB"
-                            case signoz = "SIGNOZ"
-                            case groundcover = "GROUNDCOVER"
-                            case logfire = "LOGFIRE"
-                            case custom = "CUSTOM"
-                        }
-                        /// Provider to send metrics to
-                        ///
-                        /// - Remark: Generated from `#/paths/metrics-stream/{ownerId}/PUT/responses/200/content/json/provider`.
-                        public var provider: Operations.UpsertOwnerMetricsStream.Output.Ok.Body.JsonPayload.ProviderPayload
+                        public var provider: Swift.String
                         /// The endpoint URL to stream metrics to
                         ///
                         /// - Remark: Generated from `#/paths/metrics-stream/{ownerId}/PUT/responses/200/content/json/url`.
@@ -53248,11 +53185,11 @@ public enum Operations {
                         ///
                         /// - Parameters:
                         ///   - ownerId: The ID of the owner
-                        ///   - provider: Provider to send metrics to
+                        ///   - provider: Free text: see Scripts/stream-quirks.py.
                         ///   - url: The endpoint URL to stream metrics to
                         public init(
                             ownerId: Swift.String,
-                            provider: Operations.UpsertOwnerMetricsStream.Output.Ok.Body.JsonPayload.ProviderPayload,
+                            provider: Swift.String,
                             url: Swift.String
                         ) {
                             self.ownerId = ownerId
