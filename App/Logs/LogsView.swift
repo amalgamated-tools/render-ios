@@ -21,14 +21,17 @@ struct LogsView: View {
 
     var body: some View {
         List {
+            if let message = store.errorMessage, store.refreshFailed, !store.lines.isEmpty {
+                ListErrorRow(message: message) { await store.retry() }
+            }
             ForEach(store.visibleLines) { line in
                 LogLineRow(line: line)
             }
             if store.hasMore && store.errorMessage == nil && !store.lines.isEmpty {
                 loadingFooter
             }
-            if let message = store.errorMessage, !store.lines.isEmpty {
-                pagingErrorRow(message)
+            if let message = store.errorMessage, !store.refreshFailed, !store.lines.isEmpty {
+                ListErrorRow(message: message) { await store.retry() }
             }
         }
         .listStyle(.plain)
@@ -48,8 +51,7 @@ struct LogsView: View {
                 resourceIDs: store.resourceIDs,
                 filter: store.filter
             ) { updated in
-                store.filter = updated
-                Task { await store.refresh() }
+                Task { await store.applyFilter(updated) }
             }
         }
     }
@@ -65,21 +67,6 @@ struct LogsView: View {
         .listRowSeparator(.hidden)
         // onAppear, not .task, so it re-fires each time the footer scrolls back into view.
         .onAppear { Task { await store.loadNextPage() } }
-    }
-
-    /// A paging failure with lines already on screen is a footer, not a takeover — the lines that
-    /// did load are still the ones the user came for.
-    private func pagingErrorRow(_ message: String) -> some View {
-        VStack(spacing: 6) {
-            Text(message)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button("Try Again") { Task { await store.retry() } }
-                .font(.caption)
-        }
-        .frame(maxWidth: .infinity)
-        .listRowSeparator(.hidden)
     }
 
     // MARK: - Chrome
@@ -193,8 +180,7 @@ struct LogsView: View {
             } actions: {
                 if !store.filter.isEmpty {
                     Button("Clear Filters") {
-                        store.filter.reset()
-                        Task { await store.refresh() }
+                        Task { await store.applyFilter(LogFilter()) }
                     }
                 }
             }

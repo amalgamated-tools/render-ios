@@ -22,6 +22,9 @@ struct DeploysListView: View {
 
     var body: some View {
         List {
+            if let message = deploysStore.errorMessage, deploysStore.refreshFailed, !deploysStore.deploys.isEmpty {
+                ListErrorRow(message: message) { await deploysStore.retry() }
+            }
             ForEach(deploysStore.deploys) { deploy in
                 NavigationLink {
                     DeployDetailView(client: client, serviceID: store.serviceID, deploy: deploy)
@@ -42,6 +45,9 @@ struct DeploysListView: View {
             }
             if deploysStore.hasMore && deploysStore.errorMessage == nil {
                 loadingFooter
+            }
+            if let message = deploysStore.errorMessage, !deploysStore.refreshFailed, !deploysStore.deploys.isEmpty {
+                ListErrorRow(message: message) { await deploysStore.retry() }
             }
         }
         .listStyle(.plain)

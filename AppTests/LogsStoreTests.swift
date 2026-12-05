@@ -1,4 +1,6 @@
 import Foundation
+import HTTPTypes
+import OpenAPIRuntime
 import RenderAPI
 import RenderAPITestSupport
 import Testing
@@ -149,10 +151,11 @@ struct LogsStoreTests {
     @Test("filters are sent to Render, not applied on the device")
     func filtersGoToTheServer() async throws {
         let (store, transport) = store(bodies: [Fixtures.logsPage([], hasMore: false)])
-        store.filter.levels = ["error", "warning"]
-        store.filter.text = "timeout"
+        var filter = LogFilter()
+        filter.levels = ["error", "warning"]
+        filter.text = "timeout"
 
-        await store.refresh()
+        await store.applyFilter(filter)
 
         let path = try #require(transport.requests.first?.path)
         #expect(path.contains("level=error"))
@@ -208,6 +211,40 @@ struct LogsStoreTests {
         // Prepended: the tail pushes in above the history, so the newest line stays at the top.
         #expect(store.lines.map(\.id) == ["log-9", "log-1"])
         #expect(store.liveStatus == .live)
+        store.stopLiveTail()
+    }
+
+    @Test("a line tailed while a refresh is loading isn't lost when the refresh lands")
+    func lineTailedDuringRefreshIsKept() async throws {
+        let gate = LoadGate()
+        let transport = StubTransport { _, _, _ in
+            await gate.hold()
+            var response = HTTPResponse(status: .ok)
+            response.headerFields = [.contentType: "application/json"]
+            return (response, HTTPBody(Fixtures.logsPage([(id: "log-1", message: "history")], hasMore: false)))
+        }
+        let connector = StubLogSocketConnector(frames: [
+            .text(Fixtures.logFrame(id: "log-9", message: "live line")),
+            .silence,
+        ])
+        let client = RenderClient(
+            apiKeyProvider: StaticAPIKeyProvider("test-key"),
+            retryPolicy: .none,
+            transport: transport,
+            logSocketConnector: connector,
+            logReconnectPolicy: .none
+        )
+        let store = LogsStore(client: client, ownerID: Fixtures.ownerID, resourceIDs: ["srv-1"], pageSize: 2)
+
+        let refreshing = Task { await store.refresh() }
+        await gate.waitUntilEntered(count: 1)
+        store.startLiveTail()
+        try await pollUntil { store.lines.map(\.id) == ["log-9"] }
+        await gate.open()
+        await refreshing.value
+
+        // The page was read before the line arrived, so it isn't on it.
+        #expect(Set(store.lines.map(\.id)) == ["log-9", "log-1"])
         store.stopLiveTail()
     }
 

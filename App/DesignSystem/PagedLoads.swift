@@ -1,0 +1,40 @@
+/// Which of a paged list's loads is current.
+///
+/// A refresh keeps the rows on screen until its first page arrives, so it can't wait behind a page
+/// that's already loading, and that older page mustn't be appended once the refresh has replaced
+/// the list. Each refresh starts a new generation; a load whose generation is no longer current
+/// drops its result.
+struct PagedLoads {
+    private(set) var generation = 0
+    /// The generation whose request is out, if any.
+    private var loadingGeneration: Int?
+    /// Whether the load that's out is a refresh rather than a page.
+    private(set) var isRefreshing = false
+
+    var isLoading: Bool { loadingGeneration != nil }
+
+    /// Starts a refresh, which goes ahead even while an older page is loading.
+    mutating func beginRefresh() -> Int {
+        generation += 1
+        loadingGeneration = generation
+        isRefreshing = true
+        return generation
+    }
+
+    /// Starts loading the next page, or returns `nil` when something is already loading.
+    mutating func beginPage() -> Int? {
+        guard loadingGeneration == nil else { return nil }
+        loadingGeneration = generation
+        isRefreshing = false
+        return generation
+    }
+
+    /// Ends a load. An older load ending late doesn't clear the flag for a newer one.
+    mutating func end(_ generation: Int) {
+        guard loadingGeneration == generation else { return }
+        loadingGeneration = nil
+        isRefreshing = false
+    }
+
+    func isCurrent(_ generation: Int) -> Bool { generation == self.generation }
+}

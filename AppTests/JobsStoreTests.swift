@@ -3,6 +3,7 @@ import HTTPTypes
 import OpenAPIRuntime
 import RenderAPI
 import RenderAPITestSupport
+import os
 import Testing
 
 @testable import RenderiOS
@@ -232,6 +233,55 @@ struct JobsStoreTests {
 
         #expect(store.jobs.map(\.id) == ["job-1"])
         #expect(!store.isLoading)
+    }
+
+    @Test("a job started while a refresh is loading stays at the top when the refresh lands")
+    func jobStartedDuringRefreshIsKept() async {
+        let gate = Gate()
+        let (client, _) = Self.held(gate) { path in
+            path.contains("limit=")
+                ? (200, page([job(id: "job-1", status: "succeeded")]))
+                : (201, job(id: "job-new", status: "pending"))
+        } holding: { $0.contains("limit=") }
+        let store = JobsStore(client: client, serviceID: "srv-1", pollInterval: .seconds(60))
+
+        let refreshing = Task { await store.refresh() }
+        await gate.waitUntilHeld()
+        #expect(await store.start(command: "npm run migrate"))
+        await gate.release()
+        await refreshing.value
+
+        // The page was read before the job existed, so only the store knows about it.
+        #expect(store.jobs.map(\.id) == ["job-new", "job-1"])
+        store.stopPolling()
+    }
+
+    @Test("a refresh's older copy of a job can't move it back from canceled to running")
+    func refreshDoesNotRegressCanceledJob() async {
+        let gate = Gate()
+        let listCalls = OSAllocatedUnfairLock(initialState: 0)
+        let (client, _) = Self.held(gate) { path in
+            path.hasSuffix("/cancel")
+                ? (200, job(id: "job-1", status: "canceled", finishedAt: "2026-11-14T10:02:00Z"))
+                : (200, page([job(id: "job-1", status: "running")]))
+        } holding: { path in
+            // Only the second list read: the first gives the store its rows.
+            path.contains("limit=") && listCalls.withLock { calls in
+                calls += 1
+                return calls == 2
+            }
+        }
+        let store = JobsStore(client: client, serviceID: "srv-1", pollInterval: .seconds(60))
+        await store.refresh()
+
+        let refreshing = Task { await store.refresh() }
+        await gate.waitUntilHeld()
+        await store.cancel(jobID: "job-1")
+        await gate.release()
+        await refreshing.value
+
+        #expect(store.job(id: "job-1")?.status == .canceled)
+        store.stopPolling()
     }
 
     @Test("a running job on a later page starts polling")

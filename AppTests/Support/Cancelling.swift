@@ -13,6 +13,7 @@ final class StalledPaths: @unchecked Sendable {
     init(_ prefixes: [String] = []) { self.prefixes = prefixes }
 
     func stall(_ prefix: String) { lock.withLock { prefixes.append(prefix) } }
+    func releaseAll() { lock.withLock { prefixes.removeAll() } }
     func matches(_ path: String) -> Bool { lock.withLock { prefixes.contains { path.hasPrefix($0) } } }
 }
 

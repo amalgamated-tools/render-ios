@@ -19,11 +19,17 @@ struct KeyValueListView: View {
 
     var body: some View {
         List {
+            if let message = store.errorMessage, store.refreshFailed, !store.instances.isEmpty {
+                ListErrorRow(message: message) { await store.retry() }
+            }
             ForEach(store.visibleInstances) { instance in
                 row(for: instance)
             }
             if store.hasMore && store.errorMessage == nil {
                 loadingFooter
+            }
+            if let message = store.errorMessage, !store.refreshFailed, !store.instances.isEmpty {
+                ListErrorRow(message: message) { await store.retry() }
             }
         }
         .listStyle(.plain)

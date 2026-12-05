@@ -10,14 +10,19 @@ import RenderAPI
 @Observable
 final class DeploysStore {
     private(set) var deploys: [DeploySummary] = []
-    private(set) var isLoading = false
     private(set) var errorMessage: String?
     private(set) var hasMore = true
+
+    var isLoading: Bool { loads.isLoading }
 
     private let client: RenderClient
     private let serviceID: String
     private let pageSize: Int
     private var nextCursor: String?
+    private var loads = PagedLoads()
+    /// Whether ``errorMessage`` came from a refresh rather than a page load. The screen shows it at
+    /// the top of the list instead of the bottom, and `retry()` repeats the refresh.
+    private(set) var refreshFailed = false
 
     init(client: RenderClient, serviceID: String, pageSize: Int = 20) {
         self.client = client
@@ -25,29 +30,59 @@ final class DeploysStore {
         self.pageSize = pageSize
     }
 
+    /// Reloads the first page. Backs pull-to-refresh and first appearance. The rows on screen stay
+    /// until the new page arrives, so a refresh that fails or is cancelled leaves them, and paging
+    /// carries on from where it was.
     func refresh() async {
-        deploys = []
-        nextCursor = nil
-        hasMore = true
         errorMessage = nil
-        await loadNextPage()
-    }
-
-    func loadNextPage() async {
-        guard hasMore, !isLoading else { return }
-        isLoading = true
-        defer { isLoading = false }
+        refreshFailed = false
+        let generation = loads.beginRefresh()
+        defer { loads.end(generation) }
 
         do {
-            let page = try await Self.paginator(client: client, serviceID: serviceID, pageSize: pageSize)
-                .firstPage(after: nextCursor)
+            let page = try await Self.paginator(client: client, serviceID: serviceID, pageSize: pageSize).firstPage()
+            guard loads.isCurrent(generation), !Task.isCancelled else { return }
+            deploys = page.elements
+            nextCursor = page.nextCursor
+            hasMore = page.nextCursor != nil
+        } catch {
+            guard !Task.isCancelled, loads.isCurrent(generation) else { return }
+            errorMessage = RenderError.wrapping(error).errorDescription
+            refreshFailed = true
+            // With nothing on screen there's nothing to page from; `retry()` refreshes instead.
+            if deploys.isEmpty { hasMore = false }
+        }
+    }
+
+    /// Loads the page after the current cursor. A no-op when a load is in flight or the list is
+    /// exhausted, so it's safe to call from an on-appear handler on the last row.
+    func loadNextPage() async {
+        guard hasMore else { return }
+        guard let generation = loads.beginPage() else { return }
+        defer { loads.end(generation) }
+
+        do {
+            let page = try await Self.paginator(client: client, serviceID: serviceID, pageSize: pageSize).firstPage(after: nextCursor)
+            // A refresh that started meanwhile has replaced the list this page would extend.
+            guard loads.isCurrent(generation) else { return }
             deploys.append(contentsOf: page.elements)
             nextCursor = page.nextCursor
             hasMore = page.nextCursor != nil
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, loads.isCurrent(generation) else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
             hasMore = false
+        }
+    }
+
+    /// Tries again after an error: the refresh if that's what failed, otherwise the same page.
+    func retry() async {
+        if refreshFailed {
+            await refresh()
+        } else {
+            errorMessage = nil
+            hasMore = true
+            await loadNextPage()
         }
     }
 
