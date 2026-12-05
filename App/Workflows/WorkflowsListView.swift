@@ -25,7 +25,11 @@ struct WorkflowsListView: View {
             Section {
                 ForEach(store.sortedWorkflows) { workflow in
                     NavigationLink {
-                        WorkflowDetailView(client: client, workflow: workflow)
+                        WorkflowDetailView(
+                            client: client, workflow: workflow,
+                            onChange: { store.replace($0) },
+                            onDelete: { store.remove($0) }
+                        )
                     } label: {
                         row(for: workflow)
                     }
@@ -41,6 +45,12 @@ struct WorkflowsListView: View {
         .refreshable { await store.load() }
         .task { await store.load() }
         .overlay { emptyOrErrorState }
+        .safeAreaInset(edge: .bottom) {
+            if let result = store.actionResult {
+                ProjectActionBanner(result: result) { store.dismissActionResult() }
+            }
+        }
+        .actionOutcomeFeedback(store.actionResult)
     }
 
     private func row(for workflow: WorkflowSummary) -> some View {
