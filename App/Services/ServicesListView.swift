@@ -5,6 +5,7 @@ import SwiftUI
 /// incremental paging as you scroll. Tapping a row pushes the service detail screen.
 struct ServicesListView: View {
     @State private var store: ServicesStore
+    @Environment(DeletedResources.self) private var deletedResources
     /// Non-nil when the last watch attempt had something to say. The detail screen says the same
     /// things in a section footer; from a swipe there's no footer to put it in.
     @State private var watchOutcome: FailureWatchCoordinator.WatchOutcome?
@@ -22,12 +23,17 @@ struct ServicesListView: View {
         _store = State(initialValue: ServicesStore(client: client, ownerID: ownerID, environmentIDs: environmentIDs))
     }
 
+    /// The store's rows, less any service deleted from its screen since they loaded.
+    private var visibleServices: [ServiceSummary] {
+        store.visibleServices.filter { !deletedResources.contains($0.id) }
+    }
+
     var body: some View {
         List {
             if let message = store.errorMessage, store.refreshFailed, !store.services.isEmpty {
                 ListErrorRow(message: message) { await store.retry() }
             }
-            ForEach(store.visibleServices) { service in
+            ForEach(visibleServices) { service in
                 row(for: service)
             }
             if store.hasMore && (store.errorMessage == nil || store.refreshFailed) {
@@ -125,13 +131,14 @@ struct ServicesListView: View {
             ErrorStateView(subject: "services", message: message) { await store.refresh() }
         } else if store.services.isEmpty && store.isLoading {
             SkeletonList()
-        } else if store.services.isEmpty {
+        } else if store.services.allSatisfy({ deletedResources.contains($0.id) }) {
+            // Also when every loaded service has since been deleted from its screen.
             ContentUnavailableView(
                 "No Services",
                 systemImage: "server.rack",
                 description: Text(store.isProjectScoped ? "This project has no services yet." : "This workspace has no services yet.")
             )
-        } else if store.visibleServices.isEmpty {
+        } else if visibleServices.isEmpty {
             // Loaded services exist, but none match the current search/filter.
             ContentUnavailableView.search
         }

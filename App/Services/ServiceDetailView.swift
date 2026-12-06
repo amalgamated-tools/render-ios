@@ -13,7 +13,11 @@ struct ServiceDetailView: View {
     @State private var isShowingAddDisk = false
     @State private var selectedDomainID: String?
     @State private var watchDenialMessage: String?
+    @State private var isShowingEditSheet = false
+    @State private var isConfirmingDelete = false
     @Environment(FailureWatchCoordinator.self) private var coordinator
+    @Environment(DeletedResources.self) private var deletedResources
+    @Environment(\.dismiss) private var dismiss
     @Environment(NotificationRouter.self) private var router
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -67,6 +71,29 @@ struct ServiceDetailView: View {
         .overlay { errorState }
         .safeAreaInset(edge: .bottom) { actionBanner }
         .actionOutcomeFeedback(store.actionResult)
+        .sheet(isPresented: $isShowingEditSheet) {
+            if let service = store.service {
+                EditServiceSheet(service: service) { edit in await store.save(edit) }
+            }
+        }
+        .sheet(isPresented: $isConfirmingDelete) {
+            DeleteByNameSheet(
+                title: "Delete Service",
+                name: store.service?.name ?? serviceName,
+                explanation: "This deletes the service, its deploys, logs and disk, and stops it serving traffic. This can't be undone."
+            ) {
+                let deleted = await store.delete()
+                if deleted {
+                    // Watching a service that's gone would poll a 404 until the next prune.
+                    coordinator.unwatch(serviceID: serviceID)
+                    deletedResources.insert(serviceID)
+                }
+                return deleted
+            }
+        }
+        .onChange(of: store.isDeleted) { _, isDeleted in
+            if isDeleted { dismiss() }
+        }
         .sheet(isPresented: $isShowingAddDisk) {
             AddDiskSheet(client: client, serviceID: serviceID) { name in
                 Task {
@@ -545,6 +572,15 @@ struct ServiceDetailView: View {
                         isShowingAutoscalingSheet = true
                     }
                 }
+                Divider()
+                Button("Edit…", systemImage: "pencil") {
+                    isShowingEditSheet = true
+                }
+                .accessibilityIdentifier("editServiceButton")
+                Button("Delete Service…", systemImage: "trash", role: .destructive) {
+                    isConfirmingDelete = true
+                }
+                .accessibilityIdentifier("deleteServiceButton")
             } label: {
                 if store.actionInFlight != nil {
                     ProgressView()
@@ -552,7 +588,7 @@ struct ServiceDetailView: View {
                     Label("Actions", systemImage: "ellipsis.circle")
                 }
             }
-            .disabled(store.service == nil || store.actionInFlight != nil)
+            .disabled(store.service == nil || store.actionInFlight != nil || store.isSaving)
         }
     }
 

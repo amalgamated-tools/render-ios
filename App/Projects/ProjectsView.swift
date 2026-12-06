@@ -231,6 +231,7 @@ struct EnvironmentDetailView: View {
     @State private var pendingRemoval: ResourceRef?
     @State private var isConfirmingDelete = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(DeletedResources.self) private var deletedResources
     private let client: RenderClient
     /// The project's other environments, which a resource here can move to.
     private let destinations: [EnvironmentSummary]
@@ -380,9 +381,11 @@ struct EnvironmentDetailView: View {
 
     @ViewBuilder private var resourceSections: some View {
         let ownerID = store.ownerID
-        if !store.services.isEmpty {
+        // Filtered first, so deleting the last service doesn't leave an empty Services header.
+        let services = store.services.filter { !deletedResources.contains($0.id) }
+        if !services.isEmpty {
             Section("Services") {
-                ForEach(store.services) { service in
+                ForEach(services) { service in
                     NavigationLink {
                         ServiceDetailView(client: client, ownerID: ownerID, serviceID: service.id, serviceName: service.name)
                     } label: {

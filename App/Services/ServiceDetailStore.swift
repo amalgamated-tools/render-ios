@@ -103,6 +103,11 @@ final class ServiceDetailStore {
     /// The run a cancel was sent for. Render's 204 doesn't say whether anything stopped, so the run
     /// shows as canceling, without a second Cancel, until its end event arrives.
     private(set) var cancelRequestedRunID: String?
+    /// Set while an edit or a delete is in flight. Separate from `actionInFlight`, which names the
+    /// lifecycle action running, but both keep the other from starting.
+    private(set) var isSaving = false
+    /// Set once Render has deleted the service, so the screen closes and nothing reloads it.
+    private(set) var isDeleted = false
 
     var isCancelingCronRun: Bool {
         activeCronRun != nil && activeCronRun?.id == cancelRequestedRunID
@@ -207,6 +212,7 @@ final class ServiceDetailStore {
 
     /// Loads the service and its latest deploy together, then resumes polling if mid-deploy.
     func load() async {
+        guard !isDeleted else { return }
         isLoading = service == nil
         defer { isLoading = false }
         await reload(loadCustomDomains: true)
@@ -215,6 +221,7 @@ final class ServiceDetailStore {
 
     /// Pull-to-refresh: same fetch, but never shows the full-screen spinner.
     func refresh() async {
+        guard !isDeleted else { return }
         await reload(loadCustomDomains: true)
         startPollingIfNeeded()
     }
@@ -236,7 +243,7 @@ final class ServiceDetailStore {
 
     /// Runs an action, then reloads so the UI reflects what Render actually did.
     func perform(_ action: ServiceAction) async {
-        guard actionInFlight == nil else { return }
+        guard actionInFlight == nil, !isSaving, !isDeleted else { return }
         actionInFlight = action
         actionResult = nil
         defer { actionInFlight = nil }
@@ -257,6 +264,59 @@ final class ServiceDetailStore {
         // accepted and then errored on the response), and a stale screen is worse than a slow one.
         await reload()
         startPollingIfNeeded()
+    }
+
+    // MARK: - Editing and deleting
+
+    /// Saves the Edit sheet's changes, sending only the fields that changed.
+    /// - Returns: `nil` once saved, or the message to show in the sheet, which stays open so the
+    ///   edits aren't lost.
+    func save(_ edit: ServiceEdit) async -> String? {
+        guard actionInFlight == nil, !isSaving, !isDeleted else { return "Another change is still running." }
+        if let problem = edit.problem { return problem }
+        guard let body = edit.requestBody else { return nil }
+        isSaving = true
+        actionResult = nil
+        defer { isSaving = false }
+        do {
+            _ = try await client.api.updateService(
+                path: .init(serviceId: serviceID),
+                body: .json(body)
+            ).ok
+        } catch {
+            return RenderError.wrapping(error).errorDescription ?? "Something went wrong."
+        }
+        let message = edit.commandsChanged
+            ? "Saved. The new commands are used from the next deploy."
+            : "Saved."
+        actionResult = ActionResult(message: message, isFailure: false)
+        // A plan change starts a deploy, so this may also start polling.
+        await reload()
+        startPollingIfNeeded()
+        return nil
+    }
+
+    /// Deletes the service. One that's already gone counts as deleted.
+    /// - Returns: True once the service is gone.
+    func delete() async -> Bool {
+        guard actionInFlight == nil, !isSaving, !isDeleted else { return false }
+        isSaving = true
+        actionResult = nil
+        defer { isSaving = false }
+        do {
+            try await client.api.deleteService(path: .init(serviceId: serviceID)).expectSuccess()
+        } catch {
+            guard case .notFound = RenderError.wrapping(error) else {
+                actionResult = ActionResult(
+                    message: RenderError.wrapping(error).errorDescription ?? "Something went wrong.",
+                    isFailure: true
+                )
+                return false
+            }
+        }
+        isDeleted = true
+        stopPolling()
+        return true
     }
 
     // MARK: - API calls
@@ -332,15 +392,19 @@ final class ServiceDetailStore {
             let service = try await client.api
                 .retrieveService(path: .init(serviceId: serviceID))
                 .ok.body.json
+            // A delete that finished while this was loading: its 404 or stale copy means nothing.
+            guard !isDeleted else { return }
             self.service = ServiceDetailModel(service)
             errorMessage = nil
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, !isDeleted else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
         }
 
         let deployResult = await deployAttempt
-        guard !Task.isCancelled else { return }
+        // A delete can also finish while the deploy is loading: keep its state, and don't ask
+        // for the gone service's cron runs or custom domains.
+        guard !Task.isCancelled, !isDeleted else { return }
         switch deployResult {
         case .success(let deploy):
             latestDeploy = deploy
@@ -452,7 +516,7 @@ final class ServiceDetailStore {
     /// Polls while the newest deploy or a cron run is still moving, and stops as soon as both settle —
     /// so an idle service costs no requests at all.
     private func startPollingIfNeeded() {
-        guard needsPolling else {
+        guard needsPolling, !isDeleted else {
             stopPolling()
             return
         }
