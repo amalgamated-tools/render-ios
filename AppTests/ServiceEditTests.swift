@@ -225,6 +225,30 @@ struct ServiceEditTests {
         #expect(sent.all.filter { $0.method == .patch }.count == 1)
     }
 
+    @Test("a failed save reloads, so a part Render applied anyway shows on the screen")
+    func failedSaveReloads() async throws {
+        // Render answers the PATCH with an error but has already applied the rename.
+        let renamed = LockedFlag()
+        let original = Self.serviceJSON(type: "web_service")
+        let (client, _) = recordingClient { method, path in
+            if method == .patch {
+                renamed.value = true
+                return (400, #"{"message":"plan not allowed"}"#)
+            }
+            if path.contains("/deploys") { return (200, Fixtures.deploysPage([(id: "dep-1", status: "live")])) }
+            if path.contains("/custom-domains") { return (200, Fixtures.customDomainsPage([])) }
+            return (200, renamed.value ? original.replacingOccurrences(of: #""name":"api""#, with: #""name":"renamed""#) : original)
+        }
+        let store = ServiceDetailStore(client: client, serviceID: "srv-1", pollInterval: .seconds(3600))
+        await store.load()
+        var edit = ServiceEdit(try #require(store.service))
+        edit.fields.name = "renamed"
+        edit.fields.plan = .pro
+
+        #expect(await store.save(edit) != nil)
+        #expect(store.service?.name == "renamed")
+    }
+
     @Test("delete sends DELETE, and the deleted screen never loads again")
     func deleteStopsReloading() async throws {
         let (store, sent) = await loaded(Self.serviceJSON(type: "web_service"))

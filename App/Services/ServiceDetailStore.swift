@@ -284,13 +284,16 @@ final class ServiceDetailStore {
                 body: .json(body)
             ).ok
         } catch {
+            // Render can apply part of a rejected PATCH (seen live for Postgres), so reload to show
+            // what it actually kept.
+            await reload()
             return RenderError.wrapping(error).errorDescription ?? "Something went wrong."
         }
         let message = edit.commandsChanged
             ? "Saved. The new commands are used from the next deploy."
             : "Saved."
         actionResult = ActionResult(message: message, isFailure: false)
-        // A plan change starts a deploy, so this may also start polling.
+        // Polls only if the service is mid-deploy; a plan change alone doesn't start one (seen live).
         await reload()
         startPollingIfNeeded()
         return nil

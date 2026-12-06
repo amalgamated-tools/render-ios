@@ -356,7 +356,9 @@ enum Fixtures {
         readReplicaNames: [String] = [],
         primaryPostgresID: String? = nil,
         expiresAt: String? = nil,
-        maintenanceScheduledAt: String? = nil
+        maintenanceScheduledAt: String? = nil,
+        plan: String = "basic_1gb",
+        diskAutoscaling: Bool = true
     ) -> String {
         let replicas = readReplicaNames.enumerated().map {
             #"{"id":"dpg-replica-\#($0.offset)","name":"\#($0.element)"}"#
@@ -371,12 +373,12 @@ enum Fixtures {
         return """
             {"id":"\(id)","name":"\(name)","status":"\(status)","suspended":"\(suspended)",\
             "owner":\(owner),"suspenders":[\(suspenderList)],"role":"\(role)",\
-            "highAvailabilityEnabled":\(highAvailability),"plan":"basic_1gb","region":"oregon",\
+            "highAvailabilityEnabled":\(highAvailability),"plan":"\(plan)","region":"oregon",\
             "version":"16","createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T00:00:00Z",\
             "databaseName":"appdb","databaseUser":"appuser","ipAllowList":[],\
             "readReplicas":[\(replicas.joined(separator: ","))],\
             "dashboardUrl":"https://dashboard.render.com/d/\(id)",\
-            "diskAutoscalingEnabled":true,"connectionPool":""\(disk)\(expires)\(primary)\(maintenance)}
+            "diskAutoscalingEnabled":\(diskAutoscaling),"connectionPool":""\(disk)\(expires)\(primary)\(maintenance)}
             """
     }
 

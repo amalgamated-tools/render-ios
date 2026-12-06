@@ -7,6 +7,10 @@ struct PostgresDetailView: View {
     @State private var store: PostgresDetailStore
     /// The action awaiting confirmation. Non-nil drives the confirmation dialog.
     @State private var pendingAction: PostgresAction?
+    @State private var isShowingEditSheet = false
+    @State private var isConfirmingDelete = false
+    @Environment(DeletedResources.self) private var deletedResources
+    @Environment(\.dismiss) private var dismiss
 
     private let client: RenderClient
     /// Needed by the log screen: `/logs` is scoped by workspace, and a database ID alone won't do.
@@ -45,6 +49,25 @@ struct PostgresDetailView: View {
         .overlay { errorState }
         .safeAreaInset(edge: .bottom) { actionBanner }
         .actionOutcomeFeedback(store.actionResult)
+        .sheet(isPresented: $isShowingEditSheet) {
+            if let database = store.database {
+                EditPostgresSheet(database: database) { edit in await store.save(edit) }
+            }
+        }
+        .sheet(isPresented: $isConfirmingDelete) {
+            DeleteByNameSheet(
+                title: "Delete Database",
+                name: store.database?.name ?? databaseName,
+                explanation: "This deletes the database, its data and its backups. This can't be undone."
+            ) {
+                let deleted = await store.delete()
+                if deleted { deletedResources.insert(store.postgresID) }
+                return deleted
+            }
+        }
+        .onChange(of: store.isDeleted) { _, isDeleted in
+            if isDeleted { dismiss() }
+        }
         .confirmationDialog(
             pendingAction?.confirmationTitle(databaseName: store.database?.name ?? databaseName) ?? "",
             isPresented: .init(get: { pendingAction != nil }, set: { if !$0 { pendingAction = nil } }),
@@ -249,6 +272,18 @@ struct PostgresDetailView: View {
                         pendingAction = action
                     }
                 }
+                // A read replica is managed from its primary, so it offers neither.
+                if store.database?.role == .primary {
+                    Divider()
+                    Button("Edit…", systemImage: "pencil") {
+                        isShowingEditSheet = true
+                    }
+                    .accessibilityIdentifier("editPostgresButton")
+                    Button("Delete Database…", systemImage: "trash", role: .destructive) {
+                        isConfirmingDelete = true
+                    }
+                    .accessibilityIdentifier("deletePostgresButton")
+                }
             } label: {
                 if store.actionInFlight != nil {
                     ProgressView()
@@ -256,7 +291,7 @@ struct PostgresDetailView: View {
                     Label("Actions", systemImage: "ellipsis.circle")
                 }
             }
-            .disabled(store.database == nil || store.actionInFlight != nil)
+            .disabled(store.database == nil || store.actionInFlight != nil || store.isSaving)
         }
     }
 
