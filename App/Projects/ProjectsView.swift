@@ -381,9 +381,11 @@ struct EnvironmentDetailView: View {
 
     @ViewBuilder private var resourceSections: some View {
         let ownerID = store.ownerID
-        if !store.services.isEmpty {
+        // Filtered first, so deleting the last service doesn't leave an empty Services header.
+        let services = store.services.filter { !deletedResources.contains($0.id) }
+        if !services.isEmpty {
             Section("Services") {
-                ForEach(store.services.filter { !deletedResources.contains($0.id) }) { service in
+                ForEach(services) { service in
                     NavigationLink {
                         ServiceDetailView(client: client, ownerID: ownerID, serviceID: service.id, serviceName: service.name)
                     } label: {

@@ -69,8 +69,10 @@ final class ServiceEditScreensTests: XCTestCase {
         }
 
         // The sheet closes only when Render accepts the save; a failure keeps it open with the message.
+        // Watch the sheet's title, not Save: a spinner replaces Save as soon as the save starts.
         let gone = NSPredicate(format: "exists == false")
-        let closed = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: save)], timeout: 30)
+        let sheet = app.navigationBars["Edit Service"]
+        let closed = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: sheet)], timeout: 30)
         if closed != .completed {
             driver.screenshot("edit-failed")
             XCTFail("The Edit sheet didn't close: \(app.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | "))")

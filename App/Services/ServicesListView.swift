@@ -131,7 +131,8 @@ struct ServicesListView: View {
             ErrorStateView(subject: "services", message: message) { await store.refresh() }
         } else if store.services.isEmpty && store.isLoading {
             SkeletonList()
-        } else if store.services.isEmpty {
+        } else if store.services.allSatisfy({ deletedResources.contains($0.id) }) {
+            // Also when every loaded service has since been deleted from its screen.
             ContentUnavailableView(
                 "No Services",
                 systemImage: "server.rack",

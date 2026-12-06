@@ -1,5 +1,6 @@
 import Foundation
 import HTTPTypes
+import OpenAPIRuntime
 import RenderAPI
 import RenderAPITestSupport
 import Testing
@@ -67,6 +68,21 @@ struct ServiceEditTests {
         #expect(edit.requestBody == nil)
         #expect(await store.save(edit) == nil)
         #expect(!sent.all.contains { $0.method == .patch })
+    }
+
+    @Test("padding Render sent on an untouched field isn't a change, and isn't sent")
+    func paddedOriginalIsUnchanged() async throws {
+        let json = Self.serviceJSON(type: "web_service")
+            .replacingOccurrences(of: #""startCommand":"npm start""#, with: #""startCommand":"npm start\n""#)
+            .replacingOccurrences(of: #""buildCommand":"npm ci""#, with: #""buildCommand":"  npm ci""#)
+        let (store, sent) = await loaded(json)
+        var edit = ServiceEdit(try #require(store.service))
+        #expect(edit.fields.startCommand == "npm start\n")
+        #expect(!edit.hasChanges)
+
+        edit.fields.name = "api-2"
+        #expect(await store.save(edit) == nil)
+        #expect(try patchBody(sent) == ["name": "api-2"] as NSDictionary)
     }
 
     @Test("a rename sends only the name")
@@ -240,6 +256,77 @@ struct ServiceEditTests {
         #expect(await store.delete() == false)
         #expect(!store.isDeleted)
         #expect(store.actionResult?.isFailure == true)
+    }
+
+    @Test("a reload already loading when the delete lands changes nothing")
+    func reloadAfterDeleteIsDropped() async throws {
+        let gate = LoadGate(), holding = LockedFlag()
+        let service = Self.serviceJSON(type: "web_service")
+        let transport = StubTransport { request, _, _ in
+            var response = HTTPResponse(status: .ok)
+            response.headerFields = [.contentType: "application/json"]
+            let path = request.path ?? ""
+            if request.method == .delete { return (HTTPResponse(status: .noContent), nil) }
+            if path.contains("/deploys") { return (response, HTTPBody(Fixtures.deploysPage([(id: "dep-1", status: "live")]))) }
+            if path.contains("/custom-domains") { return (response, HTTPBody(Fixtures.customDomainsPage([]))) }
+            if holding.value {
+                // The held reload comes back as the service is by then: gone.
+                await gate.hold()
+                response.status = .notFound
+                return (response, HTTPBody(#"{"message":"service not found"}"#))
+            }
+            return (response, HTTPBody(service))
+        }
+        let client = RenderClient(apiKeyProvider: StaticAPIKeyProvider("test-key"), retryPolicy: .none, transport: transport)
+        let store = ServiceDetailStore(client: client, serviceID: "srv-1", pollInterval: .seconds(3600))
+        await store.load()
+        holding.value = true
+
+        let reload = Task { await store.refresh() }
+        await gate.waitUntilEntered(count: 1)
+        #expect(await store.delete())
+        await gate.open()
+        await reload.value
+
+        #expect(store.isDeleted)
+        #expect(store.errorMessage == nil)
+        #expect(store.service?.name == "api")
+    }
+
+    @Test("a deploy still loading when the delete lands is dropped, and nothing more is asked for")
+    func deployAfterDeleteIsDropped() async throws {
+        let gate = LoadGate(), holding = LockedFlag(), afterDelete = LockedFlag(), lateRequests = LockedFlag()
+        let service = Self.serviceJSON(type: "web_service")
+        let transport = StubTransport { request, _, _ in
+            var response = HTTPResponse(status: .ok)
+            response.headerFields = [.contentType: "application/json"]
+            let path = request.path ?? ""
+            if request.method == .delete { return (HTTPResponse(status: .noContent), nil) }
+            if path.contains("/deploys") {
+                guard holding.value else { return (response, HTTPBody(Fixtures.deploysPage([(id: "dep-1", status: "live")]))) }
+                await gate.hold()
+                return (response, HTTPBody(Fixtures.deploysPage([(id: "dep-2", status: "live")])))
+            }
+            if path.contains("/custom-domains") {
+                if afterDelete.value { lateRequests.value = true }
+                return (response, HTTPBody(Fixtures.customDomainsPage([])))
+            }
+            return (response, HTTPBody(service))
+        }
+        let client = RenderClient(apiKeyProvider: StaticAPIKeyProvider("test-key"), retryPolicy: .none, transport: transport)
+        let store = ServiceDetailStore(client: client, serviceID: "srv-1", pollInterval: .seconds(3600))
+        await store.load()
+        holding.value = true
+
+        let reload = Task { await store.refresh() }
+        await gate.waitUntilEntered(count: 1)
+        #expect(await store.delete())
+        afterDelete.value = true
+        await gate.open()
+        await reload.value
+
+        #expect(store.latestDeploy?.id == "dep-1")
+        #expect(!lateRequests.value)
     }
 
     @Test("lists hide a deleted service's ID")

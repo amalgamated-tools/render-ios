@@ -90,15 +90,19 @@ struct ServiceEdit: Equatable, Sendable {
     private var trimmedBuild: String { fields.buildCommand.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var trimmedStart: String { fields.startCommand.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    private var nameChanged: Bool { trimmedName != original.name }
-    private var branchChanged: Bool { isRepoBacked && trimmedBranch != original.branch }
+    /// Both sides are compared trimmed: Render can hand back a command ending in a newline, and an
+    /// untouched field must not count as changed and get sent, overwriting a newer value.
+    private static func trimmed(_ value: String) -> String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var nameChanged: Bool { trimmedName != Self.trimmed(original.name) }
+    private var branchChanged: Bool { isRepoBacked && trimmedBranch != Self.trimmed(original.branch) }
     private var autoDeployChanged: Bool { isRepoBacked && fields.isAutoDeployEnabled != original.isAutoDeployEnabled }
     var planChanged: Bool { !planChoices.isEmpty && fields.plan != original.plan }
     private var buildChanged: Bool {
-        (commandStyle == .buildOnly || commandStyle == .buildAndStart) && trimmedBuild != original.buildCommand
+        (commandStyle == .buildOnly || commandStyle == .buildAndStart) && trimmedBuild != Self.trimmed(original.buildCommand)
     }
     private var startChanged: Bool {
-        (commandStyle == .buildAndStart || commandStyle == .dockerCommand) && trimmedStart != original.startCommand
+        (commandStyle == .buildAndStart || commandStyle == .dockerCommand) && trimmedStart != Self.trimmed(original.startCommand)
     }
     /// Command changes are saved now but only used by the next deploy.
     var commandsChanged: Bool { buildChanged || startChanged }

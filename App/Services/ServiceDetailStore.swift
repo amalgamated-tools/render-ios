@@ -402,7 +402,9 @@ final class ServiceDetailStore {
         }
 
         let deployResult = await deployAttempt
-        guard !Task.isCancelled else { return }
+        // A delete can also finish while the deploy is loading: keep its state, and don't ask
+        // for the gone service's cron runs or custom domains.
+        guard !Task.isCancelled, !isDeleted else { return }
         switch deployResult {
         case .success(let deploy):
             latestDeploy = deploy
