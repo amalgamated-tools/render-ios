@@ -23,6 +23,10 @@ struct PostgresListView: View {
         store.visibleDatabases.filter { !deletedResources.contains($0.id) }
     }
 
+    private var allLoadedDeleted: Bool {
+        store.databases.allSatisfy { deletedResources.contains($0.id) }
+    }
+
     var body: some View {
         List {
             if let message = store.errorMessage, store.refreshFailed, !store.databases.isEmpty {
@@ -83,13 +87,16 @@ struct PostgresListView: View {
             ErrorStateView(subject: "databases", message: message) { await store.refresh() }
         } else if store.databases.isEmpty && store.isLoading {
             SkeletonList()
-        } else if store.databases.allSatisfy({ deletedResources.contains($0.id) }) {
-            // Also when every loaded database has since been deleted from its screen.
-            ContentUnavailableView(
+        } else if allLoadedDeleted {
+            // Every loaded database has since been deleted from its screen (or none loaded). While
+            // another page is still to come, show nothing, so the footer that loads it stays visible.
+            if !store.hasMore {
+                ContentUnavailableView(
                 "No Postgres Databases",
                 systemImage: "cylinder.split.1x2",
                 description: Text(store.isProjectScoped ? "This project has no Postgres databases yet." : "This workspace has no Postgres databases yet.")
             )
+            }
         } else if visibleDatabases.isEmpty {
             // Loaded databases exist, but none match the current search.
             ContentUnavailableView.search

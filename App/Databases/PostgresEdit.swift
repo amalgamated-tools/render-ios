@@ -69,6 +69,23 @@ struct PostgresEdit: Equatable, Sendable {
 
     var hasChanges: Bool { nameChanged || planChanged || diskChanged }
 
+    /// The disk size the sheet shows: the edited one, or the current one.
+    var shownDiskSizeGB: Int? { fields.diskSizeGB ?? original.diskSizeGB }
+
+    /// Grows the disk to the next multiple of `diskStepGB`, so a disk that isn't on a multiple (an
+    /// older 1 GB one, say) lands on a size Render accepts rather than 6, 11, 16…
+    mutating func growDisk() {
+        guard canEditDisk, let size = shownDiskSizeGB else { return }
+        fields.diskSizeGB = (size / Self.diskStepGB + 1) * Self.diskStepGB
+    }
+
+    /// Steps the disk back down a multiple of `diskStepGB`, never below its current size.
+    mutating func shrinkDisk() {
+        guard canEditDisk, let size = shownDiskSizeGB, let floor = original.diskSizeGB else { return }
+        let next = ((size - 1) / Self.diskStepGB) * Self.diskStepGB
+        fields.diskSizeGB = max(next, floor)
+    }
+
     /// Why Save is unavailable, or `nil` when it can save.
     var problem: String? {
         if trimmedName.isEmpty { return "A database needs a name." }

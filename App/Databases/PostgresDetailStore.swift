@@ -204,6 +204,8 @@ final class PostgresDetailStore {
             // Render can apply part of a rejected PATCH (a rename went through while a bad disk
             // size was refused, seen live), so reload to show what it actually kept.
             await reload()
+            // A part Render did apply may have started a change worth watching.
+            startPollingIfNeeded()
             return RenderError.wrapping(error).errorDescription ?? "Something went wrong."
         }
         actionResult = ActionResult(message: "Saved.", isFailure: false)

@@ -127,6 +127,28 @@ struct PostgresEditTests {
         #expect(!sent.all.contains { $0.method == .patch })
     }
 
+    @Test("a disk that isn't on a multiple of 5 GB steps onto one, and never below its size")
+    func unevenDiskSteps() async throws {
+        let (store, sent) = await loaded(Fixtures.postgresJSON(diskSizeGB: 1, diskAutoscaling: false))
+        var draft = try edit(store)
+        draft.shrinkDisk()
+        #expect(draft.shownDiskSizeGB == 1)
+        draft.growDisk()
+        #expect(draft.shownDiskSizeGB == 5)
+        draft.growDisk()
+        #expect(draft.shownDiskSizeGB == 10)
+        draft.shrinkDisk()
+        #expect(draft.shownDiskSizeGB == 5)
+        draft.shrinkDisk()
+        #expect(draft.shownDiskSizeGB == 1)
+        #expect(!draft.hasChanges)
+
+        draft.growDisk()
+        #expect(draft.problem == nil)
+        #expect(await store.save(draft) == nil)
+        #expect(try patchBody(sent)["diskSizeGB"] as? Int == 5)
+    }
+
     @Test("an autoscaled disk can't be edited")
     func autoscaledDisk() async throws {
         let (store, _) = await loaded(Fixtures.postgresJSON(diskAutoscaling: true))
@@ -184,6 +206,36 @@ struct PostgresEditTests {
 
         #expect(await store.save(draft) != nil)
         #expect(store.database?.name == "renamed")
+    }
+
+    @Test("a failed save that left the database changing starts polling it")
+    func failedSavePolls() async throws {
+        // Render rejects the PATCH, but what it did apply has the database updating.
+        let patched = LockedFlag()
+        let (client, sent) = recordingClient { method, path in
+            switch method {
+            case .patch:
+                patched.value = true
+                return (400, #"{"message":"Database disk size must be a multiple of 5 GB."}"#)
+            default:
+                if path.contains("/connection-info") { return (200, Fixtures.postgresConnectionInfo()) }
+                return (200, Fixtures.postgresJSON(status: patched.value ? "updating_instance" : "available"))
+            }
+        }
+        let store = PostgresDetailStore(client: client, postgresID: "dpg-1", pollInterval: .milliseconds(20))
+        await store.load()
+        var draft = try edit(store)
+        draft.fields.name = "renamed"
+        #expect(await store.save(draft) != nil)
+        defer { store.stopPolling() }
+
+        let detailGets = { sent.all.filter { $0.method == .get && $0.path.hasSuffix("/postgres/dpg-1") }.count }
+        let afterSave = detailGets()
+        let deadline = ContinuousClock.now + .seconds(5)
+        while detailGets() == afterSave, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(detailGets() > afterSave)
     }
 
     // MARK: - Delete

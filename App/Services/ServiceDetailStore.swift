@@ -287,6 +287,8 @@ final class ServiceDetailStore {
             // Render can apply part of a rejected PATCH (seen live for Postgres), so reload to show
             // what it actually kept.
             await reload()
+            // A part Render did apply may have started a change worth watching.
+            startPollingIfNeeded()
             return RenderError.wrapping(error).errorDescription ?? "Something went wrong."
         }
         let message = edit.commandsChanged

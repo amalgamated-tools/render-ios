@@ -101,8 +101,13 @@ struct EditPostgresSheet: View {
     private var diskSection: some View {
         if edit.canEditDisk, let original = edit.original.diskSizeGB {
             Section {
-                Stepper(value: diskBinding(minimum: original), in: original...16_384, step: PostgresEdit.diskStepGB) {
-                    LabeledContent("Disk", value: "\(edit.fields.diskSizeGB ?? original) GB")
+                // Steps to multiples of 5 GB rather than from the current size, which may not be one.
+                Stepper {
+                    LabeledContent("Disk", value: "\(edit.shownDiskSizeGB ?? original) GB")
+                } onIncrement: {
+                    edit.growDisk()
+                } onDecrement: {
+                    edit.shrinkDisk()
                 }
                 .accessibilityIdentifier("editPostgresDisk")
             } footer: {
@@ -115,10 +120,6 @@ struct EditPostgresSheet: View {
                     .foregroundStyle(.secondary)
             }
         }
-    }
-
-    private func diskBinding(minimum: Int) -> Binding<Int> {
-        Binding(get: { edit.fields.diskSizeGB ?? minimum }, set: { edit.fields.diskSizeGB = $0 })
     }
 
     private func submit() {
