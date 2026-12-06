@@ -196,3 +196,10 @@ extension Operations.DeleteWorkflow.Output: NoContentWrite {
         return nil
     }
 }
+
+extension Operations.DeleteService.Output: NoContentWrite {
+    public var undocumentedStatusCode: Int? {
+        if case .undocumented(let statusCode, _) = self { return statusCode }
+        return nil
+    }
+}

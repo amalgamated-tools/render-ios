@@ -13,6 +13,7 @@ struct RenderApp: App {
             RootView()
                 .environment(FailureWatchCoordinator.shared)
                 .environment(FailureWatchCoordinator.shared.router)
+                .environment(DeletedResources.shared)
         }
         // Registers the handler; the request itself is submitted by the coordinator, which
         // re-submits at the start of every run so a thrown poll can't end the schedule.

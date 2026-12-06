@@ -112,4 +112,5 @@ struct RootView: View {
     RootView()
         .environment(FailureWatchCoordinator.shared)
         .environment(FailureWatchCoordinator.shared.router)
+        .environment(DeletedResources.shared)
 }
