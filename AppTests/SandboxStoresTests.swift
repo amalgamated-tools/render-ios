@@ -34,9 +34,15 @@ struct SandboxStoresTests {
 
     nonisolated static func execution(id: String, stoppedAt: String? = nil, exitCode: Int? = nil,
                                       type: String = "runs", operation: String = "sync") -> String {
+        #"{"execution":\#(executionObject(id: id, stoppedAt: stoppedAt, exitCode: exitCode, type: type, operation: operation)),"cursor":"c-\#(id)"}"#
+    }
+
+    /// One execution as `GET /sandboxes/{id}/execs/{execId}` returns it, without the list envelope.
+    nonisolated static func executionObject(id: String, stoppedAt: String? = nil, exitCode: Int? = nil,
+                                            type: String = "runs", operation: String = "sync") -> String {
         let stopped = stoppedAt.map { #","stoppedAt":"\#($0)""# } ?? ""
         let exit = exitCode.map { #","exitCode":\#($0)"# } ?? ""
-        return #"{"execution":{"id":"\#(id)","sandboxId":"sbx-1","type":"\#(type)","operation":"\#(operation)","command":"sleep 60","userId":"usr-1","startedAt":"2026-11-21T10:00:00Z"\#(stopped)\#(exit)},"cursor":"c-\#(id)"}"#
+        return #"{"id":"\#(id)","sandboxId":"sbx-1","type":"\#(type)","operation":"\#(operation)","command":"sleep 60","userId":"usr-1","startedAt":"2026-11-21T10:00:00Z"\#(stopped)\#(exit)}"#
     }
 
     nonisolated static func snapshot(id: String, status: String = "available", requestedAt: String) -> String {
@@ -73,7 +79,7 @@ struct SandboxStoresTests {
         }
     }
 
-    private static func plainPath(_ path: String) -> String {
+    private nonisolated static func plainPath(_ path: String) -> String {
         String(path.split(separator: "?", maxSplits: 1).first ?? "")
     }
 
@@ -312,11 +318,15 @@ struct SandboxStoresTests {
         #expect(store.sandbox?.isTerminated == true)
     }
 
-    @Test("stopping an execution posts to Render and reloads the list")
+    @Test("stopping an execution posts to Render and reloads the list and the execution")
     func stopExecution() async throws {
         let stopped = LockedFlag()
         let (client, transport) = methodRouted { method, path in
             if method == .post { stopped.value = true; return (204, "") }
+            if Self.plainPath(path) == "/sandboxes/sbx-1/execs/exe-1" {
+                return (200, stopped.value ? Self.executionObject(id: "exe-1", stoppedAt: "2026-11-21T10:01:00Z")
+                                           : Self.executionObject(id: "exe-1"))
+            }
             if path.hasPrefix("/sandboxes/sbx-1/execs") {
                 return (200, Self.list([stopped.value ? Self.execution(id: "exe-1", stoppedAt: "2026-11-21T10:01:00Z") : Self.execution(id: "exe-1")]))
             }
@@ -329,11 +339,42 @@ struct SandboxStoresTests {
         await store.stop(execution)
 
         #expect(store.executions.first?.isRunning == false)
+        #expect(store.openedExecutions["exe-1"]?.isRunning == false)
+        #expect(store.executionErrorMessages["exe-1"] == nil)
         #expect(store.actionResult?.message == "Stopped.")
         #expect(store.stoppingExecutionID == nil)
         let post = try #require(transport.requests.first { $0.method == .post })
         #expect(Self.plainPath(post.path ?? "") == "/sandboxes/sbx-1/execs/exe-1/stop")
         #expect(post.path?.contains("ownerId=tea-1") == true)
+    }
+
+    @Test("an execution refresh that started before a stop can't put back the running state")
+    func executionRefreshDuringStopIsDropped() async throws {
+        let gate = LoadGate()
+        let stopped = LockedFlag()
+        let reads = LockedCounter()
+        let client = Self.asyncRouted { method, path in
+            if method == .post { stopped.value = true; return (204, "") }
+            if Self.plainPath(path) == "/sandboxes/sbx-1/execs/exe-1" {
+                // The first read is the refresh, held until the stop is done, and answers running.
+                if reads.next() == 0 { await gate.hold(); return (200, Self.executionObject(id: "exe-1")) }
+                return (200, Self.executionObject(id: "exe-1", stoppedAt: stopped.value ? "2026-11-21T10:01:00Z" : nil))
+            }
+            if path.hasPrefix("/sandboxes/sbx-1/execs") { return (200, Self.list([Self.execution(id: "exe-1")])) }
+            return (200, Self.sandbox(status: "running"))
+        }
+        let store = SandboxDetailStore(client: client, ownerID: "tea-1", sandboxID: "sbx-1")
+        await store.load()
+        let execution = try #require(store.executions.first)
+
+        let refresh = Task { await store.loadExecution("exe-1") }
+        await gate.waitUntilEntered(count: 1)
+        await store.stop(execution)
+        #expect(store.execution("exe-1")?.isRunning == false)
+        await gate.open()
+        await refresh.value
+
+        #expect(store.execution("exe-1")?.isRunning == false)
     }
 
     @Test("polling gives up on a status that never settles")
@@ -456,6 +497,42 @@ struct SandboxStoresTests {
         #expect(store.builds.last?.source == "docker.io/library/python:3.12")
         let snapshotPath = try #require(transport.requests.compactMap(\.path).first { $0.contains("/snapshots") })
         #expect(snapshotPath.contains("ownerId=tea-1"))
+    }
+
+    @Test("opening a snapshot or build reads it by ID, so a change after the group loaded shows")
+    func artifactsReadByID() async throws {
+        let (client, transport) = methodRouted { _, path in
+            switch Self.plainPath(path) {
+            case "/sandbox-groups/sbg-1/snapshots/snp-1":
+                let entry = Self.snapshot(id: "snp-1", status: "available", requestedAt: "2026-11-21T10:00:00Z")
+                return (200, String(entry.dropFirst(#"{"snapshot":"#.count).prefix { $0 != "}" }) + "}")
+            case "/sandbox-groups/sbg-1/builds/bld-1":
+                return (200, #"{"id":"bld-1","sandboxGroupId":"sbg-1","name":"img","source":{"repository":"docker.io/library","image":"python","reference":"3.12"},"sourceDigest":"sha256:abc","status":"failed","failureCode":"image_pull_failed","failureReason":"manifest unknown","createdAt":"2026-11-21T10:00:00Z","finishedAt":"2026-11-21T10:02:00Z"}"#)
+            case "/sandbox-groups/sbg-1/snapshots":
+                return (200, Self.list([Self.snapshot(id: "snp-1", status: "creating", requestedAt: "2026-11-21T10:00:00Z")]))
+            case "/sandbox-groups/sbg-1/builds":
+                return (200, Self.list([Self.build(id: "bld-1", status: "running", createdAt: "2026-11-21T10:00:00Z")]))
+            default:
+                return (500, #"{"message":"skip"}"#)
+            }
+        }
+        let store = SandboxGroupDetailStore(client: client, ownerID: "tea-1", groupID: "sbg-1")
+        await store.load()
+        #expect(store.snapshot("snp-1")?.status == "creating")
+        #expect(store.build("bld-1")?.status == "running")
+
+        await store.loadSnapshot("snp-1")
+        await store.loadBuild("bld-1")
+
+        #expect(store.snapshot("snp-1")?.status == "available")
+        let build = try #require(store.build("bld-1"))
+        #expect(build.status == "failed")
+        #expect(build.failureSummary == "Render couldn't pull the source image.")
+        #expect(build.failureReason == "manifest unknown")
+        #expect(build.finishedAt != nil)
+        #expect(store.artifactErrorMessages.isEmpty)
+        let snapshotRead = try #require(transport.requests.compactMap(\.path).first { $0.contains("/snapshots/snp-1") })
+        #expect(snapshotRead.contains("ownerId=tea-1"))
     }
 
     @Test("deleting a snapshot removes it; a 404 counts as already gone")

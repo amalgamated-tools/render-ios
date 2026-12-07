@@ -159,6 +159,13 @@ struct SandboxSnapshot: Identifiable, Hashable, Sendable {
                   requestedAt: payload.requestedAt, capturedAt: payload.capturedAt, expiresAt: payload.expiresAt,
                   sizeBytes: payload.sizeBytes, error: payload.error)
     }
+
+    init(_ payload: Operations.RetrieveSandboxSnapshot.Output.Ok.Body.JsonPayload) {
+        self.init(id: payload.id, name: payload.name, sourceSandboxID: payload.sourceSandboxId, kind: payload.kind,
+                  status: payload.status, plan: payload.plan.value1?.rawValue ?? payload.plan.value2 ?? "",
+                  requestedAt: payload.requestedAt, capturedAt: payload.capturedAt, expiresAt: payload.expiresAt,
+                  sizeBytes: payload.sizeBytes, error: payload.error)
+    }
 }
 
 /// An image built from a container image, for sandboxes to run.
@@ -191,6 +198,15 @@ struct SandboxBuild: Identifiable, Hashable, Sendable {
     }
 
     init(_ payload: Components.Schemas.SandboxBuildWithCursor.BuildPayload) {
+        let source = payload.source
+        self.init(id: payload.id, name: payload.name,
+                  source: Self.imageReference(repository: source.repository, image: source.image,
+                                              reference: source.reference),
+                  sourceDigest: payload.sourceDigest, status: payload.status, failureCode: payload.failureCode,
+                  failureReason: payload.failureReason, createdAt: payload.createdAt, finishedAt: payload.finishedAt)
+    }
+
+    init(_ payload: Operations.RetrieveSandboxBuild.Output.Ok.Body.JsonPayload) {
         let source = payload.source
         self.init(id: payload.id, name: payload.name,
                   source: Self.imageReference(repository: source.repository, image: source.image,
@@ -448,6 +464,9 @@ final class SandboxDetailStore {
     /// executions push it out of the bounded recent list.
     private(set) var openedExecutions: [String: SandboxExecution] = [:]
     private(set) var executionErrorMessages: [String: String] = [:]
+    /// Bumped by every read of one execution, so a refresh that started before a stop can't
+    /// finish after the stop's own read and put back the running state.
+    private var executionGenerations: [String: Int] = [:]
 
     let sandboxID: String
     private let client: RenderClient
@@ -496,14 +515,17 @@ final class SandboxDetailStore {
 
     /// Reads one execution by ID, for its own screen.
     func loadExecution(_ id: String) async {
+        let current = (executionGenerations[id] ?? 0) + 1
+        executionGenerations[id] = current
         do {
             let payload = try await client.api
                 .retrieveSandboxExecution(path: .init(sandboxId: sandboxID, execId: id), query: .init(ownerId: ownerID))
                 .ok.body.json
+            guard executionGenerations[id] == current else { return }
             openedExecutions[id] = SandboxExecution(payload)
             executionErrorMessages[id] = nil
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, executionGenerations[id] == current else { return }
             executionErrorMessages[id] = message(for: error)
         }
     }
@@ -664,6 +686,15 @@ final class SandboxGroupDetailStore {
     private(set) var deletingID: String?
     private(set) var actionResult: SandboxActionResult?
 
+    /// Snapshots and builds opened from the lists, read by ID so a screen shows the artifact as it
+    /// is now, such as a build that finished after the group loaded.
+    private(set) var openedSnapshots: [String: SandboxSnapshot] = [:]
+    private(set) var openedBuilds: [String: SandboxBuild] = [:]
+    /// Errors from those reads, keyed by artifact ID.
+    private(set) var artifactErrorMessages: [String: String] = [:]
+    /// Bumped by every read of one artifact, so only the newest read's answer is kept.
+    private var artifactGenerations: [String: Int] = [:]
+
     let groupID: String
     private let client: RenderClient
     private let ownerID: String
@@ -688,6 +719,60 @@ final class SandboxGroupDetailStore {
 
     func dismissActionResult() {
         actionResult = nil
+    }
+
+    /// The snapshot as Render last reported it, read by ID. Falls back to the list.
+    func snapshot(_ id: String) -> SandboxSnapshot? {
+        openedSnapshots[id] ?? snapshots.first { $0.id == id }
+    }
+
+    /// The build as Render last reported it, read by ID. Falls back to the list.
+    func build(_ id: String) -> SandboxBuild? {
+        openedBuilds[id] ?? builds.first { $0.id == id }
+    }
+
+    /// Reads one snapshot by ID, for its own screen.
+    func loadSnapshot(_ id: String) async {
+        let client = client
+        let ownerID = ownerID
+        let groupID = groupID
+        await loadArtifact(id) {
+            let payload = try await client.api
+                .retrieveSandboxSnapshot(path: .init(sandboxGroupId: groupID, snapshotId: id),
+                                         query: .init(ownerId: ownerID))
+                .ok.body.json
+            return SandboxSnapshot(payload)
+        } store: { $0.openedSnapshots[id] = $1 }
+    }
+
+    /// Reads one build by ID, for its own screen.
+    func loadBuild(_ id: String) async {
+        let client = client
+        let groupID = groupID
+        await loadArtifact(id) {
+            let payload = try await client.api
+                .retrieveSandboxBuild(path: .init(sandboxGroupId: groupID, buildId: id))
+                .ok.body.json
+            return SandboxBuild(payload)
+        } store: { $0.openedBuilds[id] = $1 }
+    }
+
+    private func loadArtifact<Artifact: Sendable>(
+        _ id: String,
+        fetch: @Sendable () async throws -> Artifact,
+        store: (SandboxGroupDetailStore, Artifact) -> Void
+    ) async {
+        let current = (artifactGenerations[id] ?? 0) + 1
+        artifactGenerations[id] = current
+        do {
+            let artifact = try await fetch()
+            guard artifactGenerations[id] == current else { return }
+            store(self, artifact)
+            artifactErrorMessages[id] = nil
+        } catch {
+            guard !Task.isCancelled, artifactGenerations[id] == current else { return }
+            artifactErrorMessages[id] = message(for: error)
+        }
     }
 
     private func loadDetails(generation current: Int) async {
@@ -798,6 +883,9 @@ final class SandboxGroupDetailStore {
         }
         // Render may keep listing it briefly, so an in-flight load is discarded.
         generation += 1
+        artifactGenerations[id, default: 0] += 1
+        openedSnapshots[id] = nil
+        openedBuilds[id] = nil
         remove(self)
         actionResult = SandboxActionResult(message: "Deleted \(name).", isFailure: false)
         return true

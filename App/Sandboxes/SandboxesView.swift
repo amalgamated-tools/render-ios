@@ -509,7 +509,7 @@ struct SandboxGroupDetailView: View {
             } else {
                 ForEach(store.snapshots) { snapshot in
                     NavigationLink {
-                        SandboxSnapshotView(store: store, snapshot: snapshot)
+                        SandboxSnapshotView(store: store, initial: snapshot)
                     } label: {
                         ArtifactRow(name: snapshot.displayName, status: snapshot.status,
                                     detail: SandboxDisplay.humanized(snapshot.kind) + " · " + snapshot.plan,
@@ -537,7 +537,7 @@ struct SandboxGroupDetailView: View {
             } else {
                 ForEach(store.builds) { build in
                     NavigationLink {
-                        SandboxBuildView(store: store, build: build)
+                        SandboxBuildView(store: store, initial: build)
                     } label: {
                         ArtifactRow(name: build.name, status: build.status, detail: build.source, date: build.createdAt)
                     }
@@ -575,12 +575,20 @@ private struct ArtifactRow: View {
 
 private struct SandboxSnapshotView: View {
     let store: SandboxGroupDetailStore
-    let snapshot: SandboxSnapshot
+    let initial: SandboxSnapshot
     @State private var isConfirmingDelete = false
     @Environment(\.dismiss) private var dismiss
 
+    /// Re-read by ID on opening and refresh, so the status is current.
+    private var snapshot: SandboxSnapshot {
+        store.snapshot(initial.id) ?? initial
+    }
+
     var body: some View {
         List {
+            if let message = store.artifactErrorMessages[initial.id] {
+                ErrorRow(message: message)
+            }
             Section {
                 HStack {
                     Text("Status")
@@ -619,6 +627,8 @@ private struct SandboxSnapshotView: View {
         }
         .navigationTitle(snapshot.displayName)
         .navigationBarTitleDisplayMode(.inline)
+        .task { await store.loadSnapshot(initial.id) }
+        .refreshable { await store.loadSnapshot(initial.id) }
         .confirmationDialog("Delete \(snapshot.displayName)?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete Snapshot", role: .destructive) {
                 Task { if await store.delete(snapshot) { dismiss() } }
@@ -638,12 +648,20 @@ private struct SandboxSnapshotView: View {
 
 private struct SandboxBuildView: View {
     let store: SandboxGroupDetailStore
-    let build: SandboxBuild
+    let initial: SandboxBuild
     @State private var isConfirmingDelete = false
     @Environment(\.dismiss) private var dismiss
 
+    /// Re-read by ID on opening and refresh, so the status and failure details are current.
+    private var build: SandboxBuild {
+        store.build(initial.id) ?? initial
+    }
+
     var body: some View {
         List {
+            if let message = store.artifactErrorMessages[initial.id] {
+                ErrorRow(message: message)
+            }
             Section {
                 HStack {
                     Text("Status")
@@ -691,6 +709,8 @@ private struct SandboxBuildView: View {
         }
         .navigationTitle(build.name)
         .navigationBarTitleDisplayMode(.inline)
+        .task { await store.loadBuild(initial.id) }
+        .refreshable { await store.loadBuild(initial.id) }
         .confirmationDialog("Delete \(build.name)?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
             Button("Delete Build", role: .destructive) {
                 Task { if await store.delete(build) { dismiss() } }
