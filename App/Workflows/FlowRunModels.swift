@@ -157,10 +157,43 @@ struct FlowRunStepDetail: Hashable, Sendable {
     let input: String?
     let result: String?
     let error: String?
+    /// Earlier tries that failed, oldest first. A step that later succeeded still lists them.
+    let failedAttempts: [FlowRunStepAttempt]
 
     init(_ step: Operations.GetFlowRunStep.Output.Ok.Body.JsonPayload) {
         input = step.input.map(TaskRunFormat.json)
         result = step.result.map(TaskRunFormat.json)
         error = step.error.flatMap { $0.isEmpty ? nil : $0 }
+        failedAttempts = FlowRunStepAttempt.sorted((step.failedAttempts ?? []).map {
+            FlowRunStepAttempt(
+                attempt: $0.attempt, flowAttempt: $0.flowAttempt,
+                startedAt: $0.startedAt, completedAt: $0.completedAt, retryAt: $0.retryAt
+            )
+        })
+    }
+}
+
+/// One failed try of a step. The step lists these without their errors; opening one fetches it.
+struct FlowRunStepAttempt: Identifiable, Hashable, Sendable {
+    /// Render's number for the try, counting from 0. The endpoint for its error takes this.
+    let attempt: Int64
+    /// Which run of the whole flow the try was in, counting from 0. A flow that was retried can
+    /// fail the same step once per flow attempt.
+    let flowAttempt: Int64
+    let startedAt: Date
+    let completedAt: Date
+    /// When the step was due to be tried again. Absent when the failure wasn't retried.
+    let retryAt: Date?
+
+    var id: String { "\(flowAttempt)/\(attempt)" }
+
+    static func sorted(_ attempts: [FlowRunStepAttempt]) -> [FlowRunStepAttempt] {
+        attempts.sorted { ($0.flowAttempt, $0.attempt) < ($1.flowAttempt, $1.attempt) }
+    }
+    var duration: Duration? { TaskRunFormat.duration(from: startedAt, to: completedAt) }
+
+    /// "Attempt 1", with the flow attempt added once the flow itself has been retried.
+    var title: String {
+        flowAttempt == 0 ? "Attempt \(attempt + 1)" : "Attempt \(attempt + 1) (flow attempt \(flowAttempt + 1))"
     }
 }

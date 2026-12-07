@@ -402,7 +402,7 @@ struct FlowRunDetailStoreTests {
         #expect(store.detail?.input == "[\n  5\n]")
         #expect(store.detail?.result == "10")
         #expect(store.detail?.error == nil)
-        #expect(transport.requests.first?.path == "/flow-runs/frn-1/steps/0", "no empty stepKey sent")
+        #expect(transport.requests.first?.path == "/flow-runs/frn-1/steps/0?includeAttempts=true", "no empty stepKey sent")
     }
 
     @Test func aStepThatFinishedSinceTheListShowsItsNewStatus() async throws {
@@ -433,5 +433,234 @@ private final class BodyBox: @unchecked Sendable {
     var data: Data {
         get { lock.withLock { _data } }
         set { lock.withLock { _data = newValue } }
+    }
+}
+
+/// Sending a signal to a running flow. Render's answers here were checked live: a finished run gets
+/// 409 with the message below.
+@MainActor
+struct FlowRunSignalTests {
+    /// A run that's running until a signal arrives, after which it reports succeeded.
+    private func client(answer: (status: Int, body: String) = (201, #"{"channelName":"approval","flowRunId":"frn-1","id":"sig-1"}"#))
+        -> (client: RenderClient, transport: StubTransport, sent: BodyBox) {
+        let sent = BodyBox()
+        let signaled = LockedFlag()
+        let transport = StubTransport { request, body, _ in
+            var response = HTTPResponse(status: .ok)
+            response.headerFields = [.contentType: "application/json"]
+            let path = request.path ?? ""
+            if request.method == .post {
+                if let body { sent.data = try await Data(collecting: body, upTo: 4096) }
+                response.status = .init(code: answer.status)
+                if answer.status == 201 { signaled.value = true }
+                return (response, HTTPBody(answer.body))
+            }
+            if path.hasPrefix("/flow-runs/frn-1/steps") { return (response, HTTPBody(FlowJSON.noSteps)) }
+            return (response, HTTPBody(signaled.value ? FlowJSON.succeeded : FlowJSON.running))
+        }
+        let client = RenderClient(apiKeyProvider: StaticAPIKeyProvider("test-key"), retryPolicy: .none, transport: transport)
+        return (client, transport, sent)
+    }
+
+    @Test func sendsTheChannelAndPayloadThenReloads() async throws {
+        let (client, transport, sent) = client()
+        let store = FlowRunDetailStore(client: client, runID: "frn-1", flowName: "x")
+        await store.load()
+        #expect(store.canSignal)
+
+        let delivered = await store.sendSignal(channel: "approval", payloadText: #"{"approved": true}"#)
+
+        #expect(delivered)
+        #expect(store.signalError == nil)
+        #expect(store.actionResult?.isFailure == false)
+        #expect(store.run?.status == .succeeded, "the run reloads after the signal")
+        let post = try #require(transport.requests.first { $0.method == .post })
+        #expect(post.path == "/flow-runs/frn-1/signals/approval")
+        let json = try #require(try JSONSerialization.jsonObject(with: sent.data) as? [String: Any])
+        #expect((json["payload"] as? [String: Any])?["approved"] as? Bool == true)
+    }
+
+    @Test func aChannelWithSpacesIsPercentEncoded() async throws {
+        let (client, transport, _) = client()
+        let store = FlowRunDetailStore(client: client, runID: "frn-1", flowName: "x")
+        await store.load()
+
+        #expect(await store.sendSignal(channel: "go ahead", payloadText: ""))
+
+        let post = try #require(transport.requests.first { $0.method == .post })
+        #expect(post.path == "/flow-runs/frn-1/signals/go%20ahead")
+    }
+
+    @Test func aBlankPayloadSendsNone() async throws {
+        let (client, _, sent) = client()
+        let store = FlowRunDetailStore(client: client, runID: "frn-1", flowName: "x")
+        await store.load()
+
+        #expect(await store.sendSignal(channel: "approval", payloadText: "  \n"))
+
+        let json = try JSONSerialization.jsonObject(with: sent.data) as? [String: Any]
+        #expect(json?["payload"] == nil || json?["payload"] is NSNull)
+    }
+
+    @Test func aBareJSONValueIsAPayload() async throws {
+        let (client, _, sent) = client()
+        let store = FlowRunDetailStore(client: client, runID: "frn-1", flowName: "x")
+        await store.load()
+
+        #expect(await store.sendSignal(channel: "approval", payloadText: #""yes""#))
+
+        let json = try #require(try JSONSerialization.jsonObject(with: sent.data) as? [String: Any])
+        #expect(json["payload"] as? String == "yes")
+    }
+
+    @Test(arguments: [
+        ("", "{}", FlowRunDetailStore.SignalInputError.emptyChannel),
+        ("bad/channel", "", .badChannelCharacters),
+        ("café", "", .badChannelCharacters),
+        (String(repeating: "a", count: 129), "", .channelTooLong),
+        ("approval", "{nope", .notJSON),
+    ])
+    func badInputIsNeverSent(channel: String, payload: String, expected: FlowRunDetailStore.SignalInputError) async {
+        let (client, transport, _) = client()
+        let store = FlowRunDetailStore(client: client, runID: "frn-1", flowName: "x")
+        await store.load()
+
+        #expect(await store.sendSignal(channel: channel, payloadText: payload) == false)
+
+        #expect(store.signalError == expected.errorDescription)
+        #expect(!transport.requests.contains { $0.method == .post })
+    }
+
+    @Test func aLongestChannelIsAllowed() throws {
+        try FlowRunDetailStore.validateChannel(String(repeating: "a", count: 128))
+        try FlowRunDetailStore.validateChannel("Step_1.done-ok now")
+    }
+
+    @Test func aFinishedRunSaysWhyAndKeepsTheSheetOpen() async {
+        let message = "flow run frn-1 is completed; signals can only be delivered to active flow runs"
+        let (client, _, _) = client(answer: (409, #"{"message":"\#(message)"}"#))
+        let store = FlowRunDetailStore(client: client, runID: "frn-1", flowName: "x")
+        await store.load()
+
+        #expect(await store.sendSignal(channel: "approval", payloadText: "") == false)
+
+        #expect(store.signalError?.localizedCaseInsensitiveContains("signals can only be delivered to active flow runs") == true)
+        #expect(store.actionResult == nil)
+        #expect(store.run?.status == .running)
+    }
+
+    @Test func aFinishedRunCantBeSignaled() async {
+        let (client, _) = methodRouted { _, path in
+            path.hasPrefix("/flow-runs/frn-1/steps") ? (200, FlowJSON.noSteps) : (200, FlowJSON.succeeded)
+        }
+        let store = FlowRunDetailStore(client: client, runID: "frn-1", flowName: "x")
+        await store.load()
+
+        #expect(!store.canSignal)
+    }
+}
+
+/// A step's failed tries, and opening one for its error.
+@MainActor
+struct FlowRunStepAttemptTests {
+    /// A step that failed twice and then succeeded, on a flow that was itself retried once.
+    static let retriedStep = """
+        {"completedAt":"2026-11-21T17:52:19.000Z","failedAttempts":[\
+        {"attempt":1,"completedAt":"2026-11-21T17:52:18.200Z","flowAttempt":0,"retryAt":"2026-11-21T17:52:18.700Z","startedAt":"2026-11-21T17:52:18.000Z"},\
+        {"attempt":0,"completedAt":"2026-11-21T17:52:17.500Z","flowAttempt":0,"retryAt":"2026-11-21T17:52:17.900Z","startedAt":"2026-11-21T17:52:17.300Z"},\
+        {"attempt":0,"completedAt":"2026-11-21T17:53:00.500Z","flowAttempt":1,"startedAt":"2026-11-21T17:53:00.300Z"}],\
+        "input":[5],"name":"flaky","result":10,"seq":0,"startedAt":"2026-11-21T17:52:17.301Z","status":"succeeded","stepKey":"k1","type":"inline"}
+        """
+
+    static let attemptRecord = """
+        {"attempt":1,"completedAt":"2026-11-21T17:52:18.200Z","error":"RuntimeError: flaked","flowAttempt":0,\
+        "retryAt":"2026-11-21T17:52:18.700Z","startedAt":"2026-11-21T17:52:18.000Z"}
+        """
+
+    /// The step as the run's step list gives it, the way the screen opens it.
+    private func listedStep(_ steps: String) async throws -> FlowRunStep {
+        let (client, _) = methodRouted { _, path in
+            path.hasPrefix("/flow-runs/frn-1/steps") ? (200, steps) : (200, FlowJSON.running)
+        }
+        let run = FlowRunDetailStore(client: client, runID: "frn-1", flowName: "x")
+        await run.load()
+        return try #require(run.steps.first)
+    }
+
+    private func loadedStep() async throws -> (FlowRunStep, FlowRunStepDetail) {
+        let listed = try await listedStep(
+            #"{"hasMore":false,"steps":[{"name":"flaky","seq":0,"startedAt":"2026-11-21T17:52:17.301Z","status":"running","stepKey":"k1","type":"inline"}]}"#
+        )
+        let (client, _) = RenderClient.stubbed(jsonBodies: [Self.retriedStep])
+        let store = FlowRunStepStore(client: client, runID: "frn-1", step: listed)
+        await store.load()
+        return (store.step, try #require(store.detail))
+    }
+
+    @Test func aStepListsItsFailedTriesOldestFirst() async throws {
+        let (_, detail) = try await loadedStep()
+
+        #expect(detail.failedAttempts.map(\.id) == ["0/0", "0/1", "1/0"])
+        #expect(detail.failedAttempts.map(\.title) == ["Attempt 1", "Attempt 2", "Attempt 1 (flow attempt 2)"])
+        #expect(detail.failedAttempts[0].duration == .milliseconds(200))
+        #expect(detail.failedAttempts[2].retryAt == nil)
+    }
+
+    @Test func aStepAsksForItsFailedTries() async throws {
+        let listed = try await listedStep(
+            #"{"hasMore":false,"steps":[{"name":"flaky","seq":0,"startedAt":"2026-11-21T17:52:17.301Z","status":"running","stepKey":"k1","type":"inline"}]}"#
+        )
+        let (client, transport) = RenderClient.stubbed(jsonBodies: [Self.retriedStep])
+        let store = FlowRunStepStore(client: client, runID: "frn-1", step: listed)
+        await store.load()
+
+        #expect(store.detail?.failedAttempts.count == 3)
+        #expect(transport.requests.map(\.path) == ["/flow-runs/frn-1/steps/0?stepKey=k1&includeAttempts=true"])
+    }
+
+    /// Render sends an empty list for a step that never failed, when asked for it.
+    @Test func aStepWithNoFailuresListsNone() async throws {
+        let step = try await listedStep(FlowJSON.steps)
+        let detail = FlowJSON.step.replacingOccurrences(of: "{", with: #"{"failedAttempts":[],"#, options: [], range: FlowJSON.step.range(of: "{"))
+        let (client, _) = RenderClient.stubbed(jsonBodies: [detail])
+        let store = FlowRunStepStore(client: client, runID: "frn-1", step: step)
+        await store.load()
+
+        #expect(store.detail?.failedAttempts.isEmpty == true)
+        #expect(store.errorMessage == nil)
+    }
+
+    @Test func opensATryForItsError() async throws {
+        let (step, detail) = try await loadedStep()
+        let (client, transport) = RenderClient.stubbed(jsonBodies: [Self.attemptRecord])
+        let store = FlowRunStepAttemptStore(client: client, runID: "frn-1", step: step, attempt: detail.failedAttempts[1])
+
+        await store.load()
+
+        #expect(store.hasLoaded)
+        #expect(store.error == "RuntimeError: flaked")
+        #expect(!store.isFromOtherFlowAttempt)
+        #expect(transport.requests.first?.path == "/flow-runs/frn-1/steps/0/attempts/1?stepKey=k1")
+    }
+
+    @Test func aRecordFromAnotherFlowAttemptIsFlagged() async throws {
+        let (step, detail) = try await loadedStep()
+        let (client, _) = RenderClient.stubbed(jsonBodies: [Self.attemptRecord.replacingOccurrences(of: #""attempt":1"#, with: #""attempt":0"#)])
+        let store = FlowRunStepAttemptStore(client: client, runID: "frn-1", step: step, attempt: detail.failedAttempts[2])
+
+        await store.load()
+
+        #expect(store.isFromOtherFlowAttempt, "asked for flow attempt 1's try, got flow attempt 0's")
+    }
+
+    @Test func aMissingTrySaysSo() async throws {
+        let (step, detail) = try await loadedStep()
+        let (client, _) = RenderClient.stubbed(jsonBodies: [#"{"message":"not found: flow run step"}"#], status: 404)
+        let store = FlowRunStepAttemptStore(client: client, runID: "frn-1", step: step, attempt: detail.failedAttempts[0])
+
+        await store.load()
+
+        #expect(!store.hasLoaded)
+        #expect(store.errorMessage != nil)
     }
 }

@@ -2,10 +2,12 @@ import RenderAPI
 import SwiftUI
 
 /// One flow run: status, timing, input, result or error, retries, and its steps in order. Each step
-/// opens to its own input and result. An unfinished run can be cancelled, behind a confirmation.
+/// opens to its own input and result. An unfinished run can be sent a signal, or cancelled behind a
+/// confirmation.
 struct FlowRunDetailView: View {
     @State private var store: FlowRunDetailStore
     @State private var isConfirmingCancel = false
+    @State private var isSignaling = false
     private let client: RenderClient
 
     init(client: RenderClient, runID: String, flowName: String? = nil) {
@@ -43,6 +45,12 @@ struct FlowRunDetailView: View {
         .navigationTitle("Flow Run")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if store.canSignal {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Send Signal…", systemImage: "paperplane") { isSignaling = true }
+                        .accessibilityIdentifier("sendSignal")
+                }
+            }
             if store.canCancel {
                 ToolbarItem(placement: .primaryAction) {
                     if store.isCanceling {
@@ -65,6 +73,9 @@ struct FlowRunDetailView: View {
             Button("Keep Running", role: .cancel) {}
         } message: {
             Text("Render stops the flow where it is. Steps it already took stay done.")
+        }
+        .sheet(isPresented: $isSignaling) {
+            SendSignalSheet(store: store)
         }
         .safeAreaInset(edge: .bottom) { actionBanner }
         .actionOutcomeFeedback(store.actionResult)
@@ -301,6 +312,7 @@ struct FlowRunStepView: View {
                 if let result = detail.result {
                     jsonSection("Result", result)
                 }
+                failedAttempts(detail.failedAttempts)
             } else if store.errorMessage == nil {
                 ProgressView()
             }
@@ -311,12 +323,164 @@ struct FlowRunStepView: View {
         .task { await store.load() }
     }
 
+    @ViewBuilder
+    private func failedAttempts(_ attempts: [FlowRunStepAttempt]) -> some View {
+        if !attempts.isEmpty {
+            Section {
+                ForEach(attempts) { attempt in
+                    NavigationLink {
+                        FlowRunStepAttemptView(client: client, runID: store.runID, step: step, attempt: attempt)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(attempt.title)
+                            Text(attempt.startedAt, format: .dateTime.month().day().hour().minute().second())
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("failedAttempt-\(attempt.id)")
+                }
+            } header: {
+                Text("Failed Attempts (\(attempts.count))")
+            } footer: {
+                Text("Tries that failed before this one. Open one to see its error.")
+            }
+        }
+    }
+
     private func jsonSection(_ title: String, _ json: String) -> some View {
         Section(title) {
             Text(json)
                 .font(.system(.footnote, design: .monospaced))
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// One failed try of a step: when it ran, when it was retried, and the error it failed with.
+struct FlowRunStepAttemptView: View {
+    @State private var store: FlowRunStepAttemptStore
+
+    init(client: RenderClient, runID: String, step: FlowRunStep, attempt: FlowRunStepAttempt) {
+        _store = State(initialValue: FlowRunStepAttemptStore(client: client, runID: runID, step: step, attempt: attempt))
+    }
+
+    private var attempt: FlowRunStepAttempt { store.attempt }
+
+    var body: some View {
+        List {
+            if let message = store.errorMessage {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+            Section {
+                LabeledContent("Step", value: store.step.name)
+                LabeledContent("Started") {
+                    Text(attempt.startedAt, format: .dateTime.month().day().hour().minute().second())
+                }
+                LabeledContent("Failed") {
+                    Text(attempt.completedAt, format: .dateTime.month().day().hour().minute().second())
+                }
+                if let duration = attempt.duration {
+                    LabeledContent("Duration") {
+                        Text(duration, format: .units(allowed: [.hours, .minutes, .seconds, .milliseconds], width: .abbreviated, maximumUnitCount: 2))
+                    }
+                }
+                if let retry = attempt.retryAt {
+                    LabeledContent("Retried") {
+                        Text(retry, format: .dateTime.month().day().hour().minute().second())
+                    }
+                }
+            }
+            if store.hasLoaded {
+                Section {
+                    Text(store.error ?? "Render recorded no message for this failure.")
+                        .font(.system(.footnote, design: .monospaced))
+                        .foregroundStyle(store.error == nil ? .secondary : Color.red)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("attemptError")
+                } header: {
+                    Text("Error")
+                } footer: {
+                    if store.isFromOtherFlowAttempt {
+                        Text("Render returned this try's number from a different run of the flow, so this error may belong to that run.")
+                    }
+                }
+            } else if store.errorMessage == nil {
+                ProgressView()
+            }
+        }
+        .navigationTitle(attempt.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await store.load() }
+        .task { await store.load() }
+    }
+}
+
+/// Typing a channel and an optional JSON payload, and sending them to a running flow.
+struct SendSignalSheet: View {
+    let store: FlowRunDetailStore
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var channel = ""
+    @State private var payload = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("approval", text: $channel)
+                        .font(.system(.body, design: .monospaced))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("signalChannel")
+                } header: {
+                    Text("Channel")
+                } footer: {
+                    Text("The channel the flow is waiting on. Letters, digits, spaces, periods, underscores and hyphens.")
+                }
+                Section {
+                    TextField("{ }", text: $payload, axis: .vertical)
+                        .font(.system(.body, design: .monospaced))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .lineLimit(3...10)
+                        .accessibilityIdentifier("signalPayload")
+                } header: {
+                    Text("Payload")
+                } footer: {
+                    Text("Any JSON value the flow receives with the signal. Leave blank to send none.")
+                }
+                if let error = store.signalError {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.red)
+                }
+            }
+            .navigationTitle("Send Signal")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if store.isSignaling {
+                        ProgressView()
+                    } else {
+                        Button("Send") {
+                            Task {
+                                if await store.sendSignal(channel: channel, payloadText: payload) {
+                                    dismiss()
+                                }
+                            }
+                        }
+                        .disabled(channel.isEmpty)
+                        .accessibilityIdentifier("deliverSignal")
+                    }
+                }
+            }
+            .onAppear { store.clearSignalError() }
         }
     }
 }
