@@ -5,6 +5,7 @@ import SwiftUI
 /// you scroll. Tapping a row pushes the instance detail screen.
 struct KeyValueListView: View {
     @State private var store: KeyValueStore
+    @Environment(DeletedResources.self) private var deletedResources
 
     private let client: RenderClient
     /// Passed down to the detail screen: logs are addressed by workspace, not by instance, so the
@@ -17,12 +18,21 @@ struct KeyValueListView: View {
         _store = State(initialValue: KeyValueStore(client: client, ownerID: ownerID, environmentIDs: environmentIDs))
     }
 
+    /// The store's rows, less any instance deleted from its screen since they loaded.
+    private var visibleInstances: [KeyValueSummary] {
+        store.visibleInstances.filter { !deletedResources.contains($0.id) }
+    }
+
+    private var allLoadedDeleted: Bool {
+        store.instances.allSatisfy { deletedResources.contains($0.id) }
+    }
+
     var body: some View {
         List {
             if let message = store.errorMessage, store.refreshFailed, !store.instances.isEmpty {
                 ListErrorRow(message: message) { await store.retry() }
             }
-            ForEach(store.visibleInstances) { instance in
+            ForEach(visibleInstances) { instance in
                 row(for: instance)
             }
             if store.hasMore && (store.errorMessage == nil || store.refreshFailed) {
@@ -78,13 +88,18 @@ struct KeyValueListView: View {
             ErrorStateView(subject: "instances", message: message) { await store.refresh() }
         } else if store.instances.isEmpty && store.isLoading {
             SkeletonList()
-        } else if store.instances.isEmpty {
-            ContentUnavailableView(
-                "No Key Value Instances",
-                systemImage: "bolt.horizontal.circle",
-                description: Text(store.isProjectScoped ? "This project has no Key Value instances yet." : "This workspace has no Key Value instances yet.")
-            )
-        } else if store.visibleInstances.isEmpty {
+        } else if allLoadedDeleted {
+            // Every loaded instance has since been deleted from its screen (or none loaded). While
+            // another page is still to come, show nothing, so the footer that loads it stays visible.
+            // A failed page load also clears hasMore; its retry row must stay visible.
+            if !store.hasMore && store.errorMessage == nil {
+                ContentUnavailableView(
+                    "No Key Value Instances",
+                    systemImage: "bolt.horizontal.circle",
+                    description: Text(store.isProjectScoped ? "This project has no Key Value instances yet." : "This workspace has no Key Value instances yet.")
+                )
+            }
+        } else if visibleInstances.isEmpty {
             // Loaded instances exist, but none match the current search.
             ContentUnavailableView.search
         }

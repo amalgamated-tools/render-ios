@@ -6,6 +6,10 @@ struct KeyValueDetailView: View {
     @State private var store: KeyValueDetailStore
     /// The action awaiting confirmation. Non-nil drives the confirmation dialog.
     @State private var pendingAction: KeyValueAction?
+    @State private var isShowingEditSheet = false
+    @State private var isConfirmingDelete = false
+    @Environment(DeletedResources.self) private var deletedResources
+    @Environment(\.dismiss) private var dismiss
 
     private let client: RenderClient
     /// Needed by the log screen: `/logs` is scoped by workspace, and an instance ID alone won't do.
@@ -47,6 +51,25 @@ struct KeyValueDetailView: View {
         .overlay { errorState }
         .safeAreaInset(edge: .bottom) { actionBanner }
         .actionOutcomeFeedback(store.actionResult)
+        .sheet(isPresented: $isShowingEditSheet) {
+            if let instance = store.instance {
+                EditKeyValueSheet(instance: instance, current: { store.instance }) { edit in await store.save(edit) }
+            }
+        }
+        .sheet(isPresented: $isConfirmingDelete) {
+            DeleteByNameSheet(
+                title: "Delete Instance",
+                name: store.instance?.name ?? instanceName,
+                explanation: "This deletes the instance and all of its data. This can't be undone."
+            ) {
+                let deleted = await store.delete()
+                if deleted { deletedResources.insert(store.keyValueID) }
+                return deleted
+            }
+        }
+        .onChange(of: store.isDeleted) { _, isDeleted in
+            if isDeleted { dismiss() }
+        }
         .confirmationDialog(
             pendingAction?.confirmationTitle(instanceName: store.instance?.name ?? instanceName) ?? "",
             isPresented: .init(get: { pendingAction != nil }, set: { if !$0 { pendingAction = nil } }),
@@ -180,6 +203,15 @@ struct KeyValueDetailView: View {
                         pendingAction = action
                     }
                 }
+                Divider()
+                Button("Edit…", systemImage: "pencil") {
+                    isShowingEditSheet = true
+                }
+                .accessibilityIdentifier("editKeyValueButton")
+                Button("Delete Instance…", systemImage: "trash", role: .destructive) {
+                    isConfirmingDelete = true
+                }
+                .accessibilityIdentifier("deleteKeyValueButton")
             } label: {
                 if store.actionInFlight != nil {
                     ProgressView()
@@ -187,7 +219,7 @@ struct KeyValueDetailView: View {
                     Label("Actions", systemImage: "ellipsis.circle")
                 }
             }
-            .disabled(store.instance == nil || store.actionInFlight != nil)
+            .disabled(store.instance == nil || store.actionInFlight != nil || store.isSaving)
         }
     }
 

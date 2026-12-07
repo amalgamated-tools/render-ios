@@ -410,7 +410,8 @@ enum Fixtures {
         maxmemoryPolicy: String? = "allkeys_lru",
         persistenceMode: String? = "snapshot",
         maintenanceScheduledAt: String? = nil,
-        includeDashboardURL: Bool = true
+        includeDashboardURL: Bool = true,
+        plan: String = "starter"
     ) -> String {
         var options: [String] = []
         if let maxmemoryPolicy { options.append(#""maxmemoryPolicy":"\#(maxmemoryPolicy)""#) }
@@ -423,7 +424,7 @@ enum Fixtures {
         } ?? ""
         return """
             {"id":"\(id)","name":"\(name)","status":"\(status)","owner":\(owner),\
-            "plan":"starter","region":"oregon",\
+            "plan":"\(plan)","region":"oregon",\
             "version":"8","createdAt":"2026-01-01T00:00:00Z","updatedAt":"2026-01-02T00:00:00Z",\
             "options":{\(options.joined(separator: ","))},"ipAllowList":[]\(dashboard)\(maintenance)}
             """

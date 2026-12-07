@@ -402,7 +402,8 @@ struct EnvironmentDetailView: View {
         }
         // Filtered first, so deleting the last database doesn't leave an empty Databases header.
         let postgres = store.postgres.filter { !deletedResources.contains($0.id) }
-        if !postgres.isEmpty || !store.keyValues.isEmpty {
+        let keyValues = store.keyValues.filter { !deletedResources.contains($0.id) }
+        if !postgres.isEmpty || !keyValues.isEmpty {
             Section("Databases") {
                 ForEach(postgres) { database in
                     NavigationLink {
@@ -417,7 +418,7 @@ struct EnvironmentDetailView: View {
                     .contextMenu { resourceMenu(id: database.id, name: database.name) }
                     .disabled(store.isSaving)
                 }
-                ForEach(store.keyValues) { instance in
+                ForEach(keyValues) { instance in
                     NavigationLink {
                         KeyValueDetailView(client: client, ownerID: ownerID, keyValueID: instance.id,
                                            instanceName: instance.name, dashboardURL: instance.dashboardURL)
