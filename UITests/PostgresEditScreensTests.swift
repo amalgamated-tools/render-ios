@@ -7,8 +7,8 @@ import XCTest
 ///
 /// - `testEditPostgres` needs `UI_EDIT_POSTGRES` naming a throwaway database on a current paid plan
 ///   with a fixed-size disk. It renames it to `UI_EDIT_NEW_NAME`. With `UI_EDIT_PLAN` (the menu's
-///   display name, such as `Basic 1gb`) it also changes the plan, and with `UI_EDIT_GROW_DISK=1` it
-///   grows the disk by 1 GB; either one asks for confirmation first.
+///   display name, such as `Basic 1Gb`) it also changes the plan, and with `UI_EDIT_GROW_DISK=1` it
+///   grows the disk to the next multiple of 5 GB; either one asks for confirmation first.
 /// - `testDeletePostgres` needs `UI_DELETE_POSTGRES` naming a throwaway database. It deletes it
 ///   through the type-the-name sheet and checks the screen closes and the row is gone.
 ///

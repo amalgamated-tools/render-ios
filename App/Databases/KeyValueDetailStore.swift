@@ -10,6 +10,8 @@ struct KeyValueDetailModel: Identifiable, Hashable, Sendable {
     let name: String
     let status: Components.Schemas.DatabaseStatus
     let planDisplayName: String
+    /// The API's plan name, for the Edit sheet's picker.
+    let planRawValue: String
     let region: Components.Schemas.Region
     let version: String
     let maxmemoryPolicy: String?
@@ -28,6 +30,7 @@ struct KeyValueDetailModel: Identifiable, Hashable, Sendable {
         self.name = detail.name
         self.status = detail.status
         self.planDisplayName = datastorePlanDisplayName(detail.plan.rawValue)
+        self.planRawValue = detail.plan.rawValue
         self.region = detail.region
         self.version = detail.version
         self.maxmemoryPolicy = detail.options.maxmemoryPolicy
@@ -69,6 +72,11 @@ final class KeyValueDetailStore {
     private(set) var actionInFlight: KeyValueAction?
     /// Outcome banner for the last action — success or failure.
     private(set) var actionResult: ActionResult?
+    /// Set while an edit or a delete is in flight. Separate from `actionInFlight`, which names the
+    /// lifecycle action running, but both keep the other from starting.
+    private(set) var isSaving = false
+    /// Set once Render has deleted the instance, so the screen closes and nothing reloads it.
+    private(set) var isDeleted = false
 
     struct ActionResult: Identifiable, ActionOutcome {
         let id = UUID()
@@ -96,6 +104,7 @@ final class KeyValueDetailStore {
 
     /// Loads the instance and its connection info together, then resumes polling if mid-transition.
     func load() async {
+        guard !isDeleted else { return }
         isLoading = instance == nil
         defer { isLoading = false }
         await reload()
@@ -104,6 +113,7 @@ final class KeyValueDetailStore {
 
     /// Pull-to-refresh: same fetch, but never shows the full-screen spinner.
     func refresh() async {
+        guard !isDeleted else { return }
         await reload()
         startPollingIfNeeded()
     }
@@ -119,7 +129,7 @@ final class KeyValueDetailStore {
 
     /// Runs an action, then reloads so the UI reflects what Render actually did.
     func perform(_ action: KeyValueAction) async {
-        guard actionInFlight == nil else { return }
+        guard actionInFlight == nil, !isSaving, !isDeleted else { return }
         actionInFlight = action
         actionResult = nil
         defer { actionInFlight = nil }
@@ -133,6 +143,60 @@ final class KeyValueDetailStore {
         }
         await reload()
         startPollingIfNeeded()
+    }
+
+    // MARK: - Editing and deleting
+
+    /// Saves the Edit sheet's changes, sending only the fields that changed.
+    /// - Returns: `nil` once saved, or the message to show in the sheet, which stays open so the
+    ///   edits aren't lost.
+    func save(_ edit: KeyValueEdit) async -> String? {
+        guard actionInFlight == nil, !isSaving, !isDeleted else { return "Another change is still running." }
+        if let problem = edit.problem { return problem }
+        guard let body = edit.requestBody else { return nil }
+        isSaving = true
+        actionResult = nil
+        defer { isSaving = false }
+        do {
+            _ = try await client.api.updateKeyValue(
+                path: .init(redisId: keyValueID),
+                body: .json(body)
+            ).ok
+        } catch {
+            // Render can apply part of a rejected PATCH (seen live for Postgres), so reload to show
+            // what it actually kept, and watch any change that part started.
+            await reload()
+            startPollingIfNeeded()
+            return RenderError.wrapping(error).errorDescription ?? "Something went wrong."
+        }
+        actionResult = ActionResult(message: "Saved.", isFailure: false)
+        // A plan change can leave the instance mid-transition, so this may start polling.
+        await reload()
+        startPollingIfNeeded()
+        return nil
+    }
+
+    /// Deletes the instance. One that's already gone counts as deleted.
+    /// - Returns: True once the instance is gone.
+    func delete() async -> Bool {
+        guard actionInFlight == nil, !isSaving, !isDeleted else { return false }
+        isSaving = true
+        actionResult = nil
+        defer { isSaving = false }
+        do {
+            try await client.api.deleteKeyValue(path: .init(redisId: keyValueID)).expectSuccess()
+        } catch {
+            guard case .notFound = RenderError.wrapping(error) else {
+                actionResult = ActionResult(
+                    message: RenderError.wrapping(error).errorDescription ?? "Something went wrong.",
+                    isFailure: true
+                )
+                return false
+            }
+        }
+        isDeleted = true
+        stopPolling()
+        return true
     }
 
     // MARK: - API calls
@@ -168,15 +232,17 @@ final class KeyValueDetailStore {
             let detail = try await client.api
                 .retrieveKeyValue(path: .init(redisId: keyValueID))
                 .ok.body.json
+            // A delete that finished while this was loading: its 404 or stale copy means nothing.
+            guard !isDeleted else { return }
             self.instance = KeyValueDetailModel(detail)
             errorMessage = nil
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, !isDeleted else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
         }
 
         let connectionResult = await connectionAttempt
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !isDeleted else { return }
         switch connectionResult {
         case .success(let connection):
             self.connection = connection
@@ -190,7 +256,7 @@ final class KeyValueDetailStore {
     /// Polls while the status is still moving, and stops as soon as it settles — so an idle
     /// instance costs no requests at all.
     private func startPollingIfNeeded() {
-        guard instance?.status.isTransitional == true else {
+        guard instance?.status.isTransitional == true, !isDeleted else {
             stopPolling()
             return
         }
