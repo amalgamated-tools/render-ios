@@ -1,9 +1,11 @@
 import Foundation
 import Observation
+import OpenAPIRuntime
 import RenderAPI
 
-/// One flow run: its input, result, error, attempts and steps, and cancelling it. An unfinished run
-/// is refreshed every few seconds while the screen is open, so its steps appear as they happen.
+/// One flow run: its input, result, error, attempts and steps, cancelling it, and sending it signals.
+/// An unfinished run is refreshed every few seconds while the screen is open, so its steps appear as
+/// they happen.
 @MainActor
 @Observable
 final class FlowRunDetailStore {
@@ -19,6 +21,9 @@ final class FlowRunDetailStore {
     private(set) var errorMessage: String?
     private(set) var isCanceling = false
     private(set) var actionResult: TaskRunActionResult?
+    private(set) var isSignaling = false
+    /// Why the last signal wasn't sent: bad input, or Render's answer. Shown in the signal sheet.
+    private(set) var signalError: String?
 
     let runID: String
     private let client: RenderClient
@@ -32,6 +37,8 @@ final class FlowRunDetailStore {
     }
 
     var canCancel: Bool { run.map { !$0.status.isFinished } ?? false }
+    /// Only an unfinished run takes signals; Render answers 409 for a finished one.
+    var canSignal: Bool { canCancel }
 
     func load() async {
         guard !isLoading else { return }
@@ -91,7 +98,76 @@ final class FlowRunDetailStore {
         }
     }
 
+    /// Sends a signal on `channel`, with the typed JSON as its payload (blank sends none). Returns
+    /// true once Render has it; otherwise `signalError` says why.
+    ///
+    /// Signals have no idempotency key, so a send whose answer was lost may have arrived anyway.
+    /// Trying again then delivers it twice, which is why nothing retries a send automatically.
+    func sendSignal(channel: String, payloadText: String) async -> Bool {
+        guard !isSignaling else { return false }
+        let payload: OpenAPIValueContainer?
+        do {
+            try Self.validateChannel(channel)
+            payload = try Self.parsePayload(payloadText)
+        } catch {
+            signalError = error.errorDescription
+            return false
+        }
+
+        isSignaling = true
+        defer { isSignaling = false }
+        do {
+            _ = try await client.api.deliverFlowRunSignal(
+                path: .init(flowRunId: runID, channelName: channel),
+                body: .json(.init(payload: payload))
+            ).created
+            signalError = nil
+            actionResult = TaskRunActionResult(message: "Signal sent on \u{201C}\(channel)\u{201D}.", isFailure: false)
+            await load()
+            return true
+        } catch {
+            signalError = RenderError.wrapping(error).errorDescription
+            return false
+        }
+    }
+
+    func clearSignalError() { signalError = nil }
+
     func dismissActionResult() { actionResult = nil }
+
+    enum SignalInputError: Error, LocalizedError, Equatable {
+        case emptyChannel, channelTooLong, badChannelCharacters, notJSON
+
+        var errorDescription: String? {
+            switch self {
+            case .emptyChannel: "Enter a channel name."
+            case .channelTooLong: "A channel name can be at most 128 characters."
+            case .badChannelCharacters: "A channel name can use only letters, digits, spaces, periods, underscores and hyphens."
+            case .notJSON: "The payload isn't valid JSON."
+            }
+        }
+    }
+
+    /// Render's rule for channel names: 1 to 128 of `A-Z a-z 0-9 space . _ -`. Checked here so a
+    /// typo is caught before anything is sent. Spaces are allowed and sent percent-encoded.
+    nonisolated static func validateChannel(_ channel: String) throws(SignalInputError) {
+        if channel.isEmpty { throw .emptyChannel }
+        if channel.count > 128 { throw .channelTooLong }
+        let allowed = Set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-")
+        if !channel.allSatisfy(allowed.contains) { throw .badChannelCharacters }
+    }
+
+    /// Any JSON value, including a bare string or number. Blank means no payload.
+    nonisolated static func parsePayload(_ text: String) throws(SignalInputError) -> OpenAPIValueContainer? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return nil }
+        guard let data = trimmed.data(using: .utf8),
+              (try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) != nil,
+              let value = try? JSONDecoder().decode(OpenAPIValueContainer.self, from: data) else {
+            throw .notJSON
+        }
+        return value
+    }
 }
 
 /// One step's input, result and error, fetched when the step is opened.
@@ -122,7 +198,74 @@ final class FlowRunStepStore {
                 query: .init(stepKey: step.stepKey.isEmpty ? nil : step.stepKey)
             ).ok.body.json
             step = FlowRunStep(loaded)
-            detail = FlowRunStepDetail(loaded)
+            var loadedDetail = FlowRunStepDetail(loaded)
+            if !loadedDetail.listsFailedAttempts {
+                loadedDetail.failedAttempts = await probedFailedAttempts()
+            }
+            detail = loadedDetail
+            errorMessage = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            errorMessage = RenderError.wrapping(error).errorDescription
+        }
+    }
+
+    /// Most tries asked about one by one, for when the step's own endpoint leaves out its list.
+    static let maxProbedAttempts: Int64 = 20
+
+    /// Asks for tries 0, 1, 2… until Render has none, which is how a step that never failed is
+    /// told apart: its try 0 is a 404. Render keeps only failed tries, so the successful one ends
+    /// the list too. Any other error ends it as well, since this list is extra and the step's own
+    /// details have already loaded.
+    private func probedFailedAttempts() async -> [FlowRunStepAttempt] {
+        var found: [FlowRunStepAttempt] = []
+        for number in 0..<Self.maxProbedAttempts {
+            guard !Task.isCancelled,
+                  let record = try? await client.api.getFlowRunStepAttempt(
+                      path: .init(flowRunId: runID, stepSeq: step.seq, attempt: number),
+                      query: .init(stepKey: step.stepKey.isEmpty ? nil : step.stepKey)
+                  ).ok.body.json.value1 else { break }
+            found.append(FlowRunStepAttempt(
+                attempt: record.attempt, flowAttempt: record.flowAttempt,
+                startedAt: record.startedAt, completedAt: record.completedAt, retryAt: record.retryAt
+            ))
+        }
+        return FlowRunStepAttempt.sorted(found)
+    }
+}
+
+/// One failed try of a step, with the error it failed with, fetched when the try is opened.
+@MainActor
+@Observable
+final class FlowRunStepAttemptStore {
+    private(set) var error: String?
+    private(set) var hasLoaded = false
+    /// The endpoint picks a try by its number alone, so after the flow itself was retried it can
+    /// answer with the same-numbered try from another flow attempt. The screen says so if it does.
+    private(set) var isFromOtherFlowAttempt = false
+    private(set) var errorMessage: String?
+
+    let runID: String
+    let step: FlowRunStep
+    let attempt: FlowRunStepAttempt
+    private let client: RenderClient
+
+    init(client: RenderClient, runID: String, step: FlowRunStep, attempt: FlowRunStepAttempt) {
+        self.client = client
+        self.runID = runID
+        self.step = step
+        self.attempt = attempt
+    }
+
+    func load() async {
+        do {
+            let loaded = try await client.api.getFlowRunStepAttempt(
+                path: .init(flowRunId: runID, stepSeq: step.seq, attempt: attempt.attempt),
+                query: .init(stepKey: step.stepKey.isEmpty ? nil : step.stepKey)
+            ).ok.body.json
+            error = loaded.value2.error.isEmpty ? nil : loaded.value2.error
+            isFromOtherFlowAttempt = loaded.value1.flowAttempt != attempt.flowAttempt
+            hasLoaded = true
             errorMessage = nil
         } catch {
             guard !Task.isCancelled else { return }

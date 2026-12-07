@@ -112,4 +112,51 @@ final class WorkflowScreensTests: XCTestCase {
         XCTAssertTrue(driver.app.staticTexts["Result"].waitForExistence(timeout: AppDriver.timeout), "The step didn't load")
         driver.screenshot("flow-step")
     }
+
+    /// Starts `retry_then_wait` from the sample workflow, sends it a signal while it's running,
+    /// then opens the `flaky` step's failed attempt. `UI_SIGNAL_FLOW` overrides the flow name.
+    func testSignalAndFailedAttempt() throws {
+        try XCTSkipUnless(AppDriver.value("UI_ALLOW_WRITES") == "1", "Starts a real run; set UI_ALLOW_WRITES=1")
+        let driver = AppDriver(self)
+        try openEntry(AppDriver.value("UI_SIGNAL_FLOW") ?? "retry_then_wait", driver)
+
+        driver.app.buttons["runFlow"].tap()
+        let input = driver.app.textFields["taskInput"]
+        XCTAssertTrue(input.waitForExistence(timeout: AppDriver.timeout))
+        input.tap()
+        input.typeText("[150]")
+        driver.app.buttons["startRun"].tap()
+        XCTAssertTrue(driver.app.navigationBars["Flow Run"].waitForExistence(timeout: AppDriver.timeout))
+
+        // Send a signal while the run is still active.
+        let send = driver.app.buttons["sendSignal"]
+        XCTAssertTrue(send.waitForExistence(timeout: 60), "No Send Signal button on a running flow")
+        send.tap()
+        let channel = driver.app.textFields["signalChannel"]
+        XCTAssertTrue(channel.waitForExistence(timeout: AppDriver.timeout))
+        channel.tap()
+        channel.typeText("ui-test")
+        let payload = driver.app.descendants(matching: .any).matching(identifier: "signalPayload").firstMatch
+        payload.tap()
+        payload.typeText("{\"from\": \"ui-test\"}")
+        driver.screenshot("send-signal")
+        driver.app.buttons["deliverSignal"].tap()
+        let sent = driver.app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Signal sent'")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: AppDriver.timeout), "No confirmation that the signal was sent")
+        driver.screenshot("signal-sent")
+
+        // The flaky step fails once and succeeds on its retry about 10 seconds later.
+        let step = driver.app.descendants(matching: .any).matching(identifier: "flaky").firstMatch
+        XCTAssertTrue(step.waitForExistence(timeout: 90), "No flaky step")
+        step.tap()
+        XCTAssertTrue(driver.app.navigationBars["flaky"].waitForExistence(timeout: AppDriver.timeout))
+        let attempt = driver.app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'failedAttempt-'")).firstMatch
+        XCTAssertTrue(attempt.waitForExistence(timeout: AppDriver.timeout), "The step lists no failed attempts")
+        driver.screenshot("flow-step-failed-attempts")
+        attempt.tap()
+        let error = driver.app.descendants(matching: .any).matching(identifier: "attemptError").firstMatch
+        XCTAssertTrue(error.waitForExistence(timeout: AppDriver.timeout), "The attempt's error didn't load")
+        driver.screenshot("flow-step-attempt")
+    }
 }
