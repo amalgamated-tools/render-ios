@@ -106,6 +106,11 @@ echo "==> Letting registry credential types and dedicated IP statuses and region
 # Closed enums in the spec; one value Render adds later would fail the whole list. See the script.
 python3 "$REPO_ROOT/Scripts/registry-ip-quirks.py" "$SPEC"
 
+echo "==> Letting sandbox, execution, snapshot and build statuses and kinds be any string"
+# Closed enums in the spec, on a new API; one value Render adds later would fail the whole list. See
+# the script.
+python3 "$REPO_ROOT/Scripts/sandbox-quirks.py" "$SPEC"
+
 echo "==> Making the log and metrics stream responses decode what Render sends"
 # The resource override list answers null rather than [] when empty, and the providers and
 # send/drop settings are closed enums. See the script.
