@@ -322,6 +322,12 @@ final class PostgresDetailStore {
     /// Polls while the status is still moving or a save's window is open, and stops as soon as both
     /// are done — so an idle database costs no requests at all.
     private func startPollingIfNeeded() {
+        // A change the last load already shows (the screen opened mid-restart, or the save's reload
+        // caught it) counts as seen, so it gets the same recovery window as one a poll finds.
+        if database?.status.isTransitional == true {
+            sawChange = true
+            settlePollsLeft = Self.recoveryPolls
+        }
         guard needsPolling, !isDeleted else {
             stopPolling()
             return
@@ -334,6 +340,8 @@ final class PostgresDetailStore {
                 try? await Task.sleep(for: interval)
                 guard !Task.isCancelled, let self else { return }
                 await self.reload()
+                // Left the screen during the reload: stopPolling already reset the state.
+                guard !Task.isCancelled else { return }
                 // While a change runs, keep the window open; once it ends, stop at `available` and
                 // give anything else (a brief `unavailable`) the window to clear.
                 let status = self.database?.status

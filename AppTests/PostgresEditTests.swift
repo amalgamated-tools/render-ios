@@ -345,6 +345,33 @@ struct PostgresEditTests {
         #expect(store.database?.status == .unavailable)
     }
 
+    @Test("a save whose own reload sees the restart stops checking once it's available")
+    func saveReloadSeesRestart() async throws {
+        let (store, detailGets) = try await savedWithStatuses(["config_restart", "available"])
+        defer { store.stopPolling() }
+        let total = try await settled(detailGets)
+        // load, the save's reload (restarting), then one poll that sees it available.
+        #expect(total == 3)
+        #expect(store.database?.status == .available)
+    }
+
+    @Test("a screen opened mid-restart waits out a brief unavailable")
+    func openedMidRestart() async throws {
+        let statuses = ["config_restart", "unavailable", "unavailable", "available"]
+        let gets = LockedCounter()
+        let (client, sent) = recordingClient { _, path in
+            if path.contains("/connection-info") { return (200, Fixtures.postgresConnectionInfo()) }
+            let index = min(gets.next(), statuses.count - 1)
+            return (200, Fixtures.postgresJSON(status: statuses[index]))
+        }
+        let store = PostgresDetailStore(client: client, postgresID: "dpg-1", pollInterval: .milliseconds(20))
+        defer { store.stopPolling() }
+        await store.load()
+        let total = try await settled { sent.all.filter { $0.method == .get && $0.path.hasSuffix("/postgres/dpg-1") }.count }
+        #expect(total == statuses.count)
+        #expect(store.database?.status == .available)
+    }
+
     @Test("a save whose status never changes stops checking after the window")
     func saveWindowEnds() async throws {
         let (store, detailGets) = try await savedWithStatuses(["available"])
