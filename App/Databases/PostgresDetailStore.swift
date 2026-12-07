@@ -116,6 +116,20 @@ final class PostgresDetailStore {
     /// while, so this is a compromise between looking live and burning the rate limit.
     private let pollInterval: Duration
     private var pollTask: Task<Void, Never>?
+    /// Polls left in the window after a save. Render answers the PATCH before it starts the
+    /// restart or update a change causes (seen live: `available` on the reload right after a save,
+    /// `config_restart` moments later), so a save keeps checking briefly even while the status
+    /// still looks settled.
+    private var settlePollsLeft = 0
+    /// How many polls the window after a save allows — about 30 seconds at the default interval.
+    static let settlePolls = 5
+    /// Whether this round of polling has seen a restart or update. Render can report
+    /// `unavailable` for a moment as one finishes (seen live after a Key Value restart), so after
+    /// one the screen keeps checking until it's `available` again, for up to `recoveryPolls`.
+    private var sawChange = false
+    /// How long the screen waits for `available` after a change — about 2 minutes at the default
+    /// interval, so a real outage still stops the polling.
+    static let recoveryPolls = 20
 
     init(client: RenderClient, postgresID: String, pollInterval: Duration = .seconds(6)) {
         self.client = client
@@ -159,6 +173,8 @@ final class PostgresDetailStore {
     func stopPolling() {
         pollTask?.cancel()
         pollTask = nil
+        settlePollsLeft = 0
+        sawChange = false
     }
 
     func dismissActionResult() {
@@ -205,12 +221,14 @@ final class PostgresDetailStore {
             // size was refused, seen live), so reload to show what it actually kept.
             await reload()
             // A part Render did apply may have started a change worth watching.
+            settlePollsLeft = Self.settlePolls
             startPollingIfNeeded()
             return RenderError.wrapping(error).errorDescription ?? "Something went wrong."
         }
         actionResult = ActionResult(message: "Saved.", isFailure: false)
         // A plan or disk change can leave the database mid-transition, so this may start polling.
         await reload()
+        settlePollsLeft = Self.settlePolls
         startPollingIfNeeded()
         return nil
     }
@@ -297,10 +315,20 @@ final class PostgresDetailStore {
         }
     }
 
-    /// Polls while the status is still moving, and stops as soon as it settles — so an idle
-    /// database costs no requests at all.
+    private var needsPolling: Bool {
+        database?.status.isTransitional == true || settlePollsLeft > 0
+    }
+
+    /// Polls while the status is still moving or a save's window is open, and stops as soon as both
+    /// are done — so an idle database costs no requests at all.
     private func startPollingIfNeeded() {
-        guard database?.status.isTransitional == true, !isDeleted else {
+        // A change the last load already shows (the screen opened mid-restart, or the save's reload
+        // caught it) counts as seen, so it gets the same recovery window as one a poll finds.
+        if database?.status.isTransitional == true {
+            sawChange = true
+            settlePollsLeft = Self.recoveryPolls
+        }
+        guard needsPolling, !isDeleted else {
             stopPolling()
             return
         }
@@ -312,8 +340,22 @@ final class PostgresDetailStore {
                 try? await Task.sleep(for: interval)
                 guard !Task.isCancelled, let self else { return }
                 await self.reload()
-                if self.database?.status.isTransitional != true {
+                // Left the screen during the reload: stopPolling already reset the state.
+                guard !Task.isCancelled else { return }
+                // While a change runs, keep the window open; once it ends, stop at `available` and
+                // give anything else (a brief `unavailable`) the window to clear.
+                let status = self.database?.status
+                if status?.isTransitional == true {
+                    self.sawChange = true
+                    self.settlePollsLeft = Self.recoveryPolls
+                } else if self.sawChange, status == .available {
+                    self.settlePollsLeft = 0
+                } else if self.settlePollsLeft > 0 {
+                    self.settlePollsLeft -= 1
+                }
+                if !self.needsPolling {
                     self.pollTask = nil
+                    self.sawChange = false
                     return
                 }
             }

@@ -211,6 +211,134 @@ struct KeyValueEditTests {
         #expect(detailGets() > afterSave)
     }
 
+    // MARK: - Checking after a save
+
+    /// A store polling every 20 ms whose detail GETs after the PATCH answer `statuses` in order,
+    /// then the last one forever. Returns it saved with a rename, and a count of detail GETs.
+    private func savedWithStatuses(
+        _ statuses: [String]
+    ) async throws -> (KeyValueDetailStore, () -> Int) {
+        let patched = LockedFlag(), afterPatch = LockedCounter()
+        let (client, sent) = recordingClient { method, path in
+            switch method {
+            case .patch:
+                patched.value = true
+                return (200, Fixtures.keyValueJSON())
+            default:
+                if path.contains("/connection-info") { return (200, Fixtures.keyValueConnectionInfo) }
+                guard patched.value else { return (200, Fixtures.keyValueJSON()) }
+                let index = min(afterPatch.next(), statuses.count - 1)
+                return (200, Fixtures.keyValueJSON(status: statuses[index]))
+            }
+        }
+        let store = KeyValueDetailStore(client: client, keyValueID: "red-1", pollInterval: .milliseconds(20))
+        await store.load()
+        var draft = try edit(store)
+        draft.fields.name = "renamed"
+        #expect(await store.save(draft) == nil)
+        let detailGets = { sent.all.filter { $0.method == .get && $0.path.hasSuffix("/key-value/red-1") }.count }
+        return (store, detailGets)
+    }
+
+    /// Waits until `count` stops changing for a while (polling has stopped), or gives up.
+    private func settled(_ count: () -> Int) async throws -> Int {
+        var last = count(), quietSince = ContinuousClock.now
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+            let now = count()
+            if now != last {
+                last = now
+                quietSince = ContinuousClock.now
+            } else if ContinuousClock.now - quietSince > .milliseconds(300) {
+                break
+            }
+        }
+        return last
+    }
+
+    @Test("a save keeps checking, catches a restart that starts late, and stops once it settles")
+    func saveCatchesLateRestart() async throws {
+        // Seen live: `available` on the reload right after the save, `config_restart` moments later.
+        let (store, detailGets) = try await savedWithStatuses(["available", "config_restart", "available"])
+        defer { store.stopPolling() }
+        let total = try await settled(detailGets)
+        // load, the save's reload, the poll that sees the restart, the poll that sees it settle —
+        // and no more, because `available` after a restart ends the checking.
+        #expect(total == 4)
+        #expect(store.instance?.status == .available)
+    }
+
+    @Test("after a restart, a brief unavailable doesn't stop the checking")
+    func restartPassesThroughUnavailable() async throws {
+        // Seen live: a Key Value restart reported `unavailable` before `available` again.
+        let (store, detailGets) = try await savedWithStatuses(
+            ["available", "config_restart", "unavailable", "unavailable", "available"]
+        )
+        defer { store.stopPolling() }
+        let total = try await settled(detailGets)
+        // load, the save's reload, then one poll for each status after it, ending on `available`.
+        #expect(total == 6)
+        #expect(store.instance?.status == .available)
+    }
+
+    @Test("after a restart, an instance that stays unavailable stops the checking eventually")
+    func restartStuckUnavailableEnds() async throws {
+        let (store, detailGets) = try await savedWithStatuses(["available", "config_restart", "unavailable"])
+        defer { store.stopPolling() }
+        let total = try await settled(detailGets)
+        // load, the save's reload, the poll that sees the restart, then the recovery window.
+        #expect(total == 3 + KeyValueDetailStore.recoveryPolls)
+        #expect(store.instance?.status == .unavailable)
+    }
+
+    @Test("a save whose own reload sees the restart stops checking once it's available")
+    func saveReloadSeesRestart() async throws {
+        let (store, detailGets) = try await savedWithStatuses(["config_restart", "available"])
+        defer { store.stopPolling() }
+        let total = try await settled(detailGets)
+        // load, the save's reload (restarting), then one poll that sees it available.
+        #expect(total == 3)
+        #expect(store.instance?.status == .available)
+    }
+
+    @Test("a screen opened mid-restart waits out a brief unavailable")
+    func openedMidRestart() async throws {
+        let statuses = ["config_restart", "unavailable", "unavailable", "available"]
+        let gets = LockedCounter()
+        let (client, sent) = recordingClient { _, path in
+            if path.contains("/connection-info") { return (200, Fixtures.keyValueConnectionInfo) }
+            let index = min(gets.next(), statuses.count - 1)
+            return (200, Fixtures.keyValueJSON(status: statuses[index]))
+        }
+        let store = KeyValueDetailStore(client: client, keyValueID: "red-1", pollInterval: .milliseconds(20))
+        defer { store.stopPolling() }
+        await store.load()
+        let total = try await settled { sent.all.filter { $0.method == .get && $0.path.hasSuffix("/key-value/red-1") }.count }
+        #expect(total == statuses.count)
+        #expect(store.instance?.status == .available)
+    }
+
+    @Test("a save whose status never changes stops checking after the window")
+    func saveWindowEnds() async throws {
+        let (store, detailGets) = try await savedWithStatuses(["available"])
+        defer { store.stopPolling() }
+        let total = try await settled(detailGets)
+        // load, the save's reload, then one poll for each step of the window.
+        #expect(total == 2 + KeyValueDetailStore.settlePolls)
+    }
+
+    @Test("leaving the screen during the window stops checking")
+    func stopPollingEndsWindow() async throws {
+        let (store, detailGets) = try await savedWithStatuses(["available"])
+        store.stopPolling()
+        let total = try await settled(detailGets)
+        #expect(total == 2)
+        // Coming back doesn't reopen the window for a settled instance.
+        await store.refresh()
+        #expect(try await settled(detailGets) == 3)
+    }
+
     // MARK: - Delete
 
     @Test("a delete marks the instance deleted, and it never loads again")

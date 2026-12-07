@@ -69,6 +69,21 @@ final class KeyValueEditScreensTests: XCTestCase {
         }
         XCTAssertTrue(app.navigationBars[newName].waitForExistence(timeout: AppDriver.timeout), "The screen doesn't show the new name")
         driver.screenshot("keyvalue-edited")
+
+        // Render starts the restart only after answering the save, so the screen has to keep
+        // checking to notice it. Opt-in, since not every edit restarts the instance.
+        if AppDriver.value("UI_EXPECT_RESTART") == "1" {
+            let watching = app.staticTexts["Watching for updates…"]
+            XCTAssertTrue(watching.waitForExistence(timeout: 40), "The screen never noticed the restart")
+            driver.screenshot("keyvalue-restarting")
+            let settled = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: gone, object: watching)], timeout: 600)
+            XCTAssertEqual(settled, .completed, "The screen still shows the restart after 10 minutes")
+            // Render can report `unavailable` briefly as a restart ends; the screen keeps checking for
+            // up to 20 polls (about 2 minutes) to wait it out, so allow that plus time for the requests.
+            let available = app.descendants(matching: .any)["Status: Available"].firstMatch
+            XCTAssertTrue(available.waitForExistence(timeout: 150), "The screen didn't end on Available")
+            driver.screenshot("keyvalue-restarted")
+        }
     }
 
     func testDeleteKeyValue() throws {
