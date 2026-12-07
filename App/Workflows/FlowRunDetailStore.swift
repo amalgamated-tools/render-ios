@@ -194,15 +194,12 @@ final class FlowRunStepStore {
             let loaded = try await client.api.getFlowRunStep(
                 path: .init(flowRunId: runID, stepSeq: step.seq),
                 // Only a step repeated under one seq has a key. Render accepts "" too, but leaving it
-                // out says the same thing more plainly.
-                query: .init(stepKey: step.stepKey.isEmpty ? nil : step.stepKey)
+                // out says the same thing more plainly. Without includeAttempts, Render leaves out
+                // failedAttempts (checked live, Dec 2026).
+                query: .init(stepKey: step.stepKey.isEmpty ? nil : step.stepKey, includeAttempts: true)
             ).ok.body.json
             step = FlowRunStep(loaded)
-            var loadedDetail = FlowRunStepDetail(loaded)
-            if !loadedDetail.listsFailedAttempts {
-                loadedDetail.failedAttempts = await probedFailedAttempts()
-            }
-            detail = loadedDetail
+            detail = FlowRunStepDetail(loaded)
             errorMessage = nil
         } catch {
             guard !Task.isCancelled else { return }
@@ -210,28 +207,6 @@ final class FlowRunStepStore {
         }
     }
 
-    /// Most tries asked about one by one, for when the step's own endpoint leaves out its list.
-    static let maxProbedAttempts: Int64 = 20
-
-    /// Asks for tries 0, 1, 2… until Render has none, which is how a step that never failed is
-    /// told apart: its try 0 is a 404. Render keeps only failed tries, so the successful one ends
-    /// the list too. Any other error ends it as well, since this list is extra and the step's own
-    /// details have already loaded.
-    private func probedFailedAttempts() async -> [FlowRunStepAttempt] {
-        var found: [FlowRunStepAttempt] = []
-        for number in 0..<Self.maxProbedAttempts {
-            guard !Task.isCancelled,
-                  let record = try? await client.api.getFlowRunStepAttempt(
-                      path: .init(flowRunId: runID, stepSeq: step.seq, attempt: number),
-                      query: .init(stepKey: step.stepKey.isEmpty ? nil : step.stepKey)
-                  ).ok.body.json.value1 else { break }
-            found.append(FlowRunStepAttempt(
-                attempt: record.attempt, flowAttempt: record.flowAttempt,
-                startedAt: record.startedAt, completedAt: record.completedAt, retryAt: record.retryAt
-            ))
-        }
-        return FlowRunStepAttempt.sorted(found)
-    }
 }
 
 /// One failed try of a step, with the error it failed with, fetched when the try is opened.

@@ -402,7 +402,7 @@ struct FlowRunDetailStoreTests {
         #expect(store.detail?.input == "[\n  5\n]")
         #expect(store.detail?.result == "10")
         #expect(store.detail?.error == nil)
-        #expect(transport.requests.first?.path == "/flow-runs/frn-1/steps/0", "no empty stepKey sent")
+        #expect(transport.requests.first?.path == "/flow-runs/frn-1/steps/0?includeAttempts=true", "no empty stepKey sent")
     }
 
     @Test func aStepThatFinishedSinceTheListShowsItsNewStatus() async throws {
@@ -606,42 +606,7 @@ struct FlowRunStepAttemptTests {
         #expect(detail.failedAttempts[2].retryAt == nil)
     }
 
-    @Test func aStepWithNoFailuresListsNone() async throws {
-        let step = try await listedStep(FlowJSON.steps)
-        let (client, transport) = methodRouted { _, path in
-            path.contains("/attempts/") ? (404, #"{"message":"not found: flow run step"}"#) : (200, FlowJSON.step)
-        }
-        let store = FlowRunStepStore(client: client, runID: "frn-1", step: step)
-        await store.load()
-
-        #expect(store.detail?.failedAttempts.isEmpty == true)
-        #expect(transport.requests.filter { $0.path?.contains("/attempts/") == true }.count == 1, "only try 0 is asked for")
-    }
-
-    /// What Render actually sent live: a step that failed once, with no `failedAttempts` at all.
-    /// Try 0 is the failure; try 1, the success, isn't kept.
-    @Test func aStepWithoutTheListAsksForEachTry() async throws {
-        let listed = try await listedStep(
-            #"{"hasMore":false,"steps":[{"name":"flaky","seq":1,"startedAt":"2026-12-07T23:13:38.055Z","status":"succeeded","stepKey":"","type":"inline"}]}"#
-        )
-        let detail = #"{"completedAt":"2026-12-07T23:13:48.071Z","input":[1],"name":"flaky","result":"ok","seq":1,"startedAt":"2026-12-07T23:13:38.055Z","status":"succeeded","stepKey":"","type":"inline"}"#
-        let try0 = #"{"attempt":0,"completedAt":"2026-12-07T23:13:38.072Z","error":"failed on purpose","flowAttempt":0,"retryAt":"2026-12-07T23:13:48.071Z","startedAt":"2026-12-07T23:13:38.071Z"}"#
-        let (client, transport) = methodRouted { _, path in
-            if path == "/flow-runs/frn-1/steps/1/attempts/0" { return (200, try0) }
-            if path.contains("/attempts/") { return (404, #"{"message":"not found: flow run step"}"#) }
-            return (200, detail)
-        }
-        let store = FlowRunStepStore(client: client, runID: "frn-1", step: listed)
-        await store.load()
-
-        let attempts = try #require(store.detail?.failedAttempts)
-        #expect(attempts.map(\.id) == ["0/0"])
-        #expect(attempts.first?.retryAt != nil)
-        #expect(transport.requests.compactMap(\.path).filter { $0.contains("/attempts/") }
-            == ["/flow-runs/frn-1/steps/1/attempts/0", "/flow-runs/frn-1/steps/1/attempts/1"])
-    }
-
-    @Test func aStepThatSendsTheListIsNotProbed() async throws {
+    @Test func aStepAsksForItsFailedTries() async throws {
         let listed = try await listedStep(
             #"{"hasMore":false,"steps":[{"name":"flaky","seq":0,"startedAt":"2026-11-21T17:52:17.301Z","status":"running","stepKey":"k1","type":"inline"}]}"#
         )
@@ -650,7 +615,19 @@ struct FlowRunStepAttemptTests {
         await store.load()
 
         #expect(store.detail?.failedAttempts.count == 3)
-        #expect(transport.requests.count == 1)
+        #expect(transport.requests.map(\.path) == ["/flow-runs/frn-1/steps/0?stepKey=k1&includeAttempts=true"])
+    }
+
+    /// Render sends an empty list for a step that never failed, when asked for it.
+    @Test func aStepWithNoFailuresListsNone() async throws {
+        let step = try await listedStep(FlowJSON.steps)
+        let detail = FlowJSON.step.replacingOccurrences(of: "{", with: #"{"failedAttempts":[],"#, options: [], range: FlowJSON.step.range(of: "{"))
+        let (client, _) = RenderClient.stubbed(jsonBodies: [detail])
+        let store = FlowRunStepStore(client: client, runID: "frn-1", step: step)
+        await store.load()
+
+        #expect(store.detail?.failedAttempts.isEmpty == true)
+        #expect(store.errorMessage == nil)
     }
 
     @Test func opensATryForItsError() async throws {

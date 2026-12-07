@@ -158,16 +158,12 @@ struct FlowRunStepDetail: Hashable, Sendable {
     let result: String?
     let error: String?
     /// Earlier tries that failed, oldest first. A step that later succeeded still lists them.
-    var failedAttempts: [FlowRunStepAttempt]
-    /// Whether Render sent the list. The spec has it, but Render's step endpoint left it out on a
-    /// step that had failed once (checked live, Dec 2026), so the store then asks for each try.
-    let listsFailedAttempts: Bool
+    let failedAttempts: [FlowRunStepAttempt]
 
     init(_ step: Operations.GetFlowRunStep.Output.Ok.Body.JsonPayload) {
         input = step.input.map(TaskRunFormat.json)
         result = step.result.map(TaskRunFormat.json)
         error = step.error.flatMap { $0.isEmpty ? nil : $0 }
-        listsFailedAttempts = step.failedAttempts != nil
         failedAttempts = FlowRunStepAttempt.sorted((step.failedAttempts ?? []).map {
             FlowRunStepAttempt(
                 attempt: $0.attempt, flowAttempt: $0.flowAttempt,
