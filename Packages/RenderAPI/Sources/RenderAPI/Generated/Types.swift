@@ -14873,22 +14873,10 @@ public enum Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/sandboxWithCursor/sandbox/sandboxGroupId`.
                 public var sandboxGroupId: Swift.String?
-                /// The sandbox's current status.
+                /// The sandbox's current status. Free text: see Scripts/sandbox-quirks.py.
                 ///
                 /// - Remark: Generated from `#/components/schemas/sandboxWithCursor/sandbox/status`.
-                @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case creating = "creating"
-                    case running = "running"
-                    case suspending = "suspending"
-                    case suspended = "suspended"
-                    case resuming = "resuming"
-                    case errored = "errored"
-                    case terminated = "terminated"
-                }
-                /// The sandbox's current status.
-                ///
-                /// - Remark: Generated from `#/components/schemas/sandboxWithCursor/sandbox/status`.
-                public var status: Components.Schemas.SandboxWithCursor.SandboxPayload.StatusPayload
+                public var status: Swift.String
                 /// The sandbox's compute plan. See `sandboxPlan` for known values.
                 ///
                 /// - Remark: Generated from `#/components/schemas/sandboxWithCursor/sandbox/plan`.
@@ -14960,31 +14948,15 @@ public enum Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/sandboxWithCursor/sandbox/networkPolicy`.
                 public struct NetworkPolicyPayload: Codable, Hashable, Sendable {
-                    /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                    /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`. Free text: see Scripts/sandbox-quirks.py.
                     ///
                     /// - Remark: Generated from `#/components/schemas/sandboxWithCursor/sandbox/networkPolicy/type`.
-                    @frozen public enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case allowAll = "allow-all"
-                        case denyAll = "deny-all"
-                        case allowList = "allow-list"
-                    }
-                    /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                    ///
-                    /// - Remark: Generated from `#/components/schemas/sandboxWithCursor/sandbox/networkPolicy/type`.
-                    public var _type: Components.Schemas.SandboxWithCursor.SandboxPayload.NetworkPolicyPayload._TypePayload
-                    /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                    ///
-                    /// - Remark: Generated from `#/components/schemas/sandboxWithCursor/sandbox/networkPolicy/default`.
-                    @frozen public enum DefaultPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                        case allowAll = "allow-all"
-                        case denyAll = "deny-all"
-                        case allowList = "allow-list"
-                    }
-                    /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                    public var _type: Swift.String
+                    /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`. Free text: see Scripts/sandbox-quirks.py.
                     ///
                     /// - Remark: Generated from `#/components/schemas/sandboxWithCursor/sandbox/networkPolicy/default`.
                     @available(*, deprecated)
-                    public var _default: Components.Schemas.SandboxWithCursor.SandboxPayload.NetworkPolicyPayload.DefaultPayload?
+                    public var _default: Swift.String?
                     /// A destination that sandboxes can access when the network policy is `allow-list`.
                     ///
                     /// - Remark: Generated from `#/components/schemas/sandboxWithCursor/sandbox/networkPolicy/RulesPayload`.
@@ -14994,24 +14966,18 @@ public enum Components {
                         ///
                         /// - Remark: Generated from `#/components/schemas/sandboxWithCursor/sandbox/networkPolicy/RulesPayload/domain`.
                         public var domain: Swift.String
-                        /// The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
+                        /// The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols. Free text: see Scripts/sandbox-quirks.py.
                         ///
                         /// - Remark: Generated from `#/components/schemas/sandboxWithCursor/sandbox/networkPolicy/RulesPayload/protocol`.
-                        @frozen public enum _ProtocolPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case https = "https"
-                        }
-                        /// The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
-                        ///
-                        /// - Remark: Generated from `#/components/schemas/sandboxWithCursor/sandbox/networkPolicy/RulesPayload/protocol`.
-                        public var _protocol: Components.Schemas.SandboxWithCursor.SandboxPayload.NetworkPolicyPayload.RulesPayloadPayload._ProtocolPayload?
+                        public var _protocol: Swift.String?
                         /// Creates a new `RulesPayloadPayload`.
                         ///
                         /// - Parameters:
                         ///   - domain: The hostname this rule allows, up to 253 characters. Matching is exact: `foo.local` does not match `api.foo.local`. Use a separate rule or `*.foo.local` for subdomains. A wildcard is allowed only as the leftmost label.
-                        ///   - _protocol: The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
+                        ///   - _protocol: The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols. Free text: see Scripts/sandbox-quirks.py.
                         public init(
                             domain: Swift.String,
-                            _protocol: Components.Schemas.SandboxWithCursor.SandboxPayload.NetworkPolicyPayload.RulesPayloadPayload._ProtocolPayload? = nil
+                            _protocol: Swift.String? = nil
                         ) {
                             self.domain = domain
                             self._protocol = _protocol
@@ -15034,12 +15000,12 @@ public enum Components {
                     /// Creates a new `NetworkPolicyPayload`.
                     ///
                     /// - Parameters:
-                    ///   - _type: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                    ///   - _default: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                    ///   - _type: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`. Free text: see Scripts/sandbox-quirks.py.
+                    ///   - _default: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`. Free text: see Scripts/sandbox-quirks.py.
                     ///   - rules: Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.
                     public init(
-                        _type: Components.Schemas.SandboxWithCursor.SandboxPayload.NetworkPolicyPayload._TypePayload,
-                        _default: Components.Schemas.SandboxWithCursor.SandboxPayload.NetworkPolicyPayload.DefaultPayload? = nil,
+                        _type: Swift.String,
+                        _default: Swift.String? = nil,
                         rules: Components.Schemas.SandboxWithCursor.SandboxPayload.NetworkPolicyPayload.RulesPayload? = nil
                     ) {
                         self._type = _type
@@ -15083,7 +15049,7 @@ public enum Components {
                 ///   - id: The ID of the sandbox.
                 ///   - name: The label set when the sandbox was created.
                 ///   - sandboxGroupId: The ID of the sandbox group.
-                ///   - status: The sandbox's current status.
+                ///   - status: The sandbox's current status. Free text: see Scripts/sandbox-quirks.py.
                 ///   - plan: The sandbox's compute plan. See `sandboxPlan` for known values.
                 ///   - networkPolicy: The policy that controls outbound traffic from the sandbox.
                 ///   - region: The Render region where the sandbox runs.
@@ -15095,7 +15061,7 @@ public enum Components {
                     id: Swift.String,
                     name: Swift.String? = nil,
                     sandboxGroupId: Swift.String? = nil,
-                    status: Components.Schemas.SandboxWithCursor.SandboxPayload.StatusPayload,
+                    status: Swift.String,
                     plan: Components.Schemas.SandboxWithCursor.SandboxPayload.PlanPayload,
                     networkPolicy: Components.Schemas.SandboxWithCursor.SandboxPayload.NetworkPolicyPayload,
                     region: Swift.String,
@@ -15170,30 +15136,14 @@ public enum Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/executionWithCursor/execution/sandboxId`.
                 public var sandboxId: Swift.String
-                /// Whether the execution is a command run or a file transfer.
+                /// Whether the execution is a command run or a file transfer. Free text: see Scripts/sandbox-quirks.py.
                 ///
                 /// - Remark: Generated from `#/components/schemas/executionWithCursor/execution/type`.
-                @frozen public enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case runs = "runs"
-                    case files = "files"
-                }
-                /// Whether the execution is a command run or a file transfer.
-                ///
-                /// - Remark: Generated from `#/components/schemas/executionWithCursor/execution/type`.
-                public var _type: Components.Schemas.ExecutionWithCursor.ExecutionPayload._TypePayload
-                /// The command run or file transfer operation authorized by the connect token.
+                public var _type: Swift.String
+                /// The command run or file transfer operation authorized by the connect token. Free text: see Scripts/sandbox-quirks.py.
                 ///
                 /// - Remark: Generated from `#/components/schemas/executionWithCursor/execution/operation`.
-                @frozen public enum OperationPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case sync = "sync"
-                    case stream = "stream"
-                    case upload = "upload"
-                    case download = "download"
-                }
-                /// The command run or file transfer operation authorized by the connect token.
-                ///
-                /// - Remark: Generated from `#/components/schemas/executionWithCursor/execution/operation`.
-                public var operation: Components.Schemas.ExecutionWithCursor.ExecutionPayload.OperationPayload
+                public var operation: Swift.String
                 /// The command run in the sandbox, or the target path for a file transfer. Command text may be redacted or truncated. Omitted if you do not have permission to view execution commands.
                 ///
                 ///
@@ -15220,8 +15170,8 @@ public enum Components {
                 /// - Parameters:
                 ///   - id: The ID of the sandbox execution.
                 ///   - sandboxId: The ID of the sandbox.
-                ///   - _type: Whether the execution is a command run or a file transfer.
-                ///   - operation: The command run or file transfer operation authorized by the connect token.
+                ///   - _type: Whether the execution is a command run or a file transfer. Free text: see Scripts/sandbox-quirks.py.
+                ///   - operation: The command run or file transfer operation authorized by the connect token. Free text: see Scripts/sandbox-quirks.py.
                 ///   - command: The command run in the sandbox, or the target path for a file transfer. Command text may be redacted or truncated. Omitted if you do not have permission to view execution commands.
                 ///   - userId: The ID of the user the execution token was created for.
                 ///   - startedAt: The timestamp when the execution token was created, in ISO 8601 format.
@@ -15230,8 +15180,8 @@ public enum Components {
                 public init(
                     id: Swift.String,
                     sandboxId: Swift.String,
-                    _type: Components.Schemas.ExecutionWithCursor.ExecutionPayload._TypePayload,
-                    operation: Components.Schemas.ExecutionWithCursor.ExecutionPayload.OperationPayload,
+                    _type: Swift.String,
+                    operation: Swift.String,
                     command: Swift.String? = nil,
                     userId: Swift.String,
                     startedAt: Foundation.Date,
@@ -15310,30 +15260,14 @@ public enum Components {
                 /// - Remark: Generated from `#/components/schemas/sandboxSnapshotWithCursor/snapshot/name`.
                 public var name: Swift.String?
                 /// The state to capture. A `filesystem` snapshot captures the writable filesystem and can be restored to any plan. A `runtime` snapshot also captures memory and CPU state and must be restored to the source sandbox plan.
-                ///
-                ///
-                /// - Remark: Generated from `#/components/schemas/sandboxSnapshotWithCursor/snapshot/kind`.
-                @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case filesystem = "filesystem"
-                    case runtime = "runtime"
-                }
-                /// The state to capture. A `filesystem` snapshot captures the writable filesystem and can be restored to any plan. A `runtime` snapshot also captures memory and CPU state and must be restored to the source sandbox plan.
-                ///
+                ///  Free text: see Scripts/sandbox-quirks.py.
                 ///
                 /// - Remark: Generated from `#/components/schemas/sandboxSnapshotWithCursor/snapshot/kind`.
-                public var kind: Components.Schemas.SandboxSnapshotWithCursor.SnapshotPayload.KindPayload
-                /// The snapshot's current status.
+                public var kind: Swift.String
+                /// The snapshot's current status. Free text: see Scripts/sandbox-quirks.py.
                 ///
                 /// - Remark: Generated from `#/components/schemas/sandboxSnapshotWithCursor/snapshot/status`.
-                @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case creating = "creating"
-                    case available = "available"
-                    case failed = "failed"
-                }
-                /// The snapshot's current status.
-                ///
-                /// - Remark: Generated from `#/components/schemas/sandboxSnapshotWithCursor/snapshot/status`.
-                public var status: Components.Schemas.SandboxSnapshotWithCursor.SnapshotPayload.StatusPayload
+                public var status: Swift.String
                 /// The source sandbox's compute plan when the snapshot was captured. See `sandboxPlan` for known values.
                 ///
                 /// - Remark: Generated from `#/components/schemas/sandboxSnapshotWithCursor/snapshot/plan`.
@@ -15435,7 +15369,7 @@ public enum Components {
                 ///   - sourceSandboxId: The ID of the sandbox.
                 ///   - name: A case-sensitive name for snapshots in a sandbox group, up to 64 characters. Must not start with `snp-`. Multiple snapshots can share a name. When creating a sandbox by snapshot name, Render uses the most recently created snapshot with that name that is `available` and unexpired.
                 ///   - kind: The state to capture. A `filesystem` snapshot captures the writable filesystem and can be restored to any plan. A `runtime` snapshot also captures memory and CPU state and must be restored to the source sandbox plan.
-                ///   - status: The snapshot's current status.
+                ///   - status: The snapshot's current status. Free text: see Scripts/sandbox-quirks.py.
                 ///   - plan: The source sandbox's compute plan when the snapshot was captured. See `sandboxPlan` for known values.
                 ///   - requestedAt: The timestamp when the snapshot was requested, in ISO 8601 format.
                 ///   - capturedAt: The timestamp when capture completed, in ISO 8601 format. Null until the snapshot is `available`.
@@ -15448,8 +15382,8 @@ public enum Components {
                     sandboxGroupId: Swift.String,
                     sourceSandboxId: Swift.String,
                     name: Swift.String? = nil,
-                    kind: Components.Schemas.SandboxSnapshotWithCursor.SnapshotPayload.KindPayload,
-                    status: Components.Schemas.SandboxSnapshotWithCursor.SnapshotPayload.StatusPayload,
+                    kind: Swift.String,
+                    status: Swift.String,
                     plan: Components.Schemas.SandboxSnapshotWithCursor.SnapshotPayload.PlanPayload,
                     requestedAt: Foundation.Date,
                     capturedAt: Foundation.Date? = nil,
@@ -15576,19 +15510,10 @@ public enum Components {
                 ///
                 /// - Remark: Generated from `#/components/schemas/sandboxBuildWithCursor/build/sourceDigest`.
                 public var sourceDigest: Swift.String
-                /// The sandbox build's current status.
+                /// The sandbox build's current status. Free text: see Scripts/sandbox-quirks.py.
                 ///
                 /// - Remark: Generated from `#/components/schemas/sandboxBuildWithCursor/build/status`.
-                @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                    case pending = "pending"
-                    case running = "running"
-                    case succeeded = "succeeded"
-                    case failed = "failed"
-                }
-                /// The sandbox build's current status.
-                ///
-                /// - Remark: Generated from `#/components/schemas/sandboxBuildWithCursor/build/status`.
-                public var status: Components.Schemas.SandboxBuildWithCursor.BuildPayload.StatusPayload
+                public var status: Swift.String
                 /// A description of why the build failed. Null unless the status is `failed`. May include error text from the image registry. When displaying errors, use `failureCode` to select the main message and show this value as additional detail.
                 ///
                 ///
@@ -15615,7 +15540,7 @@ public enum Components {
                 ///   - name: The name used to select this image when creating a sandbox. Multiple builds can share a name.
                 ///   - source: The source container image used for this build.
                 ///   - sourceDigest: The digest of the source image converted by this build.
-                ///   - status: The sandbox build's current status.
+                ///   - status: The sandbox build's current status. Free text: see Scripts/sandbox-quirks.py.
                 ///   - failureReason: A description of why the build failed. Null unless the status is `failed`. May include error text from the image registry. When displaying errors, use `failureCode` to select the main message and show this value as additional detail.
                 ///   - failureCode: A machine-readable reason the build failed. Null unless the status is `failed`. See `sandboxBuildFailureCode` for known codes. Treat unrecognized codes as `internal_error`.
                 ///   - createdAt: The timestamp when the sandbox build was created, in ISO 8601 format.
@@ -15626,7 +15551,7 @@ public enum Components {
                     name: Swift.String,
                     source: Components.Schemas.SandboxBuildWithCursor.BuildPayload.SourcePayload,
                     sourceDigest: Swift.String,
-                    status: Components.Schemas.SandboxBuildWithCursor.BuildPayload.StatusPayload,
+                    status: Swift.String,
                     failureReason: Swift.String? = nil,
                     failureCode: Swift.String? = nil,
                     createdAt: Foundation.Date,
@@ -103359,22 +103284,10 @@ public enum Operations {
                             ///
                             /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/sandboxGroupId`.
                             public var sandboxGroupId: Swift.String?
-                            /// The sandbox's current status.
+                            /// The sandbox's current status. Free text: see Scripts/sandbox-quirks.py.
                             ///
                             /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/status`.
-                            @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case creating = "creating"
-                                case running = "running"
-                                case suspending = "suspending"
-                                case suspended = "suspended"
-                                case resuming = "resuming"
-                                case errored = "errored"
-                                case terminated = "terminated"
-                            }
-                            /// The sandbox's current status.
-                            ///
-                            /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/status`.
-                            public var status: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.StatusPayload
+                            public var status: Swift.String
                             /// The sandbox's compute plan. See `sandboxPlan` for known values.
                             ///
                             /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/plan`.
@@ -103446,31 +103359,15 @@ public enum Operations {
                             ///
                             /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy`.
                             public struct NetworkPolicyPayload: Codable, Hashable, Sendable {
-                                /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`. Free text: see Scripts/sandbox-quirks.py.
                                 ///
                                 /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/type`.
-                                @frozen public enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                    case allowAll = "allow-all"
-                                    case denyAll = "deny-all"
-                                    case allowList = "allow-list"
-                                }
-                                /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                                ///
-                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/type`.
-                                public var _type: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload._TypePayload
-                                /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                                ///
-                                /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/default`.
-                                @frozen public enum DefaultPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                    case allowAll = "allow-all"
-                                    case denyAll = "deny-all"
-                                    case allowList = "allow-list"
-                                }
-                                /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                public var _type: Swift.String
+                                /// How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`. Free text: see Scripts/sandbox-quirks.py.
                                 ///
                                 /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/default`.
                                 @available(*, deprecated)
-                                public var _default: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.DefaultPayload?
+                                public var _default: Swift.String?
                                 /// A destination that sandboxes can access when the network policy is `allow-list`.
                                 ///
                                 /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/RulesPayload`.
@@ -103480,24 +103377,18 @@ public enum Operations {
                                     ///
                                     /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/RulesPayload/domain`.
                                     public var domain: Swift.String
-                                    /// The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
+                                    /// The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols. Free text: see Scripts/sandbox-quirks.py.
                                     ///
                                     /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/RulesPayload/protocol`.
-                                    @frozen public enum _ProtocolPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                        case https = "https"
-                                    }
-                                    /// The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
-                                    ///
-                                    /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/GET/responses/200/content/json/value1/networkPolicy/RulesPayload/protocol`.
-                                    public var _protocol: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.RulesPayloadPayload._ProtocolPayload?
+                                    public var _protocol: Swift.String?
                                     /// Creates a new `RulesPayloadPayload`.
                                     ///
                                     /// - Parameters:
                                     ///   - domain: The hostname this rule allows, up to 253 characters. Matching is exact: `foo.local` does not match `api.foo.local`. Use a separate rule or `*.foo.local` for subdomains. A wildcard is allowed only as the leftmost label.
-                                    ///   - _protocol: The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols.
+                                    ///   - _protocol: The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols. Free text: see Scripts/sandbox-quirks.py.
                                     public init(
                                         domain: Swift.String,
-                                        _protocol: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.RulesPayloadPayload._ProtocolPayload? = nil
+                                        _protocol: Swift.String? = nil
                                     ) {
                                         self.domain = domain
                                         self._protocol = _protocol
@@ -103520,12 +103411,12 @@ public enum Operations {
                                 /// Creates a new `NetworkPolicyPayload`.
                                 ///
                                 /// - Parameters:
-                                ///   - _type: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
-                                ///   - _default: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.
+                                ///   - _type: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`. Free text: see Scripts/sandbox-quirks.py.
+                                ///   - _default: How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`. Free text: see Scripts/sandbox-quirks.py.
                                 ///   - rules: Destinations the sandbox may reach, present when `type` is `allow-list` and absent otherwise. Each domain may be listed once.
                                 public init(
-                                    _type: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload._TypePayload,
-                                    _default: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.DefaultPayload? = nil,
+                                    _type: Swift.String,
+                                    _default: Swift.String? = nil,
                                     rules: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload.RulesPayload? = nil
                                 ) {
                                     self._type = _type
@@ -103569,7 +103460,7 @@ public enum Operations {
                             ///   - id: The ID of the sandbox.
                             ///   - name: The label set when the sandbox was created.
                             ///   - sandboxGroupId: The ID of the sandbox group.
-                            ///   - status: The sandbox's current status.
+                            ///   - status: The sandbox's current status. Free text: see Scripts/sandbox-quirks.py.
                             ///   - plan: The sandbox's compute plan. See `sandboxPlan` for known values.
                             ///   - networkPolicy: The policy that controls outbound traffic from the sandbox.
                             ///   - region: The Render region where the sandbox runs.
@@ -103581,7 +103472,7 @@ public enum Operations {
                                 id: Swift.String,
                                 name: Swift.String? = nil,
                                 sandboxGroupId: Swift.String? = nil,
-                                status: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.StatusPayload,
+                                status: Swift.String,
                                 plan: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.PlanPayload,
                                 networkPolicy: Operations.RetrieveSandbox.Output.Ok.Body.JsonPayload.Value1Payload.NetworkPolicyPayload,
                                 region: Swift.String,
@@ -104286,30 +104177,14 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/execs/{execId}/GET/responses/200/content/json/sandboxId`.
                         public var sandboxId: Swift.String
-                        /// Whether the execution is a command run or a file transfer.
+                        /// Whether the execution is a command run or a file transfer. Free text: see Scripts/sandbox-quirks.py.
                         ///
                         /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/execs/{execId}/GET/responses/200/content/json/type`.
-                        @frozen public enum _TypePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case runs = "runs"
-                            case files = "files"
-                        }
-                        /// Whether the execution is a command run or a file transfer.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/execs/{execId}/GET/responses/200/content/json/type`.
-                        public var _type: Operations.RetrieveSandboxExecution.Output.Ok.Body.JsonPayload._TypePayload
-                        /// The command run or file transfer operation authorized by the connect token.
+                        public var _type: Swift.String
+                        /// The command run or file transfer operation authorized by the connect token. Free text: see Scripts/sandbox-quirks.py.
                         ///
                         /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/execs/{execId}/GET/responses/200/content/json/operation`.
-                        @frozen public enum OperationPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case sync = "sync"
-                            case stream = "stream"
-                            case upload = "upload"
-                            case download = "download"
-                        }
-                        /// The command run or file transfer operation authorized by the connect token.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/execs/{execId}/GET/responses/200/content/json/operation`.
-                        public var operation: Operations.RetrieveSandboxExecution.Output.Ok.Body.JsonPayload.OperationPayload
+                        public var operation: Swift.String
                         /// The command run in the sandbox, or the target path for a file transfer. Command text may be redacted or truncated. Omitted if you do not have permission to view execution commands.
                         ///
                         ///
@@ -104336,8 +104211,8 @@ public enum Operations {
                         /// - Parameters:
                         ///   - id: The ID of the sandbox execution.
                         ///   - sandboxId: The ID of the sandbox.
-                        ///   - _type: Whether the execution is a command run or a file transfer.
-                        ///   - operation: The command run or file transfer operation authorized by the connect token.
+                        ///   - _type: Whether the execution is a command run or a file transfer. Free text: see Scripts/sandbox-quirks.py.
+                        ///   - operation: The command run or file transfer operation authorized by the connect token. Free text: see Scripts/sandbox-quirks.py.
                         ///   - command: The command run in the sandbox, or the target path for a file transfer. Command text may be redacted or truncated. Omitted if you do not have permission to view execution commands.
                         ///   - userId: The ID of the user the execution token was created for.
                         ///   - startedAt: The timestamp when the execution token was created, in ISO 8601 format.
@@ -104346,8 +104221,8 @@ public enum Operations {
                         public init(
                             id: Swift.String,
                             sandboxId: Swift.String,
-                            _type: Operations.RetrieveSandboxExecution.Output.Ok.Body.JsonPayload._TypePayload,
-                            operation: Operations.RetrieveSandboxExecution.Output.Ok.Body.JsonPayload.OperationPayload,
+                            _type: Swift.String,
+                            operation: Swift.String,
                             command: Swift.String? = nil,
                             userId: Swift.String,
                             startedAt: Foundation.Date,
@@ -111742,19 +111617,10 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/builds/{buildId}/GET/responses/200/content/json/sourceDigest`.
                         public var sourceDigest: Swift.String
-                        /// The sandbox build's current status.
+                        /// The sandbox build's current status. Free text: see Scripts/sandbox-quirks.py.
                         ///
                         /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/builds/{buildId}/GET/responses/200/content/json/status`.
-                        @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case pending = "pending"
-                            case running = "running"
-                            case succeeded = "succeeded"
-                            case failed = "failed"
-                        }
-                        /// The sandbox build's current status.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/builds/{buildId}/GET/responses/200/content/json/status`.
-                        public var status: Operations.RetrieveSandboxBuild.Output.Ok.Body.JsonPayload.StatusPayload
+                        public var status: Swift.String
                         /// A description of why the build failed. Null unless the status is `failed`. May include error text from the image registry. When displaying errors, use `failureCode` to select the main message and show this value as additional detail.
                         ///
                         ///
@@ -111781,7 +111647,7 @@ public enum Operations {
                         ///   - name: The name used to select this image when creating a sandbox. Multiple builds can share a name.
                         ///   - source: The source container image used for this build.
                         ///   - sourceDigest: The digest of the source image converted by this build.
-                        ///   - status: The sandbox build's current status.
+                        ///   - status: The sandbox build's current status. Free text: see Scripts/sandbox-quirks.py.
                         ///   - failureReason: A description of why the build failed. Null unless the status is `failed`. May include error text from the image registry. When displaying errors, use `failureCode` to select the main message and show this value as additional detail.
                         ///   - failureCode: A machine-readable reason the build failed. Null unless the status is `failed`. See `sandboxBuildFailureCode` for known codes. Treat unrecognized codes as `internal_error`.
                         ///   - createdAt: The timestamp when the sandbox build was created, in ISO 8601 format.
@@ -111792,7 +111658,7 @@ public enum Operations {
                             name: Swift.String,
                             source: Operations.RetrieveSandboxBuild.Output.Ok.Body.JsonPayload.SourcePayload,
                             sourceDigest: Swift.String,
-                            status: Operations.RetrieveSandboxBuild.Output.Ok.Body.JsonPayload.StatusPayload,
+                            status: Swift.String,
                             failureReason: Swift.String? = nil,
                             failureCode: Swift.String? = nil,
                             createdAt: Foundation.Date,
@@ -112916,30 +112782,14 @@ public enum Operations {
                         /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/snapshots/{snapshotId}/GET/responses/200/content/json/name`.
                         public var name: Swift.String?
                         /// The state to capture. A `filesystem` snapshot captures the writable filesystem and can be restored to any plan. A `runtime` snapshot also captures memory and CPU state and must be restored to the source sandbox plan.
-                        ///
-                        ///
-                        /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/snapshots/{snapshotId}/GET/responses/200/content/json/kind`.
-                        @frozen public enum KindPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case filesystem = "filesystem"
-                            case runtime = "runtime"
-                        }
-                        /// The state to capture. A `filesystem` snapshot captures the writable filesystem and can be restored to any plan. A `runtime` snapshot also captures memory and CPU state and must be restored to the source sandbox plan.
-                        ///
+                        ///  Free text: see Scripts/sandbox-quirks.py.
                         ///
                         /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/snapshots/{snapshotId}/GET/responses/200/content/json/kind`.
-                        public var kind: Operations.RetrieveSandboxSnapshot.Output.Ok.Body.JsonPayload.KindPayload
-                        /// The snapshot's current status.
+                        public var kind: Swift.String
+                        /// The snapshot's current status. Free text: see Scripts/sandbox-quirks.py.
                         ///
                         /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/snapshots/{snapshotId}/GET/responses/200/content/json/status`.
-                        @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                            case creating = "creating"
-                            case available = "available"
-                            case failed = "failed"
-                        }
-                        /// The snapshot's current status.
-                        ///
-                        /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/snapshots/{snapshotId}/GET/responses/200/content/json/status`.
-                        public var status: Operations.RetrieveSandboxSnapshot.Output.Ok.Body.JsonPayload.StatusPayload
+                        public var status: Swift.String
                         /// The source sandbox's compute plan when the snapshot was captured. See `sandboxPlan` for known values.
                         ///
                         /// - Remark: Generated from `#/paths/sandbox-groups/{sandboxGroupId}/snapshots/{snapshotId}/GET/responses/200/content/json/plan`.
@@ -113041,7 +112891,7 @@ public enum Operations {
                         ///   - sourceSandboxId: The ID of the sandbox.
                         ///   - name: A case-sensitive name for snapshots in a sandbox group, up to 64 characters. Must not start with `snp-`. Multiple snapshots can share a name. When creating a sandbox by snapshot name, Render uses the most recently created snapshot with that name that is `available` and unexpired.
                         ///   - kind: The state to capture. A `filesystem` snapshot captures the writable filesystem and can be restored to any plan. A `runtime` snapshot also captures memory and CPU state and must be restored to the source sandbox plan.
-                        ///   - status: The snapshot's current status.
+                        ///   - status: The snapshot's current status. Free text: see Scripts/sandbox-quirks.py.
                         ///   - plan: The source sandbox's compute plan when the snapshot was captured. See `sandboxPlan` for known values.
                         ///   - requestedAt: The timestamp when the snapshot was requested, in ISO 8601 format.
                         ///   - capturedAt: The timestamp when capture completed, in ISO 8601 format. Null until the snapshot is `available`.
@@ -113054,8 +112904,8 @@ public enum Operations {
                             sandboxGroupId: Swift.String,
                             sourceSandboxId: Swift.String,
                             name: Swift.String? = nil,
-                            kind: Operations.RetrieveSandboxSnapshot.Output.Ok.Body.JsonPayload.KindPayload,
-                            status: Operations.RetrieveSandboxSnapshot.Output.Ok.Body.JsonPayload.StatusPayload,
+                            kind: Swift.String,
+                            status: Swift.String,
                             plan: Operations.RetrieveSandboxSnapshot.Output.Ok.Body.JsonPayload.PlanPayload,
                             requestedAt: Foundation.Date,
                             capturedAt: Foundation.Date? = nil,

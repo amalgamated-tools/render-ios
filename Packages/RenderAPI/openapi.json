@@ -22121,17 +22121,8 @@
                           "example": "sbg-cph1rs3idesc73a2b2mg"
                         },
                         "status": {
-                          "description": "The sandbox's current status.",
-                          "type": "string",
-                          "enum": [
-                            "creating",
-                            "running",
-                            "suspending",
-                            "suspended",
-                            "resuming",
-                            "errored",
-                            "terminated"
-                          ]
+                          "description": "The sandbox's current status. Free text: see Scripts/sandbox-quirks.py.",
+                          "type": "string"
                         },
                         "plan": {
                           "anyOf": [
@@ -22172,23 +22163,13 @@
                           ],
                           "properties": {
                             "type": {
-                              "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.",
-                              "type": "string",
-                              "enum": [
-                                "allow-all",
-                                "deny-all",
-                                "allow-list"
-                              ]
+                              "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`. Free text: see Scripts/sandbox-quirks.py.",
+                              "type": "string"
                             },
                             "default": {
                               "deprecated": true,
-                              "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.",
-                              "type": "string",
-                              "enum": [
-                                "allow-all",
-                                "deny-all",
-                                "allow-list"
-                              ]
+                              "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`. Free text: see Scripts/sandbox-quirks.py.",
+                              "type": "string"
                             },
                             "rules": {
                               "type": "array",
@@ -22207,11 +22188,8 @@
                                   },
                                   "protocol": {
                                     "type": "string",
-                                    "enum": [
-                                      "https"
-                                    ],
                                     "default": "https",
-                                    "description": "The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols."
+                                    "description": "The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols. Free text: see Scripts/sandbox-quirks.py."
                                   }
                                 }
                               },
@@ -22431,22 +22409,12 @@
                       "example": "sbx-1cd4gcph1rs3idesc73a2b2mg"
                     },
                     "type": {
-                      "description": "Whether the execution is a command run or a file transfer.",
-                      "type": "string",
-                      "enum": [
-                        "runs",
-                        "files"
-                      ]
+                      "description": "Whether the execution is a command run or a file transfer. Free text: see Scripts/sandbox-quirks.py.",
+                      "type": "string"
                     },
                     "operation": {
-                      "description": "The command run or file transfer operation authorized by the connect token.",
-                      "type": "string",
-                      "enum": [
-                        "sync",
-                        "stream",
-                        "upload",
-                        "download"
-                      ]
+                      "description": "The command run or file transfer operation authorized by the connect token. Free text: see Scripts/sandbox-quirks.py.",
+                      "type": "string"
                     },
                     "command": {
                       "type": "string",
@@ -24790,14 +24758,8 @@
                       "example": "sha256:c19d4a1..."
                     },
                     "status": {
-                      "description": "The sandbox build's current status.",
-                      "type": "string",
-                      "enum": [
-                        "pending",
-                        "running",
-                        "succeeded",
-                        "failed"
-                      ]
+                      "description": "The sandbox build's current status. Free text: see Scripts/sandbox-quirks.py.",
+                      "type": "string"
                     },
                     "failureReason": {
                       "type": "string",
@@ -25099,20 +25061,11 @@
                     },
                     "kind": {
                       "type": "string",
-                      "enum": [
-                        "filesystem",
-                        "runtime"
-                      ],
-                      "description": "The state to capture. A `filesystem` snapshot captures the writable filesystem and can be restored to any plan. A `runtime` snapshot also captures memory and CPU state and must be restored to the source sandbox plan.\n"
+                      "description": "The state to capture. A `filesystem` snapshot captures the writable filesystem and can be restored to any plan. A `runtime` snapshot also captures memory and CPU state and must be restored to the source sandbox plan.\n Free text: see Scripts/sandbox-quirks.py."
                     },
                     "status": {
-                      "description": "The snapshot's current status.",
-                      "type": "string",
-                      "enum": [
-                        "creating",
-                        "available",
-                        "failed"
-                      ]
+                      "description": "The snapshot's current status. Free text: see Scripts/sandbox-quirks.py.",
+                      "type": "string"
                     },
                     "plan": {
                       "anyOf": [
@@ -31145,17 +31098,8 @@
                 "example": "sbg-cph1rs3idesc73a2b2mg"
               },
               "status": {
-                "description": "The sandbox's current status.",
-                "type": "string",
-                "enum": [
-                  "creating",
-                  "running",
-                  "suspending",
-                  "suspended",
-                  "resuming",
-                  "errored",
-                  "terminated"
-                ]
+                "description": "The sandbox's current status. Free text: see Scripts/sandbox-quirks.py.",
+                "type": "string"
               },
               "plan": {
                 "anyOf": [
@@ -31196,23 +31140,13 @@
                 ],
                 "properties": {
                   "type": {
-                    "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.",
-                    "type": "string",
-                    "enum": [
-                      "allow-all",
-                      "deny-all",
-                      "allow-list"
-                    ]
+                    "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`. Free text: see Scripts/sandbox-quirks.py.",
+                    "type": "string"
                   },
                   "default": {
                     "deprecated": true,
-                    "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`.",
-                    "type": "string",
-                    "enum": [
-                      "allow-all",
-                      "deny-all",
-                      "allow-list"
-                    ]
+                    "description": "How Render handles outbound traffic from the sandbox. The `allow-list` policy requires `rules`. Free text: see Scripts/sandbox-quirks.py.",
+                    "type": "string"
                   },
                   "rules": {
                     "type": "array",
@@ -31231,11 +31165,8 @@
                         },
                         "protocol": {
                           "type": "string",
-                          "enum": [
-                            "https"
-                          ],
                           "default": "https",
-                          "description": "The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols."
+                          "description": "The protocol allowed for this destination. Defaults to `https`. The `allow-list` policy blocks outbound traffic that uses other protocols. Free text: see Scripts/sandbox-quirks.py."
                         }
                       }
                     },
@@ -31311,22 +31242,12 @@
                 "example": "sbx-1cd4gcph1rs3idesc73a2b2mg"
               },
               "type": {
-                "description": "Whether the execution is a command run or a file transfer.",
-                "type": "string",
-                "enum": [
-                  "runs",
-                  "files"
-                ]
+                "description": "Whether the execution is a command run or a file transfer. Free text: see Scripts/sandbox-quirks.py.",
+                "type": "string"
               },
               "operation": {
-                "description": "The command run or file transfer operation authorized by the connect token.",
-                "type": "string",
-                "enum": [
-                  "sync",
-                  "stream",
-                  "upload",
-                  "download"
-                ]
+                "description": "The command run or file transfer operation authorized by the connect token. Free text: see Scripts/sandbox-quirks.py.",
+                "type": "string"
               },
               "command": {
                 "type": "string",
@@ -31411,20 +31332,11 @@
               },
               "kind": {
                 "type": "string",
-                "enum": [
-                  "filesystem",
-                  "runtime"
-                ],
-                "description": "The state to capture. A `filesystem` snapshot captures the writable filesystem and can be restored to any plan. A `runtime` snapshot also captures memory and CPU state and must be restored to the source sandbox plan.\n"
+                "description": "The state to capture. A `filesystem` snapshot captures the writable filesystem and can be restored to any plan. A `runtime` snapshot also captures memory and CPU state and must be restored to the source sandbox plan.\n Free text: see Scripts/sandbox-quirks.py."
               },
               "status": {
-                "description": "The snapshot's current status.",
-                "type": "string",
-                "enum": [
-                  "creating",
-                  "available",
-                  "failed"
-                ]
+                "description": "The snapshot's current status. Free text: see Scripts/sandbox-quirks.py.",
+                "type": "string"
               },
               "plan": {
                 "anyOf": [
@@ -31566,14 +31478,8 @@
                 "example": "sha256:c19d4a1..."
               },
               "status": {
-                "description": "The sandbox build's current status.",
-                "type": "string",
-                "enum": [
-                  "pending",
-                  "running",
-                  "succeeded",
-                  "failed"
-                ]
+                "description": "The sandbox build's current status. Free text: see Scripts/sandbox-quirks.py.",
+                "type": "string"
               },
               "failureReason": {
                 "type": "string",
