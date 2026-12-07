@@ -400,9 +400,11 @@ struct EnvironmentDetailView: View {
                 }
             }
         }
-        if !store.postgres.isEmpty || !store.keyValues.isEmpty {
+        // Filtered first, so deleting the last database doesn't leave an empty Databases header.
+        let postgres = store.postgres.filter { !deletedResources.contains($0.id) }
+        if !postgres.isEmpty || !store.keyValues.isEmpty {
             Section("Databases") {
-                ForEach(store.postgres) { database in
+                ForEach(postgres) { database in
                     NavigationLink {
                         PostgresDetailView(client: client, ownerID: ownerID, postgresID: database.id, databaseName: database.name)
                     } label: {

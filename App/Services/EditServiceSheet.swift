@@ -8,15 +8,20 @@ import SwiftUI
 /// deploy (checked live), so nothing here promises a redeploy.
 struct EditServiceSheet: View {
     let save: (ServiceEdit) async -> String?
+    /// The service as the screen now has it, read after a failed save, which reloads it.
+    let current: () -> ServiceDetailModel?
 
     @State private var edit: ServiceEdit
     @State private var isSaving = false
-    @State private var errorMessage: String?
+    /// The last save's error, and the draft it was for. It stops showing once the draft changes,
+    /// so it can't hide a newer problem with the edits.
+    @State private var failure: (message: String, fields: ServiceEdit.Fields)?
     @State private var isConfirmingPlan = false
     @Environment(\.dismiss) private var dismiss
 
-    init(service: ServiceDetailModel, save: @escaping (ServiceEdit) async -> String?) {
+    init(service: ServiceDetailModel, current: @escaping () -> ServiceDetailModel?, save: @escaping (ServiceEdit) async -> String?) {
         self.save = save
+        self.current = current
         _edit = State(initialValue: ServiceEdit(service))
     }
 
@@ -62,7 +67,7 @@ struct EditServiceSheet: View {
                     }
                 }
                 commandsSection
-                if let message = errorMessage ?? edit.problem {
+                if let message = shownFailure ?? edit.problem {
                     Section {
                         Label(message, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.red)
@@ -142,14 +147,21 @@ struct EditServiceSheet: View {
             .textInputAutocapitalization(.never)
     }
 
+    private var shownFailure: String? {
+        guard let failure, failure.fields == edit.fields else { return nil }
+        return failure.message
+    }
+
     private func submit() {
         isSaving = true
-        errorMessage = nil
+        failure = nil
         Task {
-            let failure = await save(edit)
+            let message = await save(edit)
             isSaving = false
-            if let failure {
-                errorMessage = failure
+            if let message {
+                // The save reloaded the service; Render may have kept part of the change.
+                if let service = current() { edit = edit.rebased(onto: service) }
+                failure = (message, edit.fields)
             } else {
                 dismiss()
             }

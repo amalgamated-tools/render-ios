@@ -111,6 +111,24 @@ struct ServiceEdit: Equatable, Sendable {
         nameChanged || branchChanged || autoDeployChanged || planChanged || commandsChanged
     }
 
+    /// The same edits on top of `service` as reloaded after a failed save. Render can apply part of
+    /// a rejected PATCH, so the reloaded values become the baseline: a field the user changed keeps
+    /// their value, and an untouched one takes the reloaded value.
+    func rebased(onto service: ServiceDetailModel) -> ServiceEdit {
+        var next = ServiceEdit(service)
+        if nameChanged { next.fields.name = fields.name }
+        if next.isRepoBacked {
+            if branchChanged { next.fields.branch = fields.branch }
+            if autoDeployChanged { next.fields.isAutoDeployEnabled = fields.isAutoDeployEnabled }
+        }
+        if planChanged, let plan = fields.plan, next.planChoices.contains(plan) { next.fields.plan = plan }
+        if next.commandStyle == commandStyle {
+            if buildChanged { next.fields.buildCommand = fields.buildCommand }
+            if startChanged { next.fields.startCommand = fields.startCommand }
+        }
+        return next
+    }
+
     /// Why Save is unavailable, or `nil` when it can save. Render accepts a blank name and branch,
     /// and neither leaves a working service, so the app refuses them itself.
     var problem: String? {

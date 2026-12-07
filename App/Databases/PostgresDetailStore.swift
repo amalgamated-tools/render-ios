@@ -13,6 +13,8 @@ struct PostgresDetailModel: Identifiable, Hashable, Sendable {
     let role: Components.Schemas.DatabaseRole
     let isHighAvailabilityEnabled: Bool
     let planDisplayName: String
+    /// The plan as Render names it, which the Edit sheet maps to its plan choices.
+    let planRawValue: String
     let region: Components.Schemas.Region
     let version: String
     let diskSizeGB: Int?
@@ -38,6 +40,7 @@ struct PostgresDetailModel: Identifiable, Hashable, Sendable {
         self.role = detail.role
         self.isHighAvailabilityEnabled = detail.highAvailabilityEnabled
         self.planDisplayName = datastorePlanDisplayName(detail.plan.rawValue)
+        self.planRawValue = detail.plan.rawValue
         self.region = detail.region
         self.version = detail.version.rawValue
         self.diskSizeGB = detail.diskSizeGB
@@ -95,6 +98,11 @@ final class PostgresDetailStore {
     private(set) var actionInFlight: PostgresAction?
     /// Outcome banner for the last action — success or failure.
     private(set) var actionResult: ActionResult?
+    /// Set while an edit or a delete is in flight. Separate from `actionInFlight`, which names the
+    /// lifecycle action running, but both keep the other from starting.
+    private(set) var isSaving = false
+    /// Set once Render has deleted the database, so the screen closes and nothing reloads it.
+    private(set) var isDeleted = false
 
     struct ActionResult: Identifiable, ActionOutcome {
         let id = UUID()
@@ -134,6 +142,7 @@ final class PostgresDetailStore {
 
     /// Loads the database and its connection info together, then resumes polling if mid-transition.
     func load() async {
+        guard !isDeleted else { return }
         isLoading = database == nil
         defer { isLoading = false }
         await reload()
@@ -142,6 +151,7 @@ final class PostgresDetailStore {
 
     /// Pull-to-refresh: same fetch, but never shows the full-screen spinner.
     func refresh() async {
+        guard !isDeleted else { return }
         await reload()
         startPollingIfNeeded()
     }
@@ -157,7 +167,7 @@ final class PostgresDetailStore {
 
     /// Runs an action, then reloads so the UI reflects what Render actually did.
     func perform(_ action: PostgresAction) async {
-        guard actionInFlight == nil else { return }
+        guard actionInFlight == nil, !isSaving, !isDeleted else { return }
         actionInFlight = action
         actionResult = nil
         defer { actionInFlight = nil }
@@ -171,6 +181,61 @@ final class PostgresDetailStore {
         }
         await reload()
         startPollingIfNeeded()
+    }
+
+    // MARK: - Editing and deleting
+
+    /// Saves the Edit sheet's changes, sending only the fields that changed.
+    /// - Returns: `nil` once saved, or the message to show in the sheet, which stays open so the
+    ///   edits aren't lost.
+    func save(_ edit: PostgresEdit) async -> String? {
+        guard actionInFlight == nil, !isSaving, !isDeleted else { return "Another change is still running." }
+        if let problem = edit.problem { return problem }
+        guard let body = edit.requestBody else { return nil }
+        isSaving = true
+        actionResult = nil
+        defer { isSaving = false }
+        do {
+            _ = try await client.api.updatePostgres(
+                path: .init(postgresId: postgresID),
+                body: .json(body)
+            ).ok
+        } catch {
+            // Render can apply part of a rejected PATCH (a rename went through while a bad disk
+            // size was refused, seen live), so reload to show what it actually kept.
+            await reload()
+            // A part Render did apply may have started a change worth watching.
+            startPollingIfNeeded()
+            return RenderError.wrapping(error).errorDescription ?? "Something went wrong."
+        }
+        actionResult = ActionResult(message: "Saved.", isFailure: false)
+        // A plan or disk change can leave the database mid-transition, so this may start polling.
+        await reload()
+        startPollingIfNeeded()
+        return nil
+    }
+
+    /// Deletes the database. One that's already gone counts as deleted.
+    /// - Returns: True once the database is gone.
+    func delete() async -> Bool {
+        guard actionInFlight == nil, !isSaving, !isDeleted else { return false }
+        isSaving = true
+        actionResult = nil
+        defer { isSaving = false }
+        do {
+            try await client.api.deletePostgres(path: .init(postgresId: postgresID)).expectSuccess()
+        } catch {
+            guard case .notFound = RenderError.wrapping(error) else {
+                actionResult = ActionResult(
+                    message: RenderError.wrapping(error).errorDescription ?? "Something went wrong.",
+                    isFailure: true
+                )
+                return false
+            }
+        }
+        isDeleted = true
+        stopPolling()
+        return true
     }
 
     // MARK: - API calls
@@ -211,15 +276,17 @@ final class PostgresDetailStore {
             let detail = try await client.api
                 .retrievePostgres(path: .init(postgresId: postgresID))
                 .ok.body.json
+            // A delete that finished while this was loading: its 404 or stale copy means nothing.
+            guard !isDeleted else { return }
             self.database = PostgresDetailModel(detail)
             errorMessage = nil
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, !isDeleted else { return }
             errorMessage = RenderError.wrapping(error).errorDescription
         }
 
         let connectionResult = await connectionAttempt
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, !isDeleted else { return }
         switch connectionResult {
         case .success(let connection):
             self.connection = connection
@@ -233,7 +300,7 @@ final class PostgresDetailStore {
     /// Polls while the status is still moving, and stops as soon as it settles — so an idle
     /// database costs no requests at all.
     private func startPollingIfNeeded() {
-        guard database?.status.isTransitional == true else {
+        guard database?.status.isTransitional == true, !isDeleted else {
             stopPolling()
             return
         }

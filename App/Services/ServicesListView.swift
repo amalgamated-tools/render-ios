@@ -132,12 +132,16 @@ struct ServicesListView: View {
         } else if store.services.isEmpty && store.isLoading {
             SkeletonList()
         } else if store.services.allSatisfy({ deletedResources.contains($0.id) }) {
-            // Also when every loaded service has since been deleted from its screen.
-            ContentUnavailableView(
+            // Every loaded service has since been deleted from its screen (or none loaded). While
+            // another page is still to come, show nothing, so the footer that loads it stays visible.
+            // A failed page load also clears hasMore; its retry row must stay visible.
+            if !store.hasMore && store.errorMessage == nil {
+                ContentUnavailableView(
                 "No Services",
                 systemImage: "server.rack",
                 description: Text(store.isProjectScoped ? "This project has no services yet." : "This workspace has no services yet.")
             )
+            }
         } else if visibleServices.isEmpty {
             // Loaded services exist, but none match the current search/filter.
             ContentUnavailableView.search

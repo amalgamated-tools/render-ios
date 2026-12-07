@@ -5,6 +5,7 @@ import SwiftUI
 /// you scroll. Tapping a row pushes the database detail screen.
 struct PostgresListView: View {
     @State private var store: PostgresStore
+    @Environment(DeletedResources.self) private var deletedResources
 
     private let client: RenderClient
     /// Passed down to the detail screen: logs are addressed by workspace, not by database, so the
@@ -17,12 +18,21 @@ struct PostgresListView: View {
         _store = State(initialValue: PostgresStore(client: client, ownerID: ownerID, environmentIDs: environmentIDs))
     }
 
+    /// The store's rows, less any database deleted from its screen since they loaded.
+    private var visibleDatabases: [PostgresSummary] {
+        store.visibleDatabases.filter { !deletedResources.contains($0.id) }
+    }
+
+    private var allLoadedDeleted: Bool {
+        store.databases.allSatisfy { deletedResources.contains($0.id) }
+    }
+
     var body: some View {
         List {
             if let message = store.errorMessage, store.refreshFailed, !store.databases.isEmpty {
                 ListErrorRow(message: message) { await store.retry() }
             }
-            ForEach(store.visibleDatabases) { database in
+            ForEach(visibleDatabases) { database in
                 row(for: database)
             }
             if store.hasMore && (store.errorMessage == nil || store.refreshFailed) {
@@ -77,13 +87,18 @@ struct PostgresListView: View {
             ErrorStateView(subject: "databases", message: message) { await store.refresh() }
         } else if store.databases.isEmpty && store.isLoading {
             SkeletonList()
-        } else if store.databases.isEmpty {
-            ContentUnavailableView(
+        } else if allLoadedDeleted {
+            // Every loaded database has since been deleted from its screen (or none loaded). While
+            // another page is still to come, show nothing, so the footer that loads it stays visible.
+            // A failed page load also clears hasMore; its retry row must stay visible.
+            if !store.hasMore && store.errorMessage == nil {
+                ContentUnavailableView(
                 "No Postgres Databases",
                 systemImage: "cylinder.split.1x2",
                 description: Text(store.isProjectScoped ? "This project has no Postgres databases yet." : "This workspace has no Postgres databases yet.")
             )
-        } else if store.visibleDatabases.isEmpty {
+            }
+        } else if visibleDatabases.isEmpty {
             // Loaded databases exist, but none match the current search.
             ContentUnavailableView.search
         }
