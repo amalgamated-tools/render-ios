@@ -508,9 +508,13 @@ final class SandboxDetailStore {
         pollTask = nil
     }
 
-    /// The execution as Render reports it now, read by ID. Falls back to the recent list.
+    /// The execution as Render reports it now, read by ID. Falls back to the recent list. Stopping
+    /// is one-way, so when a later list reload shows it stopped and the read by ID still shows it
+    /// running, the list's copy is the newer one and wins.
     func execution(_ id: String) -> SandboxExecution? {
-        openedExecutions[id] ?? executions.first { $0.id == id }
+        let listed = executions.first { $0.id == id }
+        if let opened = openedExecutions[id], let listed, opened.isRunning, !listed.isRunning { return listed }
+        return openedExecutions[id] ?? listed
     }
 
     /// Reads one execution by ID, for its own screen.

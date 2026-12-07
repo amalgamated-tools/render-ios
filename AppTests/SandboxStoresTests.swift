@@ -377,6 +377,31 @@ struct SandboxStoresTests {
         #expect(store.execution("exe-1")?.isRunning == false)
     }
 
+    @Test("a list reload that shows an opened execution stopped wins over the earlier running read")
+    func listShowsStopAfterOpenedRead() async throws {
+        let stopped = LockedFlag()
+        let (client, _) = methodRouted { _, path in
+            if Self.plainPath(path) == "/sandboxes/sbx-1/execs/exe-1" { return (200, Self.executionObject(id: "exe-1")) }
+            if path.hasPrefix("/sandboxes/sbx-1/execs") {
+                return (200, Self.list([stopped.value ? Self.execution(id: "exe-1", stoppedAt: "2026-11-21T10:01:00Z", exitCode: 0)
+                                                      : Self.execution(id: "exe-1")]))
+            }
+            return (200, Self.sandbox(status: "running"))
+        }
+        let store = SandboxDetailStore(client: client, ownerID: "tea-1", sandboxID: "sbx-1")
+        await store.load()
+        await store.loadExecution("exe-1")
+        #expect(store.execution("exe-1")?.isRunning == true)
+
+        stopped.value = true
+        await store.load()
+
+        let execution = try #require(store.execution("exe-1"))
+        #expect(execution.isRunning == false)
+        #expect(execution.exitCode == 0)
+        #expect(execution.canStop == false)
+    }
+
     @Test("polling gives up on a status that never settles")
     func pollingGivesUp() async throws {
         let detailGets = LockedCounter()
