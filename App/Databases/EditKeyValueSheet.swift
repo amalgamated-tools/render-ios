@@ -44,7 +44,7 @@ struct EditKeyValueSheet: View {
                     }
                     .accessibilityIdentifier("editKeyValuePolicy")
                 } footer: {
-                    Text("What Render evicts when the instance runs out of memory.")
+                    Text("What Render evicts when the instance runs out of memory. Changing the plan or eviction policy restarts the instance.")
                 }
                 if let message = shownFailure ?? edit.problem {
                     Section {
