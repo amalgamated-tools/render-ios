@@ -370,6 +370,68 @@ struct SandboxStoresTests {
         #expect(detailGets.value == 1)
     }
 
+    @Test("a running file transfer can't be stopped, so nothing is sent")
+    func fileTransferCantStop() async throws {
+        let (client, transport) = methodRouted { _, path in
+            if path.hasPrefix("/sandboxes/sbx-1/execs") {
+                return (200, Self.list([Self.execution(id: "exe-1", type: "files", operation: "upload")]))
+            }
+            return (200, Self.sandbox(status: "running"))
+        }
+        let store = SandboxDetailStore(client: client, ownerID: "tea-1", sandboxID: "sbx-1")
+        await store.load()
+        let upload = try #require(store.executions.first)
+        #expect(upload.isRunning)
+        #expect(!upload.canStop)
+
+        await store.stop(upload)
+
+        #expect(!transport.requests.contains { $0.method == .post })
+        #expect(store.actionResult == nil)
+    }
+
+    @Test("leaving the screen while a load is in flight doesn't start polling afterwards")
+    func leavingDuringLoadDoesNotPoll() async throws {
+        let gate = LoadGate()
+        let detailGets = LockedCounter()
+        let client = Self.asyncRouted { _, path in
+            if path.hasPrefix("/sandboxes/sbx-1/execs") { return (200, "[]") }
+            if detailGets.next() == 0 { await gate.hold() }
+            return (200, Self.sandbox(status: "resuming"))
+        }
+        let store = SandboxDetailStore(client: client, ownerID: "tea-1", sandboxID: "sbx-1", pollInterval: .milliseconds(10))
+        let load = Task { await store.load() }
+        await gate.waitUntilEntered(count: 1)
+
+        store.stopPolling()
+        await gate.open()
+        await load.value
+        try await Task.sleep(for: .milliseconds(150))
+
+        #expect(detailGets.value == 1)
+    }
+
+    @Test("an execution read by ID stays after newer ones push it out of the recent list")
+    func executionByIDOutlivesList() async throws {
+        let (client, transport) = methodRouted { _, path in
+            if path.hasPrefix("/sandboxes/sbx-1/execs/exe-old") {
+                return (200, #"{"id":"exe-old","sandboxId":"sbx-1","type":"runs","operation":"stream","command":"sleep 600","userId":"usr-1","startedAt":"2026-11-21T09:00:00Z"}"#)
+            }
+            if path.hasPrefix("/sandboxes/sbx-1/execs") { return (200, Self.list([Self.execution(id: "exe-new")])) }
+            return (200, Self.sandbox(status: "running"))
+        }
+        let store = SandboxDetailStore(client: client, ownerID: "tea-1", sandboxID: "sbx-1")
+        await store.load()
+        #expect(store.execution("exe-old") == nil)
+
+        await store.loadExecution("exe-old")
+
+        let old = try #require(store.execution("exe-old"))
+        #expect(old.command == "sleep 600")
+        #expect(old.canStop)
+        #expect(transport.requests.contains { Self.plainPath($0.path ?? "") == "/sandboxes/sbx-1/execs/exe-old" })
+    }
+
     // MARK: A group
 
     @Test("a group's details, snapshots and builds load together, newest first")
@@ -447,6 +509,26 @@ struct SandboxStoresTests {
     }
 
     // MARK: Display
+
+    @Test("a digest source joins with @, a tag with :")
+    func imageReferences() {
+        #expect(SandboxBuild.imageReference(repository: "docker.io/library", image: "python", reference: "3.12")
+            == "docker.io/library/python:3.12")
+        #expect(SandboxBuild.imageReference(repository: "ghcr.io/me", image: "runner", reference: "sha256:abc")
+            == "ghcr.io/me/runner@sha256:abc")
+    }
+
+    @Test("a failed build's code picks the main message, and an unknown code reads as an internal error")
+    func buildFailureSummary() {
+        func build(code: String?, reason: String?) -> SandboxBuild {
+            SandboxBuild(id: "sbb-1", name: "img", source: "", sourceDigest: "", status: "failed",
+                         failureCode: code, failureReason: reason, createdAt: .now, finishedAt: nil)
+        }
+        #expect(build(code: "image_pull_failed", reason: nil).failureSummary == "Render couldn't pull the source image.")
+        #expect(build(code: "something_new", reason: nil).failureSummary
+            == "The build failed because of an error on Render's side.")
+        #expect(build(code: nil, reason: "registry said no").failureSummary == nil)
+    }
 
     @Test("unknown values still get readable names")
     func display() {

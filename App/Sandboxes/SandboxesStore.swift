@@ -74,6 +74,8 @@ struct SandboxExecution: Identifiable, Hashable, Sendable {
     let exitCode: Int?
 
     var isRunning: Bool { stoppedAt == nil }
+    /// Render can stop a running command, but not a file upload or download.
+    var canStop: Bool { isRunning && type == "runs" }
 
     init(id: String, type: String, operation: String, command: String?, startedAt: Date, stoppedAt: Date?, exitCode: Int?) {
         self.id = id
@@ -86,6 +88,11 @@ struct SandboxExecution: Identifiable, Hashable, Sendable {
     }
 
     init(_ payload: Components.Schemas.ExecutionWithCursor.ExecutionPayload) {
+        self.init(id: payload.id, type: payload._type, operation: payload.operation, command: payload.command,
+                  startedAt: payload.startedAt, stoppedAt: payload.stoppedAt, exitCode: payload.exitCode)
+    }
+
+    init(_ payload: Operations.RetrieveSandboxExecution.Output.Ok.Body.JsonPayload) {
         self.init(id: payload.id, type: payload._type, operation: payload.operation, command: payload.command,
                   startedAt: payload.startedAt, stoppedAt: payload.stoppedAt, exitCode: payload.exitCode)
     }
@@ -158,22 +165,26 @@ struct SandboxSnapshot: Identifiable, Hashable, Sendable {
 struct SandboxBuild: Identifiable, Hashable, Sendable {
     let id: String
     let name: String
-    /// The source image as `repository/image:reference`.
+    /// The source image as `repository/image:tag` or `repository/image@digest`.
     let source: String
     let sourceDigest: String
     /// `pending`, `running`, `succeeded`, `failed`, or a newer one.
     let status: String
+    /// Render's machine-readable reason a build failed, such as `image_pull_failed`.
+    let failureCode: String?
+    /// Detail for the failure, which may include the registry's error text.
     let failureReason: String?
     let createdAt: Date
     let finishedAt: Date?
 
     init(id: String, name: String, source: String, sourceDigest: String, status: String,
-         failureReason: String?, createdAt: Date, finishedAt: Date?) {
+         failureCode: String? = nil, failureReason: String?, createdAt: Date, finishedAt: Date?) {
         self.id = id
         self.name = name
         self.source = source
         self.sourceDigest = sourceDigest
         self.status = status
+        self.failureCode = failureCode
         self.failureReason = failureReason
         self.createdAt = createdAt
         self.finishedAt = finishedAt
@@ -182,9 +193,27 @@ struct SandboxBuild: Identifiable, Hashable, Sendable {
     init(_ payload: Components.Schemas.SandboxBuildWithCursor.BuildPayload) {
         let source = payload.source
         self.init(id: payload.id, name: payload.name,
-                  source: "\(source.repository)/\(source.image):\(source.reference)",
-                  sourceDigest: payload.sourceDigest, status: payload.status,
+                  source: Self.imageReference(repository: source.repository, image: source.image,
+                                              reference: source.reference),
+                  sourceDigest: payload.sourceDigest, status: payload.status, failureCode: payload.failureCode,
                   failureReason: payload.failureReason, createdAt: payload.createdAt, finishedAt: payload.finishedAt)
+    }
+
+    /// A tag joins with `:` and a digest with `@`. Tags can't contain `:`, and digests always do
+    /// (`sha256:…`).
+    static func imageReference(repository: String, image: String, reference: String) -> String {
+        "\(repository)/\(image)\(reference.contains(":") ? "@" : ":")\(reference)"
+    }
+
+    /// The main explanation for a failed build, chosen by its failure code as Render asks. A code
+    /// the app doesn't know is treated as `internal_error`, also as Render asks. Nil when the build
+    /// carries no code.
+    var failureSummary: String? {
+        guard let failureCode else { return nil }
+        return switch failureCode {
+        case "image_pull_failed": "Render couldn't pull the source image."
+        default: "The build failed because of an error on Render's side."
+        }
     }
 }
 
@@ -415,12 +444,20 @@ final class SandboxDetailStore {
     private(set) var stoppingExecutionID: String?
     private(set) var actionResult: SandboxActionResult?
 
+    /// Executions opened from the list, read by ID so one stays on its screen after newer
+    /// executions push it out of the bounded recent list.
+    private(set) var openedExecutions: [String: SandboxExecution] = [:]
+    private(set) var executionErrorMessages: [String: String] = [:]
+
     let sandboxID: String
     private let client: RenderClient
     private let ownerID: String
     private let executionLimit: Int
     private let pollInterval: Duration
     private var pollTask: Task<Void, Never>?
+    /// False once the screen has gone, so a load or write that finishes afterwards can't start
+    /// polling again. The next `load()` turns it back on.
+    private var isActive = false
     /// Polls left before giving up on a status that won't settle.
     private var pollsLeft = 0
     /// About 2 minutes at the default interval.
@@ -441,13 +478,34 @@ final class SandboxDetailStore {
     }
 
     func load() async {
+        isActive = true
         await reload()
         startPollingIfNeeded()
     }
 
     func stopPolling() {
+        isActive = false
         pollTask?.cancel()
         pollTask = nil
+    }
+
+    /// The execution as Render reports it now, read by ID. Falls back to the recent list.
+    func execution(_ id: String) -> SandboxExecution? {
+        openedExecutions[id] ?? executions.first { $0.id == id }
+    }
+
+    /// Reads one execution by ID, for its own screen.
+    func loadExecution(_ id: String) async {
+        do {
+            let payload = try await client.api
+                .retrieveSandboxExecution(path: .init(sandboxId: sandboxID, execId: id), query: .init(ownerId: ownerID))
+                .ok.body.json
+            openedExecutions[id] = SandboxExecution(payload)
+            executionErrorMessages[id] = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            executionErrorMessages[id] = message(for: error)
+        }
     }
 
     func dismissActionResult() {
@@ -494,14 +552,14 @@ final class SandboxDetailStore {
     }
 
     private func startPollingIfNeeded() {
-        guard pollTask == nil, sandbox?.isTransitional == true else { return }
+        guard isActive, pollTask == nil, sandbox?.isTransitional == true else { return }
         pollsLeft = Self.maxPolls
         pollTask = Task { [weak self, pollInterval] in
             while true {
                 try? await Task.sleep(for: pollInterval)
                 guard let self, !Task.isCancelled else { return }
                 await self.reload()
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self.isActive else { return }
                 self.pollsLeft -= 1
                 if self.sandbox?.isTransitional != true || self.pollsLeft <= 0 {
                     self.pollTask = nil
@@ -535,9 +593,9 @@ final class SandboxDetailStore {
         return succeeded ? sandbox : nil
     }
 
-    /// Stops a running command, leaving the sandbox running.
+    /// Stops a running command, leaving the sandbox running. File transfers can't be stopped.
     func stop(_ execution: SandboxExecution) async {
-        guard !isSaving, stoppingExecutionID == nil, execution.isRunning else { return }
+        guard !isSaving, stoppingExecutionID == nil, execution.canStop else { return }
         stoppingExecutionID = execution.id
         defer { stoppingExecutionID = nil }
         actionResult = nil
@@ -550,7 +608,9 @@ final class SandboxDetailStore {
         } catch {
             actionResult = SandboxActionResult(message: message(for: error), isFailure: true)
         }
-        await reload()
+        async let list: Void = reload()
+        async let detail: Void = loadExecution(execution.id)
+        _ = await (list, detail)
     }
 
     /// Sends a sandbox action, then reloads so the screen shows what Render did. A failure reloads

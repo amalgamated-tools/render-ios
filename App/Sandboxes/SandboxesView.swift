@@ -366,18 +366,22 @@ private struct ExecutionRow: View {
     }
 }
 
-/// One execution, read from the sandbox screen's list, with a way to stop it while it runs.
+/// One execution, read by ID so it stays after newer executions push it out of the sandbox's
+/// recent list, with a way to stop a running command.
 private struct SandboxExecutionView: View {
     let store: SandboxDetailStore
     let executionID: String
     @State private var isConfirmingStop = false
 
     private var execution: SandboxExecution? {
-        store.executions.first { $0.id == executionID }
+        store.execution(executionID)
     }
 
     var body: some View {
         List {
+            if let message = store.executionErrorMessages[executionID] {
+                ErrorRow(message: message)
+            }
             if let execution {
                 Section {
                     if let command = execution.command {
@@ -411,7 +415,7 @@ private struct SandboxExecutionView: View {
                         Text(execution.id).font(.caption.monospaced()).textSelection(.enabled)
                     }
                 }
-                if execution.isRunning {
+                if execution.canStop {
                     Section {
                         Button("Stop Execution", systemImage: "stop.circle", role: .destructive) {
                             isConfirmingStop = true
@@ -421,14 +425,15 @@ private struct SandboxExecutionView: View {
                         Text("Stops this command. The sandbox keeps running.")
                     }
                 }
-            } else {
-                Text("This execution is no longer in the sandbox's recent list.")
-                    .foregroundStyle(.secondary)
+            } else if store.executionErrorMessages[executionID] == nil {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
             }
         }
         .navigationTitle("Execution")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await store.load() }
+        .task { await store.loadExecution(executionID) }
+        .refreshable { await store.loadExecution(executionID) }
         .safeAreaInset(edge: .bottom) {
             if let result = store.actionResult {
                 SandboxActionBanner(result: result) { store.dismissActionResult() }
@@ -645,8 +650,14 @@ private struct SandboxBuildView: View {
                     Spacer()
                     ArtifactStatusChip(status: build.status)
                 }
+                if let summary = build.failureSummary {
+                    Text(summary).foregroundStyle(.red)
+                }
                 if let reason = build.failureReason {
-                    Text(reason).foregroundStyle(.red)
+                    Text(reason)
+                        .font(build.failureSummary == nil ? .body : .callout)
+                        .foregroundStyle(build.failureSummary == nil ? .red : .secondary)
+                        .textSelection(.enabled)
                 }
                 LabeledContent("Started") {
                     Text(build.createdAt.formatted(date: .abbreviated, time: .shortened))
