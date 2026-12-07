@@ -247,6 +247,15 @@ struct ServiceEditTests {
 
         #expect(await store.save(edit) != nil)
         #expect(store.service?.name == "renamed")
+
+        // The sheet rebases its draft on what Render kept: the rename is no longer a change, the
+        // plan still is, and changing the name back now sends it.
+        var next = edit.rebased(onto: try #require(store.service))
+        #expect(next.original.name == "renamed")
+        #expect(next.planChanged)
+        #expect(next.requestBody?.name == nil)
+        next.fields.name = "api"
+        #expect(next.requestBody?.name == "api")
     }
 
     @Test("delete sends DELETE, and the deleted screen never loads again")

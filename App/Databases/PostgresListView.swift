@@ -90,7 +90,8 @@ struct PostgresListView: View {
         } else if allLoadedDeleted {
             // Every loaded database has since been deleted from its screen (or none loaded). While
             // another page is still to come, show nothing, so the footer that loads it stays visible.
-            if !store.hasMore {
+            // A failed page load also clears hasMore; its retry row must stay visible.
+            if !store.hasMore && store.errorMessage == nil {
                 ContentUnavailableView(
                 "No Postgres Databases",
                 systemImage: "cylinder.split.1x2",

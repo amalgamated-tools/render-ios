@@ -7,15 +7,20 @@ import SwiftUI
 /// back afterwards.
 struct EditPostgresSheet: View {
     let save: (PostgresEdit) async -> String?
+    /// The database as the screen now has it, read after a failed save, which reloads it.
+    let current: () -> PostgresDetailModel?
 
     @State private var edit: PostgresEdit
     @State private var isSaving = false
-    @State private var errorMessage: String?
+    /// The last save's error, and the draft it was for. It stops showing once the draft changes,
+    /// so it can't hide a newer problem with the edits.
+    @State private var failure: (message: String, fields: PostgresEdit.Fields)?
     @State private var isConfirmingCost = false
     @Environment(\.dismiss) private var dismiss
 
-    init(database: PostgresDetailModel, save: @escaping (PostgresEdit) async -> String?) {
+    init(database: PostgresDetailModel, current: @escaping () -> PostgresDetailModel?, save: @escaping (PostgresEdit) async -> String?) {
         self.save = save
+        self.current = current
         _edit = State(initialValue: PostgresEdit(database))
     }
 
@@ -30,7 +35,7 @@ struct EditPostgresSheet: View {
                 }
                 planSection
                 diskSection
-                if let message = errorMessage ?? edit.problem {
+                if let message = shownFailure ?? edit.problem {
                     Section {
                         Label(message, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.red)
@@ -122,14 +127,21 @@ struct EditPostgresSheet: View {
         }
     }
 
+    private var shownFailure: String? {
+        guard let failure, failure.fields == edit.fields else { return nil }
+        return failure.message
+    }
+
     private func submit() {
         isSaving = true
-        errorMessage = nil
+        failure = nil
         Task {
-            let failure = await save(edit)
+            let message = await save(edit)
             isSaving = false
-            if let failure {
-                errorMessage = failure
+            if let message {
+                // The save reloaded the database; Render may have kept part of the change.
+                if let database = current() { edit = edit.rebased(onto: database) }
+                failure = (message, edit.fields)
             } else {
                 dismiss()
             }

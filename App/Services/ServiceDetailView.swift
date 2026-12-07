@@ -73,7 +73,7 @@ struct ServiceDetailView: View {
         .actionOutcomeFeedback(store.actionResult)
         .sheet(isPresented: $isShowingEditSheet) {
             if let service = store.service {
-                EditServiceSheet(service: service) { edit in await store.save(edit) }
+                EditServiceSheet(service: service, current: { store.service }) { edit in await store.save(edit) }
             }
         }
         .sheet(isPresented: $isConfirmingDelete) {

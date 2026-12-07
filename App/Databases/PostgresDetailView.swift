@@ -51,7 +51,7 @@ struct PostgresDetailView: View {
         .actionOutcomeFeedback(store.actionResult)
         .sheet(isPresented: $isShowingEditSheet) {
             if let database = store.database {
-                EditPostgresSheet(database: database) { edit in await store.save(edit) }
+                EditPostgresSheet(database: database, current: { store.database }) { edit in await store.save(edit) }
             }
         }
         .sheet(isPresented: $isConfirmingDelete) {

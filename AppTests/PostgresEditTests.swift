@@ -206,6 +206,32 @@ struct PostgresEditTests {
 
         #expect(await store.save(draft) != nil)
         #expect(store.database?.name == "renamed")
+
+        // The sheet rebases its draft on what Render kept: the rename is no longer a change, the
+        // disk still is, and changing the name back now sends it.
+        var next = draft.rebased(onto: try #require(store.database))
+        #expect(next.original.name == "renamed")
+        #expect(next.fields.diskSizeGB == 15)
+        #expect(next.requestBody?.name == nil)
+        next.fields.name = "db"
+        #expect(next.requestBody?.name == "db")
+    }
+
+    @Test("a rebased draft takes reloaded values for fields it didn't change, and the new disk floor")
+    func rebaseAdoptsUntouchedFields() async throws {
+        let (store, _) = await loaded(Fixtures.postgresJSON(diskSizeGB: 10, diskAutoscaling: false))
+        var draft = try edit(store)
+        draft.fields.name = "renamed"
+        draft.growDisk()
+        #expect(draft.fields.diskSizeGB == 15)
+
+        // Meanwhile Render grew the disk past the draft's size.
+        let (reloaded, _) = await loaded(Fixtures.postgresJSON(name: "db", diskSizeGB: 20, diskAutoscaling: false))
+        let next = draft.rebased(onto: try #require(reloaded.database))
+        #expect(next.fields.name == "renamed")
+        #expect(next.original.diskSizeGB == 20)
+        #expect(next.fields.diskSizeGB == 20)
+        #expect(next.requestBody?.diskSizeGB == nil)
     }
 
     @Test("a failed save that left the database changing starts polling it")

@@ -86,6 +86,20 @@ struct PostgresEdit: Equatable, Sendable {
         fields.diskSizeGB = max(next, floor)
     }
 
+    /// The same edits on top of `database` as reloaded after a failed save. Render can apply part of
+    /// a rejected PATCH, so the reloaded values become the baseline: a field the user changed keeps
+    /// their value, and an untouched one takes the reloaded value. Without this, changing a field
+    /// back to its old value after Render had already applied the change would send nothing for it.
+    func rebased(onto database: PostgresDetailModel) -> PostgresEdit {
+        var next = PostgresEdit(database)
+        if nameChanged { next.fields.name = fields.name }
+        if planChanged, let plan = fields.plan, next.planChoices.contains(plan) { next.fields.plan = plan }
+        if diskChanged, next.canEditDisk, let size = fields.diskSizeGB, let floor = next.original.diskSizeGB, size > floor {
+            next.fields.diskSizeGB = size
+        }
+        return next
+    }
+
     /// Why Save is unavailable, or `nil` when it can save.
     var problem: String? {
         if trimmedName.isEmpty { return "A database needs a name." }

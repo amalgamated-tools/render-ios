@@ -134,7 +134,8 @@ struct ServicesListView: View {
         } else if store.services.allSatisfy({ deletedResources.contains($0.id) }) {
             // Every loaded service has since been deleted from its screen (or none loaded). While
             // another page is still to come, show nothing, so the footer that loads it stays visible.
-            if !store.hasMore {
+            // A failed page load also clears hasMore; its retry row must stay visible.
+            if !store.hasMore && store.errorMessage == nil {
                 ContentUnavailableView(
                 "No Services",
                 systemImage: "server.rack",
