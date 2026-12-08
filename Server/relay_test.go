@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -261,6 +262,33 @@ func TestRetriedDeliveryPushesOnce(t *testing.T) {
 	}
 }
 
+// flakyDevices fails the first device lookup, the way a dropped database connection would.
+type flakyDevices struct {
+	*memoryStore
+	failed bool
+}
+
+func (f *flakyDevices) DevicesWatching(ctx context.Context, ownerID, serviceID string) ([]Device, error) {
+	if !f.failed {
+		f.failed = true
+		return nil, errors.New("connection reset")
+	}
+	return f.memoryStore.DevicesWatching(ctx, ownerID, serviceID)
+}
+
+func TestFailedDeviceLookupLeavesTheRetryToPush(t *testing.T) {
+	h := newHarness(t)
+	h.enable()
+	h.expect(h.register(member, tokenA, "srv-1"), http.StatusNoContent)
+	h.relay.store = &flakyDevices{memoryStore: h.store}
+	h.expect(h.deliver("evt-1", "server_failed", "srv-1", ""), http.StatusInternalServerError)
+	h.now = h.now.Add(time.Minute)
+	h.expect(h.deliver("evt-1", "server_failed", "srv-1", ""), http.StatusNoContent)
+	if got := len(h.pusher.sent); got != 1 {
+		t.Fatalf("%d pushes, want 1", got)
+	}
+}
+
 func TestDeliveriesThatAreNotFromRender(t *testing.T) {
 	h := newHarness(t)
 	// Push not turned on: nothing to check a signature with.
@@ -332,5 +360,20 @@ func TestReregisteringReplacesTheWatchlist(t *testing.T) {
 	h.deliver("evt-2", "server_failed", "srv-2", "")
 	if len(h.pusher.sent) != 1 || h.pusher.sent[0].CollapseID != "evt-2" {
 		t.Fatalf("pushes %v", h.pusher.sent)
+	}
+}
+
+func TestPayloadCarriesTheEventsID(t *testing.T) {
+	var d delivery
+	d.Type, d.Data.ID, d.Data.ServiceID = "server_failed", "evt-from-data", "srv-1"
+	var got map[string]any
+	_ = json.Unmarshal(thinPayload(owner, "msg-header", d), &got)
+	if got["eventID"] != "evt-from-data" {
+		t.Fatalf("eventID %v, want the event's own ID", got["eventID"])
+	}
+	d.Data.ID = ""
+	_ = json.Unmarshal(thinPayload(owner, "msg-header", d), &got)
+	if got["eventID"] != "msg-header" {
+		t.Fatalf("eventID %v, want the Webhook-Id fallback", got["eventID"])
 	}
 }

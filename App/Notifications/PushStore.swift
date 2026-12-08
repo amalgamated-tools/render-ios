@@ -62,8 +62,9 @@ final class PushStore {
     private let makeClient: @MainActor () -> RenderClient
 
     private var deviceToken: String?
-    /// Workspaces this phone is registered with, so it can unregister from one it no longer watches
-    /// anything in, even after a relaunch.
+    /// Workspaces the relay may still have this phone in, so it can unregister from one it no longer
+    /// watches anything in, even after a relaunch. A workspace stays here until its unregister
+    /// succeeds, so one that failed (the relay was unreachable) is retried on a later sync.
     private var registered: Set<String>
     private var syncTask: Task<Void, Never>?
     private var needsAnotherSync = false
@@ -101,7 +102,12 @@ final class PushStore {
     /// push is on; the answer arrives in ``receivedDeviceToken(_:)``.
     func launched() {
         saveNames()
-        if isOn { registerForRemote() }
+        if isOn {
+            registerForRemote()
+        } else if !registered.isEmpty {
+            // An unregister that failed while turning off. It needs no credential, so retry now.
+            Task { await sync() }
+        }
     }
 
     func turnOn() async {
@@ -118,18 +124,23 @@ final class PushStore {
         if deviceToken != nil { await sync() }
     }
 
+    /// Unregisters through ``sync()``, so it waits for a registration already in flight and then
+    /// removes that too, rather than racing it.
     func turnOff() async {
         isOn = false
         defaults.set(false, forKey: Self.isOnKey)
         errorMessage = nil
-        await unregisterEverywhere()
+        await sync()
     }
 
     func receivedDeviceToken(_ token: Data) async {
         let hex = token.map { String(format: "%02x", $0) }.joined()
-        if let old = deviceToken, old != hex {
-            // The relay drops the old token when Apple rejects it, but there's no reason to wait.
-            await unregisterEverywhere()
+        if let old = deviceToken, old != hex, let relay {
+            // The relay also drops the old token when Apple rejects it, so a failure here is
+            // harmless. The workspaces stay in `registered`, for the new token's sync to settle.
+            for ownerID in registered.sorted() {
+                try? await relay.unregister(ownerID: ownerID, token: old)
+            }
         }
         deviceToken = hex
         defaults.set(hex, forKey: Self.tokenKey)
@@ -142,7 +153,8 @@ final class PushStore {
 
     /// Brings the relay in line with the watchlist: registers this phone, for the services it
     /// watches there, with every workspace it watches something in, and unregisters it from any it
-    /// no longer does. Calls made while one is running are folded into a single rerun.
+    /// no longer does, or from every one while push is off. Calls made while one is running are
+    /// folded into a single rerun, so the relay only ever sees one change at a time.
     func sync() async {
         saveNames()
         if let syncTask {
@@ -164,16 +176,25 @@ final class PushStore {
     }
 
     private func performSync() async {
-        guard let relay, isOn, let token = deviceToken else { return }
-        let byOwner = Dictionary(grouping: watchlist.watched, by: \.ownerID)
+        guard let relay else { return }
+        guard let token = deviceToken else {
+            // Without a token this phone was never registered anywhere.
+            setRegisteredOwners([])
+            return
+        }
+        let byOwner = isOn ? Dictionary(grouping: watchlist.watched, by: \.ownerID) : [:]
         var failure: String?
         for ownerID in Set(byOwner.keys).union(registered).sorted() {
             let serviceIDs = byOwner[ownerID]?.map(\.id).sorted() ?? []
             if serviceIDs.isEmpty {
-                try? await relay.unregister(ownerID: ownerID, token: token)
-                setRegistered(ownerID, false)
+                // Kept in `registered` if this fails, so a later sync tries again.
+                if (try? await relay.unregister(ownerID: ownerID, token: token)) != nil {
+                    setRegistered(ownerID, false)
+                }
                 continue
             }
+            // Turned off while this ran. Its rerun unregisters instead.
+            guard isOn else { break }
             do {
                 try await relay.register(ownerID: ownerID, token: token, sandbox: sandbox, serviceIDs: serviceIDs)
                 setRegistered(ownerID, true)
@@ -191,18 +212,7 @@ final class PushStore {
                 failure = message
             }
         }
-        errorMessage = failure
-    }
-
-    private func unregisterEverywhere() async {
-        guard let relay, let token = deviceToken else {
-            setRegisteredOwners([])
-            return
-        }
-        for ownerID in registered.sorted() {
-            try? await relay.unregister(ownerID: ownerID, token: token)
-        }
-        setRegisteredOwners([])
+        errorMessage = isOn ? failure : nil
     }
 
     /// Clears everything on sign-out: the phone unregisters (which needs no credential) and forgets

@@ -307,24 +307,26 @@ func (r *Relay) receive(w http.ResponseWriter, req *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	fresh, err := r.store.ClaimEvent(req.Context(), eventID, r.now())
-	if err != nil {
-		r.logf("claiming event: %v", err)
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-	if !fresh {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
+	// Read the devices before claiming the event: a claim followed by a failed read would answer
+	// 500, and Render's retry would then find the event claimed and push nothing.
 	devices, err := r.store.DevicesWatching(req.Context(), owner, d.Data.ServiceID)
 	if err != nil {
 		r.logf("reading devices: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
 	if len(devices) == 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	fresh, err := r.store.ClaimEvent(req.Context(), eventID, r.now())
+	if err != nil {
+		r.logf("claiming event: %v", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+	if !fresh {
 		return
 	}
 	payload := thinPayload(owner, eventID, d)
@@ -341,6 +343,11 @@ func (r *Relay) receive(w http.ResponseWriter, req *http.Request) {
 // thinPayload carries IDs only. The app's Notification Service Extension fills in the service
 // name and cause from Render's API, so no names pass through APNs from the relay.
 func thinPayload(owner, eventID string, d delivery) []byte {
+	// The app matches this against the events API's ID to skip alerts it already showed. The
+	// event's own ID is that one; the delivery's Webhook-Id is only a fallback.
+	if d.Data.ID != "" {
+		eventID = d.Data.ID
+	}
 	payload, _ := json.Marshal(map[string]any{
 		"aps": map[string]any{
 			"alert":           map[string]string{"title": "Render", "body": "A watched service needs attention."},

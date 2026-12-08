@@ -39,13 +39,35 @@ struct PushTests {
         }
     }
 
+    /// Holds the relay's answer to every PUT until released, to catch a registration in flight.
+    private actor Gate {
+        private var waiters: [CheckedContinuation<Void, Never>] = []
+        private var isOpen = false
+        private(set) var arrived = 0
+
+        func wait() async {
+            arrived += 1
+            if isOpen { return }
+            await withCheckedContinuation { waiters.append($0) }
+        }
+
+        func release() {
+            isOpen = true
+            waiters.forEach { $0.resume() }
+            waiters = []
+        }
+    }
+
     private static let base = URL(string: "https://relay.example.com")!
     private static let hookURL = "https://relay.example.com/hooks/tea-1"
     private static let statusOff = #"{"enabled":false,"webhookURL":"https://relay.example.com/hooks/tea-1"}"#
     private static let statusOn = #"{"enabled":true,"webhookURL":"https://relay.example.com/hooks/tea-1"}"#
 
-    private func client(_ relay: Relay, credential: String? = "rnd_key") -> PushRelayClient {
-        PushRelayClient(baseURL: Self.base, credential: { credential }, send: { try relay.send($0) })
+    private func client(_ relay: Relay, credential: String? = "rnd_key", gate: Gate? = nil) -> PushRelayClient {
+        PushRelayClient(baseURL: Self.base, credential: { credential }, send: { request in
+            if request.httpMethod == "PUT", let gate { await gate.wait() }
+            return try relay.send(request)
+        })
     }
 
     private struct Harness {
@@ -61,6 +83,7 @@ struct PushTests {
         relay: Relay = Relay(),
         defaults: UserDefaults = makeTestDefaults(),
         allowed: Bool = true,
+        gate: Gate? = nil,
         render: @escaping @Sendable (HTTPRequest.Method, String) -> (status: Int, body: String) = { _, _ in (200, "[]") }
     ) -> (Harness, SentRequests) {
         let watchlist = WatchlistStore(defaults: makeTestDefaults())
@@ -68,7 +91,7 @@ struct PushTests {
         let registrations = LockedCounter()
         let (renderClient, sent) = recordingClient(render)
         let store = PushStore(
-            relay: client(relay),
+            relay: client(relay, gate: gate),
             watchlist: watchlist,
             defaults: defaults,
             sharedDefaults: shared,
@@ -312,6 +335,70 @@ struct PushTests {
         #expect(!relaunched.store.isOn)
         #expect(h.relay.calls.last == "DELETE /workspaces/tea-1/devices/\(Self.tokenHex)")
         #expect(h.relay.requests.last?.value(forHTTPHeaderField: "Authorization") == nil)
+    }
+
+    @Test("Turning off while a first registration is in flight unregisters once it lands")
+    func turnOffDuringRegistration() async {
+        let gate = Gate()
+        let (h, _) = harness(gate: gate)
+        _ = h.watchlist.add(id: "srv-1", ownerID: "tea-1", name: "api")
+        await h.store.turnOn()
+        let registering = Task { await h.store.receivedDeviceToken(Self.token) }
+        while await gate.arrived == 0 { await Task.yield() }
+
+        let turningOff = Task { await h.store.turnOff() }
+        await Task.yield()
+        await gate.release()
+        await registering.value
+        await turningOff.value
+        #expect(h.relay.calls == [
+            "PUT /workspaces/tea-1/devices/\(Self.tokenHex)",
+            "DELETE /workspaces/tea-1/devices/\(Self.tokenHex)",
+        ])
+        // Nothing left to remove.
+        await h.store.sync()
+        #expect(h.relay.calls.count == 2)
+    }
+
+    @Test("An unregister that fails is kept, and retried by a later sync while off")
+    func failedUnregisterRetries() async {
+        let defaults = makeTestDefaults()
+        let (h, _) = harness(defaults: defaults)
+        _ = h.watchlist.add(id: "srv-1", ownerID: "tea-1", name: "api")
+        await h.store.turnOn()
+        await h.store.receivedDeviceToken(Self.token)
+
+        h.relay.answer("DELETE /workspaces/tea-1/devices/\(Self.tokenHex)", 503)
+        await h.store.turnOff()
+        #expect(h.store.errorMessage == nil)
+        #expect(h.relay.calls.last == "DELETE /workspaces/tea-1/devices/\(Self.tokenHex)")
+
+        // Relaunched with push off, a sync tries again, and stops once the relay agrees.
+        h.relay.answer("DELETE /workspaces/tea-1/devices/\(Self.tokenHex)", 204)
+        let (relaunched, _) = harness(relay: h.relay, defaults: defaults)
+        #expect(!relaunched.store.isOn)
+        await relaunched.store.sync()
+        #expect(h.relay.calls.suffix(2) == [
+            "DELETE /workspaces/tea-1/devices/\(Self.tokenHex)",
+            "DELETE /workspaces/tea-1/devices/\(Self.tokenHex)",
+        ])
+        let count = h.relay.calls.count
+        await relaunched.store.sync()
+        #expect(h.relay.calls.count == count)
+    }
+
+    @Test("Unwatching the last service keeps a failed unregister for the next sync")
+    func failedUnwatchRetries() async {
+        let (h, _) = harness()
+        _ = h.watchlist.add(id: "srv-1", ownerID: "tea-1", name: "api")
+        await h.store.turnOn()
+        await h.store.receivedDeviceToken(Self.token)
+        h.watchlist.remove(id: "srv-1")
+        h.relay.answer("DELETE /workspaces/tea-1/devices/\(Self.tokenHex)", 503)
+        await h.store.sync()
+        h.relay.answer("DELETE /workspaces/tea-1/devices/\(Self.tokenHex)", 204)
+        await h.store.sync()
+        #expect(h.relay.calls.filter { $0.hasPrefix("DELETE") }.count == 2)
     }
 
     @Test("A new token from Apple replaces the old registration")
