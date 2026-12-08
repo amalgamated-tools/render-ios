@@ -214,13 +214,19 @@ func TestFailureReachesOnlyDevicesWatchingTheService(t *testing.T) {
 	}
 	var payload struct {
 		APS       map[string]any `json:"aps"`
-		ServiceID string         `json:"serviceId"`
-		EventID   string         `json:"eventId"`
-		OwnerID   string         `json:"ownerId"`
+		ServiceID string         `json:"serviceID"`
+		EventID   string         `json:"eventID"`
+		OwnerID   string         `json:"ownerID"`
 	}
 	_ = json.Unmarshal(push.Payload, &payload)
 	if payload.APS["mutable-content"] != float64(1) || payload.ServiceID != "srv-1" || payload.EventID != "evt-1" || payload.OwnerID != owner {
 		t.Fatalf("payload %s", push.Payload)
+	}
+	// Decoding ignores key case, so the exact keys the app's router reads are checked as text.
+	for _, key := range []string{`"serviceID":`, `"eventID":`, `"ownerID":`} {
+		if !strings.Contains(string(push.Payload), key) {
+			t.Fatalf("payload %s is missing %s", push.Payload, key)
+		}
 	}
 }
 

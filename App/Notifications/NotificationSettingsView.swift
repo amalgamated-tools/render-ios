@@ -10,6 +10,7 @@ import SwiftUI
 struct NotificationSettingsView: View {
     @State private var store: NotificationSettingsStore
     @State private var authorization: NotificationScheduler.Authorization = .notDetermined
+    @State private var confirmingWorkspaceOff = false
     @Environment(FailureWatchCoordinator.self) private var coordinator
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -28,6 +29,7 @@ struct NotificationSettingsView: View {
         NavigationStack {
             List {
                 deviceSection
+                if coordinator.push.isAvailable { pushSection }
                 renderSection
                 overridesSection
             }
@@ -42,7 +44,9 @@ struct NotificationSettingsView: View {
             }
             .task {
                 authorization = await coordinator.authorization()
+                async let push: Void = coordinator.push.refreshStatus(ownerID: ownerID)
                 await store.load()
+                await push
             }
             // This screen's whole job in the denied state is to send you to Settings. Coming back
             // to a screen still insisting notifications are off is the one outcome it can't have.
@@ -96,6 +100,73 @@ struct NotificationSettingsView: View {
             // Said here as well as on the service screen, because this is the screen someone opens
             // when they're wondering why they weren't told.
             Text("This device checks watched services when you open the app and periodically in the background. iOS decides how often background checks run and never runs them while the app is force-quit, so treat this as a heads-up rather than a pager. Up to \(WatchlistStore.limit) services.")
+        }
+    }
+
+    // MARK: - Push
+
+    @ViewBuilder
+    private var pushSection: some View {
+        let push = coordinator.push
+        let workspace = push.workspaces[ownerID] ?? .unknown
+        Section {
+            Toggle("Instant Alerts", isOn: Binding(
+                get: { push.isOn },
+                set: { on in Task { on ? await push.turnOn() : await push.turnOff() } }
+            ))
+            .accessibilityIdentifier("push-toggle")
+
+            switch workspace {
+            case .unknown:
+                LabeledContent("This Workspace") { ProgressView() }
+            case .on:
+                LabeledContent("This Workspace", value: "Turned on")
+                    .accessibilityIdentifier("push-workspace-on")
+                Button("Turn Off for Everyone", role: .destructive) { confirmingWorkspaceOff = true }
+                    .disabled(push.isChangingWorkspace)
+            case .off:
+                LabeledContent("This Workspace", value: "Not turned on")
+                    .accessibilityIdentifier("push-workspace-off")
+                Button {
+                    Task { await push.enableWorkspace(ownerID: ownerID) }
+                } label: {
+                    HStack {
+                        Text("Turn On for This Workspace")
+                        if push.isChangingWorkspace {
+                            Spacer()
+                            ProgressView()
+                        }
+                    }
+                }
+                .disabled(push.isChangingWorkspace)
+                .accessibilityIdentifier("push-enable-workspace")
+            case let .failed(message):
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.subheadline)
+                    .foregroundStyle(.orange)
+            }
+
+            if let message = push.errorMessage, message != workspace.failureMessage {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.subheadline)
+                    .foregroundStyle(.orange)
+                    .accessibilityIdentifier("push-error")
+            }
+        } header: {
+            Text("Push Notifications")
+        } footer: {
+            Text("With Instant Alerts on, failures in the services you watch arrive within seconds, through a relay run for this app, instead of whenever iOS next runs a background check. An admin turns the relay on once for the workspace by adding a webhook. The relay stores only IDs, never service names, and never your Render credential. High disk usage still comes from background checks, since Render has no webhook for it.")
+        }
+        .confirmationDialog(
+            "Turn off push for everyone in this workspace?",
+            isPresented: $confirmingWorkspaceOff,
+            titleVisibility: .visible
+        ) {
+            Button("Turn Off for Everyone", role: .destructive) {
+                Task { await push.disableWorkspace(ownerID: ownerID) }
+            }
+        } message: {
+            Text("The relay forgets every phone registered in this workspace, and the app deletes the webhook that feeds it. Background checks keep working.")
         }
     }
 

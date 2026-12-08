@@ -348,9 +348,11 @@ func thinPayload(owner, eventID string, d delivery) []byte {
 			"mutable-content": 1,
 			"thread-id":       d.Data.ServiceID,
 		},
-		"ownerId":   owner,
-		"serviceId": d.Data.ServiceID,
-		"eventId":   eventID,
+		// The key names are the app's NotificationRouter keys, so a tap routes even when the
+		// extension didn't get to rewrite the notification.
+		"ownerID":   owner,
+		"serviceID": d.Data.ServiceID,
+		"eventID":   eventID,
 		"eventType": d.Type,
 		"status":    d.Data.Status,
 	})
@@ -362,6 +364,8 @@ func (r *Relay) push(ctx context.Context, devices []Device, eventID string, payl
 		err := r.pusher.Send(ctx, Push{Token: device.Token, Sandbox: device.Sandbox, CollapseID: eventID, Payload: payload})
 		switch {
 		case errors.Is(err, errGone):
+			// Logged so a rejected phone is visible; the token itself stays out of the log.
+			r.logf("apns rejected a device for %s; dropping it", eventID)
 			if err := r.store.DeleteDevice(ctx, device.OwnerID, device.Token); err != nil {
 				r.logf("dropping stale device: %v", err)
 			}

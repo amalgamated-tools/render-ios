@@ -37,7 +37,9 @@ final class NotificationScheduler {
     }
 
     func post(_ alerts: [FailureAlert]) async {
-        for alert in alerts {
+        let delivered = await center.deliveredNotifications()
+        let pushed = Set(delivered.compactMap { $0.request.content.userInfo[NotificationRouter.eventIDKey] as? String })
+        for alert in Self.notYetShown(alerts, deliveredEventIDs: pushed) {
             let content = UNMutableNotificationContent()
             content.title = alert.serviceName
             content.body = alert.summary
@@ -61,5 +63,12 @@ final class NotificationScheduler {
             let request = UNNotificationRequest(identifier: alert.id, content: content, trigger: nil)
             try? await center.add(request)
         }
+    }
+
+    /// Drops alerts for events already on the lock screen. With push on, the relay usually reports a
+    /// failure within seconds, and the background poll finds the same event later; its notification
+    /// has a different identifier, so iOS wouldn't replace it, and it would show twice.
+    nonisolated static func notYetShown(_ alerts: [FailureAlert], deliveredEventIDs: Set<String>) -> [FailureAlert] {
+        alerts.filter { alert in alert.eventID.map { !deliveredEventIDs.contains($0) } ?? true }
     }
 }
