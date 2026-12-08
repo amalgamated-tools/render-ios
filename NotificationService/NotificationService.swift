@@ -19,6 +19,9 @@ final class NotificationService: UNNotificationServiceExtension {
             contentHandler(request.content)
             return
         }
+        if let eventID = content.userInfo["eventID"] as? String {
+            PushContent.recordPushed(eventID: eventID)
+        }
         var title = content.title
         var body = content.body
         PushContent.fill(

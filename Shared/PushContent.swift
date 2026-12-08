@@ -13,6 +13,11 @@ enum PushContent {
     static let appGroup = "group.com.veverkap.RenderiOS"
     /// Shared-defaults key for the `[serviceID: name]` map.
     static let namesKey = "push.serviceNames"
+    /// Shared-defaults key for the event IDs of recent pushes, oldest first.
+    static let pushedKey = "push.pushedEventIDs"
+    /// How many pushed event IDs to keep. The background poll only looks back a few hours, so this
+    /// only has to outlast a burst of failures between two polls.
+    static let pushedLimit = 200
 
     /// The notification body for a relay push, or `nil` for an event type the relay shouldn't
     /// have sent, which then keeps the relay's generic wording.
@@ -69,5 +74,21 @@ enum PushContent {
 
     static func saveNames(_ names: [String: String], in defaults: UserDefaults? = UserDefaults(suiteName: appGroup)) {
         defaults?.set(names, forKey: namesKey)
+    }
+
+    /// Remembers that a push for this event reached the phone. The extension calls it for every
+    /// relay push, so the history survives the user tapping or clearing the notification, which
+    /// removes it from Notification Center before the background poll can see it.
+    static func recordPushed(eventID: String, in defaults: UserDefaults? = UserDefaults(suiteName: appGroup)) {
+        guard let defaults else { return }
+        var ids = pushedEventIDs(in: defaults)
+        ids.removeAll { $0 == eventID }
+        ids.append(eventID)
+        defaults.set(Array(ids.suffix(pushedLimit)), forKey: pushedKey)
+    }
+
+    /// Event IDs of recent pushes, oldest first.
+    static func pushedEventIDs(in defaults: UserDefaults? = UserDefaults(suiteName: appGroup)) -> [String] {
+        defaults?.stringArray(forKey: pushedKey) ?? []
     }
 }

@@ -227,10 +227,19 @@ final class PushStore {
 
     func refreshStatus(ownerID: String) async {
         guard let relay else { return }
+        let enabled: Bool
         do {
-            workspaces[ownerID] = try await relay.status(ownerID: ownerID).enabled ? .on : .off
+            enabled = try await relay.status(ownerID: ownerID).enabled
         } catch {
             workspaces[ownerID] = .failed(Self.message(for: error))
+            return
+        }
+        workspaces[ownerID] = enabled ? .on : .off
+        // Another admin may have turned the workspace on since this phone's registration was
+        // refused, which left it unregistered. Showing both switches on would then be a lie.
+        if enabled, isOn, deviceToken != nil, !registered.contains(ownerID),
+           watchlist.watched.contains(where: { $0.ownerID == ownerID }) {
+            await sync()
         }
     }
 

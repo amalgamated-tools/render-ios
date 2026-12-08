@@ -33,6 +33,10 @@ type Pusher interface {
 
 var errGone = errors.New("device token is no longer valid")
 
+// errTransient marks a failure worth retrying: a network error, a timeout, APNs throttling (429)
+// or an APNs server error (5xx).
+var errTransient = errors.New("transient")
+
 const (
 	apnsProduction = "https://api.push.apple.com"
 	apnsSandbox    = "https://api.sandbox.push.apple.com"
@@ -120,7 +124,7 @@ func (c *apnsClient) Send(ctx context.Context, p Push) error {
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return err
+		return fmt.Errorf("%w: %w", errTransient, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusOK {
@@ -133,12 +137,18 @@ func (c *apnsClient) Send(ctx context.Context, p Push) error {
 	if resp.StatusCode == http.StatusGone || reason.Reason == "BadDeviceToken" || reason.Reason == "Unregistered" {
 		return errGone
 	}
+	err = fmt.Errorf("apns: status %d %s", resp.StatusCode, reason.Reason)
 	if reason.Reason == "ExpiredProviderToken" {
 		c.mu.Lock()
 		c.token = ""
 		c.mu.Unlock()
+		// The next attempt signs a fresh token.
+		return fmt.Errorf("%w: %w", errTransient, err)
 	}
-	return fmt.Errorf("apns: status %d %s", resp.StatusCode, reason.Reason)
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+		return fmt.Errorf("%w: %w", errTransient, err)
+	}
+	return err
 }
 
 // logPusher stands in when no APNs key is configured, so the relay can be deployed and receive

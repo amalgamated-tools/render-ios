@@ -80,9 +80,9 @@ func (p *postgresStore) PutDevice(ctx context.Context, d Device) error {
 	if ids == nil {
 		ids = []string{}
 	}
-	_, err := p.pool.Exec(ctx, `INSERT INTO devices (owner_id, token, sandbox, service_ids) VALUES ($1, $2, $3, $4)
-		ON CONFLICT (owner_id, token) DO UPDATE SET sandbox = EXCLUDED.sandbox, service_ids = EXCLUDED.service_ids, updated_at = now()`,
-		d.OwnerID, d.Token, d.Sandbox, ids)
+	_, err := p.pool.Exec(ctx, `INSERT INTO devices (owner_id, token, sandbox, service_ids, updated_at) VALUES ($1, $2, $3, $4, $5)
+		ON CONFLICT (owner_id, token) DO UPDATE SET sandbox = EXCLUDED.sandbox, service_ids = EXCLUDED.service_ids, updated_at = EXCLUDED.updated_at`,
+		d.OwnerID, d.Token, d.Sandbox, ids, d.RenewedAt)
 	return err
 }
 
@@ -91,17 +91,22 @@ func (p *postgresStore) DeleteDevice(ctx context.Context, ownerID, token string)
 	return err
 }
 
-func (p *postgresStore) DevicesWatching(ctx context.Context, ownerID, serviceID string) ([]Device, error) {
-	rows, err := p.pool.Query(ctx, `SELECT token, sandbox, service_ids FROM devices
-		WHERE owner_id = $1 AND service_ids @> ARRAY[$2]::text[] ORDER BY token`, ownerID, serviceID)
+func (p *postgresStore) DevicesWatching(ctx context.Context, ownerID, serviceID string, since time.Time) ([]Device, error) {
+	rows, err := p.pool.Query(ctx, `SELECT token, sandbox, service_ids, updated_at FROM devices
+		WHERE owner_id = $1 AND service_ids @> ARRAY[$2]::text[] AND updated_at >= $3 ORDER BY token`, ownerID, serviceID, since)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Device, error) {
 		d := Device{OwnerID: ownerID}
-		err := row.Scan(&d.Token, &d.Sandbox, &d.ServiceIDs)
+		err := row.Scan(&d.Token, &d.Sandbox, &d.ServiceIDs, &d.RenewedAt)
 		return d, err
 	})
+}
+
+func (p *postgresStore) ForgetDevicesBefore(ctx context.Context, cutoff time.Time) error {
+	_, err := p.pool.Exec(ctx, `DELETE FROM devices WHERE updated_at < $1`, cutoff)
+	return err
 }
 
 func (p *postgresStore) ClaimEvent(ctx context.Context, eventID string, at time.Time) (bool, error) {

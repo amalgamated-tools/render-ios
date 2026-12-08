@@ -26,10 +26,25 @@ var alertTypes = map[string]bool{
 	"service_suspended":          true,
 }
 
-// eventRetention is how long a delivered event ID is remembered. Render's resends can come a day
-// later, but the freshness check already turns away anything sent more than five minutes ago, so a
-// claimed ID only has to outlive that window.
-const eventRetention = time.Hour
+// eventRetention is how long a delivered event ID is remembered. Render signs each retry afresh,
+// so the five-minute freshness check doesn't stop a late one; a claimed ID has to outlive Render's
+// whole retry schedule, which runs for about a day.
+const eventRetention = 48 * time.Hour
+
+// deviceLease is how long a registration lasts without renewal. The app renews it on every launch,
+// and each renewal re-checks workspace membership, so a removed member stops getting pushes once
+// the lease runs out.
+const deviceLease = 30 * 24 * time.Hour
+
+// Delivery limits: how many phones are pushed to at once, the budget each phone gets in total, and
+// how long to wait before each retry of a transient APNs failure.
+const pushConcurrency = 8
+
+// Variables so the tests can shorten them.
+var (
+	pushBudget  = 30 * time.Second
+	pushBackoff = []time.Duration{time.Second, 3 * time.Second}
+)
 
 type Relay struct {
 	store   Store
@@ -89,26 +104,33 @@ func credential(req *http.Request) string {
 
 // member checks the caller's credential against the workspace and answers for them if it fails.
 func (r *Relay) member(w http.ResponseWriter, req *http.Request, owner string) (string, bool) {
+	cred, ok, _ := r.memberOrRefused(w, req, owner)
+	return cred, ok
+}
+
+// memberOrRefused is member, also reporting whether Render said the credential can't see the
+// workspace, as opposed to the check not happening at all.
+func (r *Relay) memberOrRefused(w http.ResponseWriter, req *http.Request, owner string) (cred string, ok, refused bool) {
 	if !validOwner(owner) {
 		fail(w, http.StatusNotFound, "unknown workspace")
-		return "", false
+		return "", false, false
 	}
-	cred := credential(req)
+	cred = credential(req)
 	if cred == "" {
 		fail(w, http.StatusUnauthorized, "missing Render credential")
-		return "", false
+		return "", false, false
 	}
 	ok, err := r.render.IsMember(req.Context(), cred, owner)
 	if err != nil {
 		r.logf("membership check failed: %v", err)
 		fail(w, http.StatusBadGateway, "couldn't reach Render to check access")
-		return "", false
+		return "", false, false
 	}
 	if !ok {
 		fail(w, http.StatusForbidden, "this credential can't see that workspace")
-		return "", false
+		return "", false, true
 	}
-	return cred, true
+	return cred, true, false
 }
 
 // workspaceStatus tells a member whether an admin has turned push on, so the app can show
@@ -201,7 +223,15 @@ func (r *Relay) registerDevice(w http.ResponseWriter, req *http.Request) {
 		fail(w, http.StatusBadRequest, "not an APNs device token")
 		return
 	}
-	if _, ok := r.member(w, req, owner); !ok {
+	_, ok, refused := r.memberOrRefused(w, req, owner)
+	if refused {
+		// Someone removed from the workspace. Their phone stops getting its pushes now rather than
+		// when the lease runs out.
+		if err := r.store.DeleteDevice(req.Context(), owner, token); err != nil {
+			r.logf("deleting a refused device: %v", err)
+		}
+	}
+	if !ok {
 		return
 	}
 	var body deviceRequest
@@ -229,7 +259,7 @@ func (r *Relay) registerDevice(w http.ResponseWriter, req *http.Request) {
 		fail(w, http.StatusConflict, "push isn't turned on for this workspace; ask a workspace admin")
 		return
 	}
-	device := Device{OwnerID: owner, Token: token, Sandbox: body.Sandbox, ServiceIDs: body.ServiceIDs}
+	device := Device{OwnerID: owner, Token: token, Sandbox: body.Sandbox, ServiceIDs: body.ServiceIDs, RenewedAt: r.now()}
 	if err := r.store.PutDevice(req.Context(), device); err != nil {
 		r.logf("saving device: %v", err)
 		fail(w, http.StatusInternalServerError, "couldn't save the device")
@@ -309,7 +339,7 @@ func (r *Relay) receive(w http.ResponseWriter, req *http.Request) {
 	}
 	// Read the devices before claiming the event: a claim followed by a failed read would answer
 	// 500, and Render's retry would then find the event claimed and push nothing.
-	devices, err := r.store.DevicesWatching(req.Context(), owner, d.Data.ServiceID)
+	devices, err := r.store.DevicesWatching(req.Context(), owner, d.Data.ServiceID, r.now().Add(-deviceLease))
 	if err != nil {
 		r.logf("reading devices: %v", err)
 		w.WriteHeader(http.StatusInternalServerError)
@@ -334,9 +364,7 @@ func (r *Relay) receive(w http.ResponseWriter, req *http.Request) {
 	r.sends.Add(1)
 	go func() {
 		defer r.sends.Done()
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		r.push(ctx, devices, eventID, payload)
+		r.push(context.Background(), devices, eventID, payload)
 	}()
 }
 
@@ -366,23 +394,53 @@ func thinPayload(owner, eventID string, d delivery) []byte {
 	return payload
 }
 
+// push sends to every device at once, a few at a time, so a slow phone can't use up the others'
+// time. Each phone gets its own budget, inside which transient failures are retried.
 func (r *Relay) push(ctx context.Context, devices []Device, eventID string, payload []byte) {
+	slots := make(chan struct{}, pushConcurrency)
+	var wg sync.WaitGroup
 	for _, device := range devices {
-		err := r.pusher.Send(ctx, Push{Token: device.Token, Sandbox: device.Sandbox, CollapseID: eventID, Payload: payload})
+		wg.Add(1)
+		slots <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-slots }()
+			r.pushOne(ctx, device, eventID, payload)
+		}()
+	}
+	wg.Wait()
+}
+
+func (r *Relay) pushOne(ctx context.Context, device Device, eventID string, payload []byte) {
+	ctx, cancel := context.WithTimeout(ctx, pushBudget)
+	defer cancel()
+	p := Push{Token: device.Token, Sandbox: device.Sandbox, CollapseID: eventID, Payload: payload}
+	for attempt := 0; ; attempt++ {
+		err := r.pusher.Send(ctx, p)
 		switch {
+		case err == nil:
+			return
 		case errors.Is(err, errGone):
 			// Logged so a rejected phone is visible; the token itself stays out of the log.
 			r.logf("apns rejected a device for %s; dropping it", eventID)
 			if err := r.store.DeleteDevice(ctx, device.OwnerID, device.Token); err != nil {
 				r.logf("dropping stale device: %v", err)
 			}
-		case err != nil:
+			return
+		case !errors.Is(err, errTransient) || attempt >= len(pushBackoff):
 			r.logf("push for %s failed: %v", eventID, err)
+			return
+		}
+		select {
+		case <-ctx.Done():
+			r.logf("push for %s failed: %v", eventID, err)
+			return
+		case <-time.After(pushBackoff[attempt]):
 		}
 	}
 }
 
-// sweep forgets old event IDs until ctx ends.
+// sweep forgets old event IDs and lapsed devices until ctx ends.
 func (r *Relay) sweep(ctx context.Context) {
 	ticker := time.NewTicker(10 * time.Minute)
 	defer ticker.Stop()
@@ -393,6 +451,9 @@ func (r *Relay) sweep(ctx context.Context) {
 		case <-ticker.C:
 			if err := r.store.ForgetEventsBefore(ctx, r.now().Add(-eventRetention)); err != nil {
 				log.Printf("sweeping events: %v", err)
+			}
+			if err := r.store.ForgetDevicesBefore(ctx, r.now().Add(-deviceLease)); err != nil {
+				log.Printf("sweeping devices: %v", err)
 			}
 		}
 	}

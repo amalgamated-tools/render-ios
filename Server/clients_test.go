@@ -182,7 +182,16 @@ func TestAPNsErrors(t *testing.T) {
 		w.WriteHeader(429)
 		fmt.Fprint(w, `{"reason":"TooManyRequests"}`)
 	})
-	if err := c.Send(context.Background(), Push{Token: "abcd"}); err == nil || errors.Is(err, errGone) {
-		t.Fatalf("a busy APNs shouldn't drop the device: %v", err)
+	if err := c.Send(context.Background(), Push{Token: "abcd"}); err == nil || errors.Is(err, errGone) || !errors.Is(err, errTransient) {
+		t.Fatalf("a busy APNs should be retried, not drop the device: %v", err)
+	}
+	for status, want := range map[int]bool{500: true, 503: true, 400: false, 403: false} {
+		c, _ := testAPNs(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+			fmt.Fprint(w, `{"reason":"Something"}`)
+		})
+		if err := c.Send(context.Background(), Push{Token: "abcd"}); errors.Is(err, errTransient) != want {
+			t.Fatalf("status %d: transient=%v, want %v (%v)", status, !want, want, err)
+		}
 	}
 }

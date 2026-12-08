@@ -175,6 +175,21 @@ struct PushTests {
         #expect(kept.map(\.id) == ["b", "c"])
     }
 
+    @Test("Pushes are remembered after leaving Notification Center, newest kept")
+    func pushedHistory() {
+        let defaults = makeTestDefaults()
+        PushContent.recordPushed(eventID: "evt-1", in: defaults)
+        PushContent.recordPushed(eventID: "evt-2", in: defaults)
+        PushContent.recordPushed(eventID: "evt-1", in: defaults)
+        #expect(PushContent.pushedEventIDs(in: defaults) == ["evt-2", "evt-1"])
+
+        for i in 0 ..< PushContent.pushedLimit { PushContent.recordPushed(eventID: "evt-x\(i)", in: defaults) }
+        let ids = PushContent.pushedEventIDs(in: defaults)
+        #expect(ids.count == PushContent.pushedLimit)
+        #expect(!ids.contains("evt-1"))
+        #expect(ids.last == "evt-x\(PushContent.pushedLimit - 1)")
+    }
+
     // MARK: - The relay client
 
     @Test("Calls carry the credential, except unregistering")
@@ -281,6 +296,28 @@ struct PushTests {
         await h.store.receivedDeviceToken(Self.token)
         #expect(h.store.workspaces["tea-1"] == .off)
         #expect(h.store.errorMessage == nil)
+    }
+
+    @Test("A workspace another admin turned on registers the phone when the settings screen checks it")
+    func workspaceTurnedOnElsewhere() async {
+        let relay = Relay()
+        let put = "PUT /workspaces/tea-1/devices/\(Self.tokenHex)"
+        relay.answer(put, 409, #"{"message":"push is not enabled"}"#)
+        let (h, _) = harness(relay: relay)
+        _ = h.watchlist.add(id: "srv-1", ownerID: "tea-1", name: "api")
+        await h.store.turnOn()
+        await h.store.receivedDeviceToken(Self.token)
+        #expect(h.store.workspaces["tea-1"] == .off)
+
+        relay.answer(put, 204)
+        relay.answer("GET /workspaces/tea-1", 200, Self.statusOn)
+        await h.store.refreshStatus(ownerID: "tea-1")
+        #expect(h.relay.calls.filter { $0 == put }.count == 2)
+        #expect(h.store.workspaces["tea-1"] == .on)
+
+        // Already registered: checking again doesn't register again.
+        await h.store.refreshStatus(ownerID: "tea-1")
+        #expect(h.relay.calls.filter { $0 == put }.count == 2)
     }
 
     @Test("A token that arrives before sign-in shows no error, and the next sync registers")

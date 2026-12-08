@@ -43,22 +43,31 @@ func TestPostgresStore(t *testing.T) {
 		t.Fatal("secret stored in the clear")
 	}
 
-	must(p.PutDevice(ctx, Device{OwnerID: "tea-1", Token: "bb", ServiceIDs: []string{"srv-1", "srv-2"}}))
-	must(p.PutDevice(ctx, Device{OwnerID: "tea-1", Token: "aa", Sandbox: true, ServiceIDs: []string{"srv-2"}}))
-	must(p.PutDevice(ctx, Device{OwnerID: "tea-1", Token: "cc"}))
-	got, err := p.DevicesWatching(ctx, "tea-1", "srv-2")
+	renewed := time.Now().Truncate(time.Microsecond)
+	since := renewed.Add(-time.Hour)
+	must(p.PutDevice(ctx, Device{OwnerID: "tea-1", Token: "bb", ServiceIDs: []string{"srv-1", "srv-2"}, RenewedAt: renewed}))
+	must(p.PutDevice(ctx, Device{OwnerID: "tea-1", Token: "aa", Sandbox: true, ServiceIDs: []string{"srv-2"}, RenewedAt: renewed}))
+	must(p.PutDevice(ctx, Device{OwnerID: "tea-1", Token: "cc", RenewedAt: renewed}))
+	got, err := p.DevicesWatching(ctx, "tea-1", "srv-2", since)
 	must(err)
 	if len(got) != 2 || got[0].Token != "aa" || !got[0].Sandbox || got[1].Token != "bb" {
 		t.Fatalf("watching srv-2: %+v", got)
 	}
-	must(p.PutDevice(ctx, Device{OwnerID: "tea-1", Token: "bb", ServiceIDs: []string{"srv-1"}}))
-	got, _ = p.DevicesWatching(ctx, "tea-1", "srv-2")
+	if got, _ = p.DevicesWatching(ctx, "tea-1", "srv-2", renewed.Add(time.Second)); len(got) != 0 {
+		t.Fatalf("lapsed leases still watching: %+v", got)
+	}
+	must(p.PutDevice(ctx, Device{OwnerID: "tea-1", Token: "bb", ServiceIDs: []string{"srv-1"}, RenewedAt: renewed}))
+	got, _ = p.DevicesWatching(ctx, "tea-1", "srv-2", since)
 	if len(got) != 1 {
 		t.Fatalf("watchlist not replaced: %+v", got)
 	}
 	must(p.DeleteDevice(ctx, "tea-1", "aa"))
-	if got, _ = p.DevicesWatching(ctx, "tea-1", "srv-2"); len(got) != 0 {
+	if got, _ = p.DevicesWatching(ctx, "tea-1", "srv-2", since); len(got) != 0 {
 		t.Fatalf("deleted device still watching: %+v", got)
+	}
+	must(p.ForgetDevicesBefore(ctx, renewed.Add(time.Second)))
+	if got, _ = p.DevicesWatching(ctx, "tea-1", "srv-1", time.Time{}); len(got) != 0 {
+		t.Fatalf("lapsed device not forgotten: %+v", got)
 	}
 
 	now := time.Now()
@@ -73,7 +82,7 @@ func TestPostgresStore(t *testing.T) {
 	}
 
 	must(p.DeleteWorkspace(ctx, "tea-1"))
-	if got, _ = p.DevicesWatching(ctx, "tea-1", "srv-1"); len(got) != 0 {
+	if got, _ = p.DevicesWatching(ctx, "tea-1", "srv-1", time.Time{}); len(got) != 0 {
 		t.Fatal("devices outlived their workspace")
 	}
 }

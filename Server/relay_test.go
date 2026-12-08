@@ -55,11 +55,30 @@ type fakePusher struct {
 	mu   sync.Mutex
 	sent []Push
 	gone map[string]bool
+	// flaky counts the transient failures left for a token before it succeeds.
+	flaky map[string]int
+	// hang makes sends to a token wait until their context ends.
+	hang map[string]bool
 }
 
-func (f *fakePusher) Send(_ context.Context, p Push) error {
+func (f *fakePusher) Send(ctx context.Context, p Push) error {
+	f.mu.Lock()
+	hang := f.hang[p.Token]
+	f.mu.Unlock()
+	if hang {
+		<-ctx.Done()
+		return fmt.Errorf("%w: %w", errTransient, ctx.Err())
+	}
+	if err := ctx.Err(); err != nil {
+		// A real request fails at once on an expired deadline.
+		return fmt.Errorf("%w: %w", errTransient, err)
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.flaky[p.Token] > 0 {
+		f.flaky[p.Token]--
+		return fmt.Errorf("%w: apns: status 503", errTransient)
+	}
 	f.sent = append(f.sent, p)
 	if f.gone[p.Token] {
 		return errGone
@@ -91,7 +110,7 @@ func newHarness(t *testing.T) *harness {
 		t:      t,
 		store:  newMemoryStore(),
 		render: &fakeRender{webhookURL: base + "/hooks/" + owner},
-		pusher: &fakePusher{gone: map[string]bool{}},
+		pusher: &fakePusher{gone: map[string]bool{}, flaky: map[string]int{}, hang: map[string]bool{}},
 		now:    time.Unix(1_750_000_000, 0),
 	}
 	h.relay = &Relay{store: h.store, render: h.render, pusher: h.pusher, baseURL: base + "/", now: func() time.Time { return h.now }, logf: t.Logf}
@@ -268,12 +287,12 @@ type flakyDevices struct {
 	failed bool
 }
 
-func (f *flakyDevices) DevicesWatching(ctx context.Context, ownerID, serviceID string) ([]Device, error) {
+func (f *flakyDevices) DevicesWatching(ctx context.Context, ownerID, serviceID string, since time.Time) ([]Device, error) {
 	if !f.failed {
 		f.failed = true
 		return nil, errors.New("connection reset")
 	}
-	return f.memoryStore.DevicesWatching(ctx, ownerID, serviceID)
+	return f.memoryStore.DevicesWatching(ctx, ownerID, serviceID, since)
 }
 
 func TestFailedDeviceLookupLeavesTheRetryToPush(t *testing.T) {
@@ -320,7 +339,7 @@ func TestUninstalledDeviceIsDropped(t *testing.T) {
 	h.expect(h.register(member, tokenA, "srv-1"), http.StatusNoContent)
 	h.pusher.gone[tokenA] = true
 	h.deliver("evt-1", "server_failed", "srv-1", "")
-	if left, _ := h.store.DevicesWatching(context.Background(), owner, "srv-1"); len(left) != 0 {
+	if left, _ := h.store.DevicesWatching(context.Background(), owner, "srv-1", time.Time{}); len(left) != 0 {
 		t.Fatalf("still registered: %v", left)
 	}
 }
@@ -345,7 +364,7 @@ func TestDisableNeedsAnAdminAndDropsEveryDevice(t *testing.T) {
 	// The admin may have deleted the webhook first.
 	h.render.webhookURL = ""
 	h.expect(h.do("DELETE", "/workspaces/"+owner, admin, nil), http.StatusNoContent)
-	if left, _ := h.store.DevicesWatching(context.Background(), owner, "srv-1"); len(left) != 0 {
+	if left, _ := h.store.DevicesWatching(context.Background(), owner, "srv-1", time.Time{}); len(left) != 0 {
 		t.Fatalf("devices left: %v", left)
 	}
 	h.expect(h.deliver("evt-1", "server_failed", "srv-1", ""), http.StatusGone)
@@ -375,5 +394,79 @@ func TestPayloadCarriesTheEventsID(t *testing.T) {
 	_ = json.Unmarshal(thinPayload(owner, "msg-header", d), &got)
 	if got["eventID"] != "msg-header" {
 		t.Fatalf("eventID %v, want the Webhook-Id fallback", got["eventID"])
+	}
+}
+
+func TestLapsedRegistrationGetsNoPush(t *testing.T) {
+	h := newHarness(t)
+	h.enable()
+	h.expect(h.register(member, tokenA, "srv-1"), http.StatusNoContent)
+	h.now = h.now.Add(deviceLease + time.Minute)
+	h.deliver("evt-1", "server_failed", "srv-1", "")
+	if len(h.pusher.sent) != 0 {
+		t.Fatalf("pushed to a lapsed registration: %v", h.pusher.sent)
+	}
+	// Opening the app renews it.
+	h.expect(h.register(member, tokenA, "srv-1"), http.StatusNoContent)
+	h.deliver("evt-2", "server_failed", "srv-1", "")
+	if len(h.pusher.sent) != 1 {
+		t.Fatalf("%d pushes after renewing, want 1", len(h.pusher.sent))
+	}
+}
+
+func TestRefusedRegistrationDropsTheOldOne(t *testing.T) {
+	h := newHarness(t)
+	h.enable()
+	h.expect(h.register(member, tokenA, "srv-1"), http.StatusNoContent)
+	// The member was removed from the workspace; their next launch is refused.
+	h.expect(h.register(outside, tokenA, "srv-1"), http.StatusForbidden)
+	h.deliver("evt-1", "server_failed", "srv-1", "")
+	if len(h.pusher.sent) != 0 {
+		t.Fatalf("pushed to a removed member: %v", h.pusher.sent)
+	}
+}
+
+func TestTransientPushFailureIsRetried(t *testing.T) {
+	saved := pushBackoff
+	pushBackoff = []time.Duration{time.Millisecond, time.Millisecond}
+	t.Cleanup(func() { pushBackoff = saved })
+	h := newHarness(t)
+	h.enable()
+	h.expect(h.register(member, tokenA, "srv-1"), http.StatusNoContent)
+	h.pusher.flaky[tokenA] = 2
+	h.deliver("evt-1", "server_failed", "srv-1", "")
+	if len(h.pusher.sent) != 1 {
+		t.Fatalf("%d pushes after two transient failures, want 1", len(h.pusher.sent))
+	}
+}
+
+func TestSlowPhoneDoesntStarveTheOthers(t *testing.T) {
+	savedBudget := pushBudget
+	pushBudget = 200 * time.Millisecond
+	t.Cleanup(func() { pushBudget = savedBudget })
+	h := newHarness(t)
+	h.enable()
+	h.expect(h.register(member, tokenA, "srv-1"), http.StatusNoContent)
+	h.expect(h.register(admin, tokenB, "srv-1"), http.StatusNoContent)
+	h.pusher.hang[tokenA] = true // sorts first, so a shared sequential budget would starve tokenB
+	h.deliver("evt-1", "server_failed", "srv-1", "")
+	if got := h.pusher.tokens(); len(got) != 1 || got[0] != tokenB {
+		t.Fatalf("pushes %v, want only tokenB", got)
+	}
+}
+
+func TestRetryADayLaterIsStillARepeat(t *testing.T) {
+	h := newHarness(t)
+	h.enable()
+	h.expect(h.register(member, tokenA, "srv-1"), http.StatusNoContent)
+	h.deliver("evt-1", "server_failed", "srv-1", "")
+	h.now = h.now.Add(25 * time.Hour)
+	if err := h.store.ForgetEventsBefore(context.Background(), h.now.Add(-eventRetention)); err != nil {
+		t.Fatal(err)
+	}
+	h.expect(h.register(member, tokenA, "srv-1"), http.StatusNoContent)
+	h.deliver("evt-1", "server_failed", "srv-1", "")
+	if len(h.pusher.sent) != 1 {
+		t.Fatalf("%d pushes, want 1", len(h.pusher.sent))
 	}
 }

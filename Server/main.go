@@ -88,7 +88,10 @@ func main() {
 		<-ctx.Done()
 		shutdown, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		_ = server.Shutdown(shutdown)
+		if err := server.Shutdown(shutdown); err != nil {
+			// Requests still running when the time ran out are cut off; Render retries them.
+			log.Printf("shutdown cut short: %v", err)
+		}
 	}()
 	log.Printf("relay listening on %s", server.Addr)
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {

@@ -14,6 +14,9 @@ type Device struct {
 	Token      string
 	Sandbox    bool // a development build, which APNs serves from its sandbox host
 	ServiceIDs []string
+	// RenewedAt is when the phone last registered. A registration is a lease: the app renews it on
+	// every launch, and the relay stops pushing to one older than deviceLease.
+	RenewedAt time.Time
 }
 
 type Store interface {
@@ -24,7 +27,11 @@ type Store interface {
 	DeleteWorkspace(ctx context.Context, ownerID string) error
 	PutDevice(ctx context.Context, d Device) error
 	DeleteDevice(ctx context.Context, ownerID, token string) error
-	DevicesWatching(ctx context.Context, ownerID, serviceID string) ([]Device, error)
+	// DevicesWatching returns the devices watching the service whose lease was renewed at or after
+	// since.
+	DevicesWatching(ctx context.Context, ownerID, serviceID string, since time.Time) ([]Device, error)
+	// ForgetDevicesBefore drops devices whose lease ran out before cutoff.
+	ForgetDevicesBefore(ctx context.Context, cutoff time.Time) error
 	// ClaimEvent records an event ID, reporting false if it was already claimed, so a retried
 	// delivery doesn't notify twice.
 	ClaimEvent(ctx context.Context, eventID string, at time.Time) (bool, error)
@@ -84,17 +91,28 @@ func (m *memoryStore) DeleteDevice(_ context.Context, ownerID, token string) err
 	return nil
 }
 
-func (m *memoryStore) DevicesWatching(_ context.Context, ownerID, serviceID string) ([]Device, error) {
+func (m *memoryStore) DevicesWatching(_ context.Context, ownerID, serviceID string, since time.Time) ([]Device, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []Device
 	for k, d := range m.devices {
-		if k[0] == ownerID && slices.Contains(d.ServiceIDs, serviceID) {
+		if k[0] == ownerID && slices.Contains(d.ServiceIDs, serviceID) && !d.RenewedAt.Before(since) {
 			out = append(out, d)
 		}
 	}
 	slices.SortFunc(out, func(a, b Device) int { return compare(a.Token, b.Token) })
 	return out, nil
+}
+
+func (m *memoryStore) ForgetDevicesBefore(_ context.Context, cutoff time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for k, d := range m.devices {
+		if d.RenewedAt.Before(cutoff) {
+			delete(m.devices, k)
+		}
+	}
+	return nil
 }
 
 func compare(a, b string) int {

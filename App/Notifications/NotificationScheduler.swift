@@ -38,7 +38,10 @@ final class NotificationScheduler {
 
     func post(_ alerts: [FailureAlert]) async {
         let delivered = await center.deliveredNotifications()
+        // Notification Center alone misses pushes the user already tapped or cleared, so the
+        // extension's record of every push it saw counts too.
         let pushed = Set(delivered.compactMap { $0.request.content.userInfo[NotificationRouter.eventIDKey] as? String })
+            .union(PushContent.pushedEventIDs())
         for alert in Self.notYetShown(alerts, deliveredEventIDs: pushed) {
             let content = UNMutableNotificationContent()
             content.title = alert.serviceName
@@ -65,7 +68,7 @@ final class NotificationScheduler {
         }
     }
 
-    /// Drops alerts for events already on the lock screen. With push on, the relay usually reports a
+    /// Drops alerts for events a push already reported. With push on, the relay usually reports a
     /// failure within seconds, and the background poll finds the same event later; its notification
     /// has a different identifier, so iOS wouldn't replace it, and it would show twice.
     nonisolated static func notYetShown(_ alerts: [FailureAlert], deliveredEventIDs: Set<String>) -> [FailureAlert] {
