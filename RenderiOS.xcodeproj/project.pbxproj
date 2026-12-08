@@ -11,18 +11,36 @@
 		A0000000000000000000002E /* RenderAPITestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = A0000000000000000000002C /* RenderAPITestSupport */; };
 		A00000000000000000000033 /* OpenAPIRuntime in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000031 /* OpenAPIRuntime */; };
 		A00000000000000000000034 /* OpenAPIURLSession in Frameworks */ = {isa = PBXBuildFile; productRef = A00000000000000000000032 /* OpenAPIURLSession */; };
+		A0000000000000000000005B /* NotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A00000000000000000000050 /* NotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A0000000000000000000005A /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A0000000000000000000005B /* NotificationService.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A00000000000000000000004 /* RenderiOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = RenderiOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000020 /* RenderiOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RenderiOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00000000000000000000035 /* RenderiOSUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RenderiOSUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00000000000000000000050 /* NotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = NotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A0000000000000000000000F /* App */ = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
 		A00000000000000000000021 /* AppTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = AppTests; sourceTree = "<group>"; };
 		A00000000000000000000036 /* UITests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = UITests; sourceTree = "<group>"; };
+		A00000000000000000000051 /* NotificationService */ = {isa = PBXFileSystemSynchronizedRootGroup; path = NotificationService; sourceTree = "<group>"; };
+		A00000000000000000000052 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -51,6 +69,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A00000000000000000000055 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -60,6 +85,8 @@
 				A0000000000000000000000F /* App */,
 				A00000000000000000000021 /* AppTests */,
 				A00000000000000000000036 /* UITests */,
+				A00000000000000000000051 /* NotificationService */,
+				A00000000000000000000052 /* Shared */,
 				A00000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -70,6 +97,7 @@
 				A00000000000000000000004 /* RenderiOS.app */,
 				A00000000000000000000020 /* RenderiOSTests.xctest */,
 				A00000000000000000000035 /* RenderiOSUITests.xctest */,
+				A00000000000000000000050 /* NotificationService.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -84,13 +112,16 @@
 				A00000000000000000000006 /* Sources */,
 				A00000000000000000000007 /* Frameworks */,
 				A00000000000000000000008 /* Resources */,
+				A0000000000000000000005A /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A0000000000000000000005C /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A0000000000000000000000F /* App */,
+				A00000000000000000000052 /* Shared */,
 			);
 			name = RenderiOS;
 			packageProductDependencies = (
@@ -147,6 +178,27 @@
 			productReference = A00000000000000000000035 /* RenderiOSUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		A00000000000000000000053 /* NotificationService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000057 /* Build configuration list for PBXNativeTarget "NotificationService" */;
+			buildPhases = (
+				A00000000000000000000054 /* Sources */,
+				A00000000000000000000055 /* Frameworks */,
+				A00000000000000000000056 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A00000000000000000000051 /* NotificationService */,
+				A00000000000000000000052 /* Shared */,
+			);
+			name = NotificationService;
+			productName = NotificationService;
+			productReference = A00000000000000000000050 /* NotificationService.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -167,6 +219,9 @@
 					A0000000000000000000003A = {
 						CreatedOnToolsVersion = 26.6;
 						TestTargetID = A00000000000000000000005;
+					};
+					A00000000000000000000053 = {
+						CreatedOnToolsVersion = 26.6;
 					};
 				};
 			};
@@ -190,6 +245,7 @@
 				A00000000000000000000005 /* RenderiOS */,
 				A00000000000000000000022 /* RenderiOSTests */,
 				A0000000000000000000003A /* RenderiOSUITests */,
+				A00000000000000000000053 /* NotificationService */,
 			);
 		};
 /* End PBXProject section */
@@ -210,6 +266,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A00000000000000000000025 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00000000000000000000056 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -240,6 +303,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A00000000000000000000054 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -252,6 +322,11 @@
 			isa = PBXTargetDependency;
 			target = A00000000000000000000005 /* RenderiOS */;
 			targetProxy = A0000000000000000000002A /* PBXContainerItemProxy */;
+		};
+		A0000000000000000000005C /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A00000000000000000000053 /* NotificationService */;
+			targetProxy = A0000000000000000000005D /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -269,6 +344,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = A00000000000000000000005;
 			remoteInfo = RenderiOS;
+		};
+		A0000000000000000000005D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A00000000000000000000053;
+			remoteInfo = NotificationService;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -363,6 +445,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Resources/RenderiOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = "";
@@ -389,6 +472,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Resources/RenderiOS.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 6;
 				DEVELOPMENT_TEAM = "";
@@ -448,6 +532,58 @@
 			};
 			name = Release;
 		};
+		A00000000000000000000058 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Resources/NotificationService.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 6;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Resources/NotificationService-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = NotificationService;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.veverkap.RenderiOS.NotificationService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A00000000000000000000059 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Resources/NotificationService.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 6;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Resources/NotificationService-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = NotificationService;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.veverkap.RenderiOS.NotificationService;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -483,6 +619,15 @@
 			buildConfigurations = (
 				A00000000000000000000027 /* Debug */,
 				A00000000000000000000028 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00000000000000000000057 /* Build configuration list for PBXNativeTarget "NotificationService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00000000000000000000058 /* Debug */,
+				A00000000000000000000059 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

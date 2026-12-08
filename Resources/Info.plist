@@ -52,5 +52,7 @@
 	<array>
 		<string>com.veverkap.RenderiOS.refresh</string>
 	</array>
+	<key>PushRelayURL</key>
+	<string>https://render-ios-push-relay.onrender.com</string>
 </dict>
 </plist>

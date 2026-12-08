@@ -1,0 +1,38 @@
+# The push relay (issue #94). Deploy it as its own Blueprint with Server/render.yaml as the path.
+# Set the APNS_* values in the dashboard; until then the relay logs pushes instead of sending them.
+services:
+  - type: web
+    name: render-ios-push-relay
+    runtime: go
+    rootDir: Server
+    # Paid, so it doesn't spin down and delay the first delivery after a quiet spell.
+    plan: starter
+    region: oregon
+    buildCommand: go build -o relay .
+    startCommand: ./relay
+    healthCheckPath: /healthz
+    buildFilter:
+      paths:
+        - Server/**
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: render-ios-push-relay-db
+          property: connectionString
+      # Seals webhook secrets at rest. generateValue makes a base64 256-bit value.
+      - key: SECRET_KEY
+        generateValue: true
+      - key: APNS_KEY
+        sync: false
+      - key: APNS_KEY_ID
+        sync: false
+      - key: APNS_TEAM_ID
+        sync: false
+      - key: APNS_TOPIC
+        sync: false
+
+databases:
+  - name: render-ios-push-relay-db
+    plan: basic-256mb
+    region: oregon
+    ipAllowList: []

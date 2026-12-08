@@ -2,6 +2,8 @@ import SwiftUI
 
 @main
 struct RenderApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+
     /// The notification delegate has to exist before launch finishes, or a tap that *launched* the
     /// app has nowhere to be delivered and the deep link is lost.
     init() {

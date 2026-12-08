@@ -2,6 +2,7 @@ import BackgroundTasks
 import Foundation
 import Observation
 import RenderAPI
+import UIKit
 import UserNotifications
 
 /// Owns failure watching for the whole app: the watchlist, the watermarks, the background schedule,
@@ -46,6 +47,8 @@ final class FailureWatchCoordinator {
     let watchlist: WatchlistStore
     let watermarks: EventWatermarkStore
     let router = NotificationRouter()
+    /// Push through the relay, alongside the polling here. Re-synced whenever the watchlist changes.
+    let push: PushStore
 
     private let scheduler: NotificationScheduler
     private let makeClient: @MainActor () -> RenderClient
@@ -57,12 +60,28 @@ final class FailureWatchCoordinator {
         watchlist: WatchlistStore = WatchlistStore(),
         watermarks: EventWatermarkStore = EventWatermarkStore(),
         scheduler: NotificationScheduler = NotificationScheduler(),
-        makeClient: @escaping @MainActor () -> RenderClient = { SharedCredentials.shared.client() }
+        makeClient: @escaping @MainActor () -> RenderClient = { SharedCredentials.shared.client() },
+        push: PushStore? = nil
     ) {
         self.watchlist = watchlist
         self.watermarks = watermarks
         self.scheduler = scheduler
         self.makeClient = makeClient
+        self.push = push ?? PushStore(
+            relay: PushRelayClient.configured(credential: {
+                await SharedCredentials.shared.provider.apiKey()
+            }),
+            watchlist: watchlist,
+            sandbox: PushStore.isSandboxBuild,
+            registerForRemote: { UIApplication.shared.registerForRemoteNotifications() },
+            requestAuthorization: { [scheduler] in
+                if await scheduler.authorization() == .notDetermined {
+                    await scheduler.requestAuthorization()
+                }
+                return await scheduler.authorization() == .authorized
+            },
+            makeClient: makeClient
+        )
     }
 
     // MARK: - Lifecycle
@@ -223,6 +242,7 @@ final class FailureWatchCoordinator {
             await scheduler.requestAuthorization()
         }
         scheduleNextRefresh()
+        Task { await push.sync() }
         // Asked and refused, or switched off in Settings since. Watching without permission goes
         // through every motion and delivers nothing, which is the worst outcome an alerting feature
         // has — worse than refusing to add it, because it looks like it worked.
@@ -232,6 +252,7 @@ final class FailureWatchCoordinator {
     func unwatch(serviceID: String) {
         watchlist.remove(id: serviceID)
         watermarks.forget(serviceID: serviceID)
+        Task { await push.sync() }
         if watchlist.watched.isEmpty {
             BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
         }
@@ -248,6 +269,7 @@ final class FailureWatchCoordinator {
         watchlist.removeAll()
         watermarks.prune(keeping: [])
         lastRun = nil
+        Task { await push.reset() }
         BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.taskIdentifier)
         UNUserNotificationCenter.current().removeAllDeliveredNotifications()
     }
