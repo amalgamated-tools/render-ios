@@ -116,6 +116,8 @@ final class PostgresDetailStore {
     /// while, so this is a compromise between looking live and burning the rate limit.
     private let pollInterval: Duration
     private var pollTask: Task<Void, Never>?
+    /// Whether the screen is still checking for changes. Tests wait on this to know polling is done.
+    var isPolling: Bool { pollTask != nil }
     /// Polls left in the window after a save. Render answers the PATCH before it starts the
     /// restart or update a change causes (seen live: `available` on the reload right after a save,
     /// `config_restart` moments later), so a save keeps checking briefly even while the status
