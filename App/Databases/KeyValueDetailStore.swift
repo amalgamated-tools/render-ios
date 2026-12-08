@@ -89,6 +89,8 @@ final class KeyValueDetailStore {
     /// Interval between polls while the status is transitional.
     private let pollInterval: Duration
     private var pollTask: Task<Void, Never>?
+    /// Whether the screen is still checking for changes. Tests wait on this to know polling is done.
+    var isPolling: Bool { pollTask != nil }
     /// Polls left in the window after a save. Render answers the PATCH before it starts the
     /// restart or update a change causes (seen live: `available` on the reload right after a save,
     /// `config_restart` moments later), so a save keeps checking briefly even while the status

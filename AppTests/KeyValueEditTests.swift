@@ -240,21 +240,14 @@ struct KeyValueEditTests {
         return (store, detailGets)
     }
 
-    /// Waits until `count` stops changing for a while (polling has stopped), or gives up.
-    private func settled(_ count: () -> Int) async throws -> Int {
-        var last = count(), quietSince = ContinuousClock.now
+    /// Waits until the store stops polling (or gives up), then returns `count`. Once polling
+    /// stops no more requests go out, so the count is final — no guessing from a quiet spell.
+    private func settled(_ store: KeyValueDetailStore, _ count: () -> Int) async throws -> Int {
         let deadline = ContinuousClock.now + .seconds(5)
-        while ContinuousClock.now < deadline {
+        while store.isPolling, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(10))
-            let now = count()
-            if now != last {
-                last = now
-                quietSince = ContinuousClock.now
-            } else if ContinuousClock.now - quietSince > .milliseconds(300) {
-                break
-            }
         }
-        return last
+        return count()
     }
 
     @Test("a save keeps checking, catches a restart that starts late, and stops once it settles")
@@ -262,7 +255,7 @@ struct KeyValueEditTests {
         // Seen live: `available` on the reload right after the save, `config_restart` moments later.
         let (store, detailGets) = try await savedWithStatuses(["available", "config_restart", "available"])
         defer { store.stopPolling() }
-        let total = try await settled(detailGets)
+        let total = try await settled(store, detailGets)
         // load, the save's reload, the poll that sees the restart, the poll that sees it settle —
         // and no more, because `available` after a restart ends the checking.
         #expect(total == 4)
@@ -276,7 +269,7 @@ struct KeyValueEditTests {
             ["available", "config_restart", "unavailable", "unavailable", "available"]
         )
         defer { store.stopPolling() }
-        let total = try await settled(detailGets)
+        let total = try await settled(store, detailGets)
         // load, the save's reload, then one poll for each status after it, ending on `available`.
         #expect(total == 6)
         #expect(store.instance?.status == .available)
@@ -286,7 +279,7 @@ struct KeyValueEditTests {
     func restartStuckUnavailableEnds() async throws {
         let (store, detailGets) = try await savedWithStatuses(["available", "config_restart", "unavailable"])
         defer { store.stopPolling() }
-        let total = try await settled(detailGets)
+        let total = try await settled(store, detailGets)
         // load, the save's reload, the poll that sees the restart, then the recovery window.
         #expect(total == 3 + KeyValueDetailStore.recoveryPolls)
         #expect(store.instance?.status == .unavailable)
@@ -296,7 +289,7 @@ struct KeyValueEditTests {
     func saveReloadSeesRestart() async throws {
         let (store, detailGets) = try await savedWithStatuses(["config_restart", "available"])
         defer { store.stopPolling() }
-        let total = try await settled(detailGets)
+        let total = try await settled(store, detailGets)
         // load, the save's reload (restarting), then one poll that sees it available.
         #expect(total == 3)
         #expect(store.instance?.status == .available)
@@ -314,7 +307,7 @@ struct KeyValueEditTests {
         let store = KeyValueDetailStore(client: client, keyValueID: "red-1", pollInterval: .milliseconds(20))
         defer { store.stopPolling() }
         await store.load()
-        let total = try await settled { sent.all.filter { $0.method == .get && $0.path.hasSuffix("/key-value/red-1") }.count }
+        let total = try await settled(store) { sent.all.filter { $0.method == .get && $0.path.hasSuffix("/key-value/red-1") }.count }
         #expect(total == statuses.count)
         #expect(store.instance?.status == .available)
     }
@@ -323,7 +316,7 @@ struct KeyValueEditTests {
     func saveWindowEnds() async throws {
         let (store, detailGets) = try await savedWithStatuses(["available"])
         defer { store.stopPolling() }
-        let total = try await settled(detailGets)
+        let total = try await settled(store, detailGets)
         // load, the save's reload, then one poll for each step of the window.
         #expect(total == 2 + KeyValueDetailStore.settlePolls)
     }
@@ -332,11 +325,11 @@ struct KeyValueEditTests {
     func stopPollingEndsWindow() async throws {
         let (store, detailGets) = try await savedWithStatuses(["available"])
         store.stopPolling()
-        let total = try await settled(detailGets)
+        let total = try await settled(store, detailGets)
         #expect(total == 2)
         // Coming back doesn't reopen the window for a settled instance.
         await store.refresh()
-        #expect(try await settled(detailGets) == 3)
+        #expect(try await settled(store, detailGets) == 3)
     }
 
     // MARK: - Delete
