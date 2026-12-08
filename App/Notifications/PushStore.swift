@@ -195,16 +195,21 @@ final class PushStore {
             }
             // Turned off while this ran. Its rerun unregisters instead.
             guard isOn else { break }
+            // Recorded before asking: if the relay saves it but the answer never arrives, a later
+            // turn-off or unwatch still has to remove it. Only a definite refusal undoes this.
+            let wasRegistered = registered.contains(ownerID)
+            setRegistered(ownerID, true)
             do {
                 try await relay.register(ownerID: ownerID, token: token, sandbox: sandbox, serviceIDs: serviceIDs)
-                setRegistered(ownerID, true)
                 workspaces[ownerID] = .on
             } catch PushRelayClient.Failure.workspaceOff {
                 setRegistered(ownerID, false)
                 workspaces[ownerID] = .off
             } catch PushRelayClient.Failure.notSignedIn {
-                // Apple's token usually arrives at launch, before the session is restored. Signing
-                // in syncs again, so this isn't worth an error on the settings screen.
+                // Refused before anything was saved. Apple's token usually arrives at launch,
+                // before the session is restored, and signing in syncs again, so this isn't worth
+                // an error on the settings screen.
+                setRegistered(ownerID, wasRegistered)
                 continue
             } catch {
                 let message = Self.message(for: error)
@@ -235,9 +240,10 @@ final class PushStore {
             return
         }
         workspaces[ownerID] = enabled ? .on : .off
-        // Another admin may have turned the workspace on since this phone's registration was
-        // refused, which left it unregistered. Showing both switches on would then be a lie.
-        if enabled, isOn, deviceToken != nil, !registered.contains(ownerID),
+        // The local record can't prove the relay still has this phone: another admin may have
+        // turned the workspace on after this phone was refused, or off and on again, which drops
+        // every registration. Registering is idempotent, so reconcile rather than trust it.
+        if enabled, isOn, deviceToken != nil,
            watchlist.watched.contains(where: { $0.ownerID == ownerID }) {
             await sync()
         }

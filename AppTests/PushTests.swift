@@ -25,7 +25,7 @@ struct PushTests {
         }
         /// Keyed by "METHOD /path". Anything unlisted answers 204.
         func answer(_ key: String, _ status: Int, _ body: String = "") { lock.withLock { _answers[key] = (status, body) } }
-        func unreachable() { lock.withLock { _unreachable = true } }
+        func unreachable(_ isUnreachable: Bool = true) { lock.withLock { _unreachable = isUnreachable } }
 
         func send(_ request: URLRequest) throws -> (Data, URLResponse) {
             let key = "\(request.httpMethod ?? "") \(request.url?.path() ?? "")"
@@ -315,9 +315,36 @@ struct PushTests {
         #expect(h.relay.calls.filter { $0 == put }.count == 2)
         #expect(h.store.workspaces["tea-1"] == .on)
 
-        // Already registered: checking again doesn't register again.
+        // Turned off and on again elsewhere, which drops every registration on the relay. The
+        // phone's own record still says registered, so the check registers again regardless.
         await h.store.refreshStatus(ownerID: "tea-1")
-        #expect(h.relay.calls.filter { $0 == put }.count == 2)
+        #expect(h.relay.calls.filter { $0 == put }.count == 3)
+    }
+
+    @Test("A registration whose answer was lost is still removed when push is turned off")
+    func lostAnswerStillUnregisters() async {
+        let relay = Relay()
+        relay.unreachable()
+        let (h, _) = harness(relay: relay)
+        _ = h.watchlist.add(id: "srv-1", ownerID: "tea-1", name: "api")
+        await h.store.turnOn()
+        await h.store.receivedDeviceToken(Self.token)
+
+        relay.unreachable(false)
+        await h.store.turnOff()
+        #expect(h.relay.calls.last == "DELETE /workspaces/tea-1/devices/\(Self.tokenHex)")
+    }
+
+    @Test("A registration refused before sign-in isn't kept for removal")
+    func signedOutRefusalNotKept() async {
+        let relay = Relay()
+        relay.answer("PUT /workspaces/tea-1/devices/\(Self.tokenHex)", 401)
+        let (h, _) = harness(relay: relay)
+        _ = h.watchlist.add(id: "srv-1", ownerID: "tea-1", name: "api")
+        await h.store.turnOn()
+        await h.store.receivedDeviceToken(Self.token)
+        await h.store.turnOff()
+        #expect(!h.relay.calls.contains { $0.hasPrefix("DELETE") })
     }
 
     @Test("A token that arrives before sign-in shows no error, and the next sync registers")
