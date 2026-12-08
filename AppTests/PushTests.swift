@@ -260,6 +260,22 @@ struct PushTests {
         #expect(h.store.errorMessage == nil)
     }
 
+    @Test("A token that arrives before sign-in shows no error, and the next sync registers")
+    func tokenBeforeSignIn() async {
+        let relay = Relay()
+        relay.answer("PUT /workspaces/tea-1/devices/\(Self.tokenHex)", 401)
+        let (h, _) = harness(relay: relay)
+        _ = h.watchlist.add(id: "srv-1", ownerID: "tea-1", name: "api")
+        await h.store.turnOn()
+        await h.store.receivedDeviceToken(Self.token)
+        #expect(h.store.errorMessage == nil)
+
+        relay.answer("PUT /workspaces/tea-1/devices/\(Self.tokenHex)", 204)
+        await h.store.sync()
+        #expect(h.relay.calls.filter { $0.hasPrefix("PUT") }.count == 2)
+        #expect(h.store.errorMessage == nil)
+    }
+
     @Test("Unwatching the last service in a workspace unregisters from it")
     func unwatchUnregisters() async {
         let (h, _) = harness()

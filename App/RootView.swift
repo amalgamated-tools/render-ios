@@ -44,6 +44,12 @@ struct RootView: View {
         // Background refresh runs when iOS decides to, never while the app is force-quit, and often
         // far less often than the 15-minute floor suggests. Checking on return to the foreground is
         // what makes watching feel like it works; it's throttled inside the coordinator.
+        // The push token often reaches the relay before the session is restored, when there's no
+        // credential to register with; once there is one, register again.
+        .onChange(of: authStore.phase) { _, phase in
+            guard phase == .authenticated else { return }
+            Task { await coordinator.push.sync() }
+        }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, authStore.phase == .authenticated else { return }
             Task { await coordinator.runIfStale() }

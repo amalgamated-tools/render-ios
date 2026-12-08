@@ -181,6 +181,10 @@ final class PushStore {
             } catch PushRelayClient.Failure.workspaceOff {
                 setRegistered(ownerID, false)
                 workspaces[ownerID] = .off
+            } catch PushRelayClient.Failure.notSignedIn {
+                // Apple's token usually arrives at launch, before the session is restored. Signing
+                // in syncs again, so this isn't worth an error on the settings screen.
+                continue
             } catch {
                 let message = Self.message(for: error)
                 workspaces[ownerID] = .failed(message)
