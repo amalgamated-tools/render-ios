@@ -1,14 +1,14 @@
 import XCTest
 
-/// Signs in, opens the Workspace sheet from the account menu, then Registry Credentials and
-/// Dedicated IPs, saving a screenshot of each. Changes nothing.
+/// Signs in, opens the Workspace sheet from the account menu, then Registry Credentials,
+/// Dedicated IPs and Build Sources, saving a screenshot of each. Changes nothing.
 @MainActor
 final class WorkspaceScreensTests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
     }
 
-    func testBrowseRegistryCredentialsAndDedicatedIPs() throws {
+    func testBrowseWorkspaceScreens() throws {
         let driver = AppDriver(self)
         driver.launch()
         try driver.signIn()
@@ -26,6 +26,20 @@ final class WorkspaceScreensTests: XCTestCase {
 
         try open("Dedicated IPs", driver)
         driver.screenshot("dedicated-ips")
+        driver.app.navigationBars.buttons.firstMatch.tap()
+
+        try open("Build Sources", driver)
+        driver.screenshot("build-sources")
+        // The workspace may have no build sources: then the empty state is what there is to check.
+        let source = driver.app.descendants(matching: .any).matching(identifier: "buildSourceRow").firstMatch
+        if driver.app.staticTexts["No Build Sources"].exists {
+            XCTAssertFalse(source.exists, "Build Sources shows both the empty state and a source")
+        } else {
+            XCTAssertTrue(source.waitForExistence(timeout: AppDriver.timeout), "Build Sources shows neither sources nor the empty state")
+            source.tap()
+            XCTAssertTrue(driver.app.staticTexts["Builds"].waitForExistence(timeout: AppDriver.timeout), "No Builds section on the build source")
+            driver.screenshot("build-source")
+        }
     }
 
     /// Taps a row on the Workspace sheet and waits for its screen to finish loading.

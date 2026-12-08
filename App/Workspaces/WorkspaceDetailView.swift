@@ -50,6 +50,11 @@ struct WorkspaceDetailView: View {
                             Label("Registry Credentials", systemImage: "key")
                         }
                         NavigationLink {
+                            BuildSourcesView(client: client, ownerID: store.ownerID)
+                        } label: {
+                            Label("Build Sources", systemImage: "shippingbox")
+                        }
+                        NavigationLink {
                             DedicatedIPsView(client: client, ownerID: store.ownerID)
                         } label: {
                             Label("Dedicated IPs", systemImage: "network")

@@ -80428,40 +80428,16 @@ public enum Operations {
                                 public var dockerContext: Swift.String?
                                 /// - Remark: Generated from `#/paths/build-sources/GET/responses/200/content/JsonPayload/buildSource/git/dockerfilePath`.
                                 public var dockerfilePath: Swift.String?
-                                /// Build runtime for the build source. Static sites are not supported for build sources.
-                                ///
-                                ///
-                                /// - Remark: Generated from `#/paths/build-sources/GET/responses/200/content/JsonPayload/buildSource/git/runtime`.
-                                @frozen public enum RuntimePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                    case docker = "docker"
-                                    case elixir = "elixir"
-                                    case go = "go"
-                                    case node = "node"
-                                    case python = "python"
-                                    case ruby = "ruby"
-                                    case rust = "rust"
-                                }
-                                /// Build runtime for the build source. Static sites are not supported for build sources.
-                                ///
+                                /// Free text: see Scripts/build-source-quirks.py.
                                 ///
                                 /// - Remark: Generated from `#/paths/build-sources/GET/responses/200/content/JsonPayload/buildSource/git/runtime`.
-                                public var runtime: Operations.ListBuildSources.Output.Ok.Body.JsonPayloadPayload.BuildSourcePayload.GitPayload.RuntimePayload
+                                public var runtime: Swift.String
                                 /// - Remark: Generated from `#/paths/build-sources/GET/responses/200/content/JsonPayload/buildSource/git/registryCredentialId`.
                                 public var registryCredentialId: Swift.String?
-                                /// Defaults to "oregon"
+                                /// Free text: see Scripts/build-source-quirks.py.
                                 ///
                                 /// - Remark: Generated from `#/paths/build-sources/GET/responses/200/content/JsonPayload/buildSource/git/region`.
-                                @frozen public enum RegionPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                    case frankfurt = "frankfurt"
-                                    case oregon = "oregon"
-                                    case ohio = "ohio"
-                                    case singapore = "singapore"
-                                    case virginia = "virginia"
-                                }
-                                /// Defaults to "oregon"
-                                ///
-                                /// - Remark: Generated from `#/paths/build-sources/GET/responses/200/content/JsonPayload/buildSource/git/region`.
-                                public var region: Operations.ListBuildSources.Output.Ok.Body.JsonPayloadPayload.BuildSourcePayload.GitPayload.RegionPayload?
+                                public var region: Swift.String?
                                 /// - Remark: Generated from `#/paths/build-sources/GET/responses/200/content/JsonPayload/buildSource/git/repoUrl`.
                                 public var repoUrl: Swift.String?
                                 /// - Remark: Generated from `#/paths/build-sources/GET/responses/200/content/JsonPayload/buildSource/git/rootDir`.
@@ -80474,9 +80450,9 @@ public enum Operations {
                                 ///   - buildFilter: Glob patterns matched against files changed by a commit. When set, a commit only triggers a build when at least one changed file matches `paths` and none match `ignoredPaths`. Useful for monorepos where a single repo backs many services.
                                 ///   - dockerContext: Directory passed to `docker build` as the build context, relative to the repository root. Only valid for the `docker` runtime. Defaults to ".".
                                 ///   - dockerfilePath:
-                                ///   - runtime: Build runtime for the build source. Static sites are not supported for build sources.
+                                ///   - runtime: Free text: see Scripts/build-source-quirks.py.
                                 ///   - registryCredentialId:
-                                ///   - region: Defaults to "oregon"
+                                ///   - region: Free text: see Scripts/build-source-quirks.py.
                                 ///   - repoUrl:
                                 ///   - rootDir:
                                 public init(
@@ -80485,9 +80461,9 @@ public enum Operations {
                                     buildFilter: Operations.ListBuildSources.Output.Ok.Body.JsonPayloadPayload.BuildSourcePayload.GitPayload.BuildFilterPayload? = nil,
                                     dockerContext: Swift.String? = nil,
                                     dockerfilePath: Swift.String? = nil,
-                                    runtime: Operations.ListBuildSources.Output.Ok.Body.JsonPayloadPayload.BuildSourcePayload.GitPayload.RuntimePayload,
+                                    runtime: Swift.String,
                                     registryCredentialId: Swift.String? = nil,
-                                    region: Operations.ListBuildSources.Output.Ok.Body.JsonPayloadPayload.BuildSourcePayload.GitPayload.RegionPayload? = nil,
+                                    region: Swift.String? = nil,
                                     repoUrl: Swift.String? = nil,
                                     rootDir: Swift.String? = nil
                                 ) {
@@ -81295,40 +81271,16 @@ public enum Operations {
                             public var dockerContext: Swift.String?
                             /// - Remark: Generated from `#/paths/build-sources/POST/responses/201/content/json/git/dockerfilePath`.
                             public var dockerfilePath: Swift.String?
-                            /// Build runtime for the build source. Static sites are not supported for build sources.
-                            ///
-                            ///
-                            /// - Remark: Generated from `#/paths/build-sources/POST/responses/201/content/json/git/runtime`.
-                            @frozen public enum RuntimePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case docker = "docker"
-                                case elixir = "elixir"
-                                case go = "go"
-                                case node = "node"
-                                case python = "python"
-                                case ruby = "ruby"
-                                case rust = "rust"
-                            }
-                            /// Build runtime for the build source. Static sites are not supported for build sources.
-                            ///
+                            /// Free text: see Scripts/build-source-quirks.py.
                             ///
                             /// - Remark: Generated from `#/paths/build-sources/POST/responses/201/content/json/git/runtime`.
-                            public var runtime: Operations.CreateBuildSource.Output.Created.Body.JsonPayload.GitPayload.RuntimePayload
+                            public var runtime: Swift.String
                             /// - Remark: Generated from `#/paths/build-sources/POST/responses/201/content/json/git/registryCredentialId`.
                             public var registryCredentialId: Swift.String?
-                            /// Defaults to "oregon"
+                            /// Free text: see Scripts/build-source-quirks.py.
                             ///
                             /// - Remark: Generated from `#/paths/build-sources/POST/responses/201/content/json/git/region`.
-                            @frozen public enum RegionPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case frankfurt = "frankfurt"
-                                case oregon = "oregon"
-                                case ohio = "ohio"
-                                case singapore = "singapore"
-                                case virginia = "virginia"
-                            }
-                            /// Defaults to "oregon"
-                            ///
-                            /// - Remark: Generated from `#/paths/build-sources/POST/responses/201/content/json/git/region`.
-                            public var region: Operations.CreateBuildSource.Output.Created.Body.JsonPayload.GitPayload.RegionPayload?
+                            public var region: Swift.String?
                             /// - Remark: Generated from `#/paths/build-sources/POST/responses/201/content/json/git/repoUrl`.
                             public var repoUrl: Swift.String?
                             /// - Remark: Generated from `#/paths/build-sources/POST/responses/201/content/json/git/rootDir`.
@@ -81341,9 +81293,9 @@ public enum Operations {
                             ///   - buildFilter: Glob patterns matched against files changed by a commit. When set, a commit only triggers a build when at least one changed file matches `paths` and none match `ignoredPaths`. Useful for monorepos where a single repo backs many services.
                             ///   - dockerContext: Directory passed to `docker build` as the build context, relative to the repository root. Only valid for the `docker` runtime. Defaults to ".".
                             ///   - dockerfilePath:
-                            ///   - runtime: Build runtime for the build source. Static sites are not supported for build sources.
+                            ///   - runtime: Free text: see Scripts/build-source-quirks.py.
                             ///   - registryCredentialId:
-                            ///   - region: Defaults to "oregon"
+                            ///   - region: Free text: see Scripts/build-source-quirks.py.
                             ///   - repoUrl:
                             ///   - rootDir:
                             public init(
@@ -81352,9 +81304,9 @@ public enum Operations {
                                 buildFilter: Operations.CreateBuildSource.Output.Created.Body.JsonPayload.GitPayload.BuildFilterPayload? = nil,
                                 dockerContext: Swift.String? = nil,
                                 dockerfilePath: Swift.String? = nil,
-                                runtime: Operations.CreateBuildSource.Output.Created.Body.JsonPayload.GitPayload.RuntimePayload,
+                                runtime: Swift.String,
                                 registryCredentialId: Swift.String? = nil,
-                                region: Operations.CreateBuildSource.Output.Created.Body.JsonPayload.GitPayload.RegionPayload? = nil,
+                                region: Swift.String? = nil,
                                 repoUrl: Swift.String? = nil,
                                 rootDir: Swift.String? = nil
                             ) {
@@ -81837,40 +81789,16 @@ public enum Operations {
                             public var dockerContext: Swift.String?
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/GET/responses/200/content/json/git/dockerfilePath`.
                             public var dockerfilePath: Swift.String?
-                            /// Build runtime for the build source. Static sites are not supported for build sources.
-                            ///
-                            ///
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/GET/responses/200/content/json/git/runtime`.
-                            @frozen public enum RuntimePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case docker = "docker"
-                                case elixir = "elixir"
-                                case go = "go"
-                                case node = "node"
-                                case python = "python"
-                                case ruby = "ruby"
-                                case rust = "rust"
-                            }
-                            /// Build runtime for the build source. Static sites are not supported for build sources.
-                            ///
+                            /// Free text: see Scripts/build-source-quirks.py.
                             ///
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/GET/responses/200/content/json/git/runtime`.
-                            public var runtime: Operations.GetBuildSource.Output.Ok.Body.JsonPayload.GitPayload.RuntimePayload
+                            public var runtime: Swift.String
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/GET/responses/200/content/json/git/registryCredentialId`.
                             public var registryCredentialId: Swift.String?
-                            /// Defaults to "oregon"
+                            /// Free text: see Scripts/build-source-quirks.py.
                             ///
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/GET/responses/200/content/json/git/region`.
-                            @frozen public enum RegionPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case frankfurt = "frankfurt"
-                                case oregon = "oregon"
-                                case ohio = "ohio"
-                                case singapore = "singapore"
-                                case virginia = "virginia"
-                            }
-                            /// Defaults to "oregon"
-                            ///
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/GET/responses/200/content/json/git/region`.
-                            public var region: Operations.GetBuildSource.Output.Ok.Body.JsonPayload.GitPayload.RegionPayload?
+                            public var region: Swift.String?
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/GET/responses/200/content/json/git/repoUrl`.
                             public var repoUrl: Swift.String?
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/GET/responses/200/content/json/git/rootDir`.
@@ -81883,9 +81811,9 @@ public enum Operations {
                             ///   - buildFilter: Glob patterns matched against files changed by a commit. When set, a commit only triggers a build when at least one changed file matches `paths` and none match `ignoredPaths`. Useful for monorepos where a single repo backs many services.
                             ///   - dockerContext: Directory passed to `docker build` as the build context, relative to the repository root. Only valid for the `docker` runtime. Defaults to ".".
                             ///   - dockerfilePath:
-                            ///   - runtime: Build runtime for the build source. Static sites are not supported for build sources.
+                            ///   - runtime: Free text: see Scripts/build-source-quirks.py.
                             ///   - registryCredentialId:
-                            ///   - region: Defaults to "oregon"
+                            ///   - region: Free text: see Scripts/build-source-quirks.py.
                             ///   - repoUrl:
                             ///   - rootDir:
                             public init(
@@ -81894,9 +81822,9 @@ public enum Operations {
                                 buildFilter: Operations.GetBuildSource.Output.Ok.Body.JsonPayload.GitPayload.BuildFilterPayload? = nil,
                                 dockerContext: Swift.String? = nil,
                                 dockerfilePath: Swift.String? = nil,
-                                runtime: Operations.GetBuildSource.Output.Ok.Body.JsonPayload.GitPayload.RuntimePayload,
+                                runtime: Swift.String,
                                 registryCredentialId: Swift.String? = nil,
-                                region: Operations.GetBuildSource.Output.Ok.Body.JsonPayload.GitPayload.RegionPayload? = nil,
+                                region: Swift.String? = nil,
                                 repoUrl: Swift.String? = nil,
                                 rootDir: Swift.String? = nil
                             ) {
@@ -82570,40 +82498,16 @@ public enum Operations {
                             public var dockerContext: Swift.String?
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/PATCH/responses/200/content/json/git/dockerfilePath`.
                             public var dockerfilePath: Swift.String?
-                            /// Build runtime for the build source. Static sites are not supported for build sources.
-                            ///
-                            ///
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/PATCH/responses/200/content/json/git/runtime`.
-                            @frozen public enum RuntimePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case docker = "docker"
-                                case elixir = "elixir"
-                                case go = "go"
-                                case node = "node"
-                                case python = "python"
-                                case ruby = "ruby"
-                                case rust = "rust"
-                            }
-                            /// Build runtime for the build source. Static sites are not supported for build sources.
-                            ///
+                            /// Free text: see Scripts/build-source-quirks.py.
                             ///
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/PATCH/responses/200/content/json/git/runtime`.
-                            public var runtime: Operations.UpdateBuildSource.Output.Ok.Body.JsonPayload.GitPayload.RuntimePayload
+                            public var runtime: Swift.String
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/PATCH/responses/200/content/json/git/registryCredentialId`.
                             public var registryCredentialId: Swift.String?
-                            /// Defaults to "oregon"
+                            /// Free text: see Scripts/build-source-quirks.py.
                             ///
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/PATCH/responses/200/content/json/git/region`.
-                            @frozen public enum RegionPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case frankfurt = "frankfurt"
-                                case oregon = "oregon"
-                                case ohio = "ohio"
-                                case singapore = "singapore"
-                                case virginia = "virginia"
-                            }
-                            /// Defaults to "oregon"
-                            ///
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/PATCH/responses/200/content/json/git/region`.
-                            public var region: Operations.UpdateBuildSource.Output.Ok.Body.JsonPayload.GitPayload.RegionPayload?
+                            public var region: Swift.String?
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/PATCH/responses/200/content/json/git/repoUrl`.
                             public var repoUrl: Swift.String?
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/PATCH/responses/200/content/json/git/rootDir`.
@@ -82616,9 +82520,9 @@ public enum Operations {
                             ///   - buildFilter: Glob patterns matched against files changed by a commit. When set, a commit only triggers a build when at least one changed file matches `paths` and none match `ignoredPaths`. Useful for monorepos where a single repo backs many services.
                             ///   - dockerContext: Directory passed to `docker build` as the build context, relative to the repository root. Only valid for the `docker` runtime. Defaults to ".".
                             ///   - dockerfilePath:
-                            ///   - runtime: Build runtime for the build source. Static sites are not supported for build sources.
+                            ///   - runtime: Free text: see Scripts/build-source-quirks.py.
                             ///   - registryCredentialId:
-                            ///   - region: Defaults to "oregon"
+                            ///   - region: Free text: see Scripts/build-source-quirks.py.
                             ///   - repoUrl:
                             ///   - rootDir:
                             public init(
@@ -82627,9 +82531,9 @@ public enum Operations {
                                 buildFilter: Operations.UpdateBuildSource.Output.Ok.Body.JsonPayload.GitPayload.BuildFilterPayload? = nil,
                                 dockerContext: Swift.String? = nil,
                                 dockerfilePath: Swift.String? = nil,
-                                runtime: Operations.UpdateBuildSource.Output.Ok.Body.JsonPayload.GitPayload.RuntimePayload,
+                                runtime: Swift.String,
                                 registryCredentialId: Swift.String? = nil,
-                                region: Operations.UpdateBuildSource.Output.Ok.Body.JsonPayload.GitPayload.RegionPayload? = nil,
+                                region: Swift.String? = nil,
                                 repoUrl: Swift.String? = nil,
                                 rootDir: Swift.String? = nil
                             ) {
@@ -83350,33 +83254,18 @@ public enum Operations {
                             public struct BuildRunPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/GET/responses/200/content/JsonPayload/build/buildRun/id`.
                                 public var id: Swift.String
+                                /// Free text: see Scripts/build-source-quirks.py.
+                                ///
                                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/GET/responses/200/content/JsonPayload/build/buildRun/status`.
-                                @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                    case created = "created"
-                                    case inProgress = "inProgress"
-                                    case succeeded = "succeeded"
-                                    case failed = "failed"
-                                    case canceled = "canceled"
-                                    case unknown = "unknown"
-                                }
-                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/GET/responses/200/content/JsonPayload/build/buildRun/status`.
-                                public var status: Operations.ListBuildsInBuildSource.Output.Ok.Body.JsonPayloadPayload.BuildPayload.BuildRunPayload.StatusPayload?
+                                public var status: Swift.String?
                                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/GET/responses/200/content/JsonPayload/build/buildRun/buildStartedAt`.
                                 public var buildStartedAt: Foundation.Date?
                                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/GET/responses/200/content/JsonPayload/build/buildRun/buildFinishedAt`.
                                 public var buildFinishedAt: Foundation.Date?
+                                /// Free text: see Scripts/build-source-quirks.py.
+                                ///
                                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/GET/responses/200/content/JsonPayload/build/buildRun/runtime`.
-                                @frozen public enum RuntimePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                    case docker = "docker"
-                                    case elixir = "elixir"
-                                    case go = "go"
-                                    case node = "node"
-                                    case python = "python"
-                                    case ruby = "ruby"
-                                    case rust = "rust"
-                                }
-                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/GET/responses/200/content/JsonPayload/build/buildRun/runtime`.
-                                public var runtime: Operations.ListBuildsInBuildSource.Output.Ok.Body.JsonPayloadPayload.BuildPayload.BuildRunPayload.RuntimePayload?
+                                public var runtime: Swift.String?
                                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/GET/responses/200/content/JsonPayload/build/buildRun/commitId`.
                                 public var commitId: Swift.String?
                                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/GET/responses/200/content/JsonPayload/build/buildRun/commitUrl`.
@@ -83385,18 +83274,18 @@ public enum Operations {
                                 ///
                                 /// - Parameters:
                                 ///   - id:
-                                ///   - status:
+                                ///   - status: Free text: see Scripts/build-source-quirks.py.
                                 ///   - buildStartedAt:
                                 ///   - buildFinishedAt:
-                                ///   - runtime:
+                                ///   - runtime: Free text: see Scripts/build-source-quirks.py.
                                 ///   - commitId:
                                 ///   - commitUrl:
                                 public init(
                                     id: Swift.String,
-                                    status: Operations.ListBuildsInBuildSource.Output.Ok.Body.JsonPayloadPayload.BuildPayload.BuildRunPayload.StatusPayload? = nil,
+                                    status: Swift.String? = nil,
                                     buildStartedAt: Foundation.Date? = nil,
                                     buildFinishedAt: Foundation.Date? = nil,
-                                    runtime: Operations.ListBuildsInBuildSource.Output.Ok.Body.JsonPayloadPayload.BuildPayload.BuildRunPayload.RuntimePayload? = nil,
+                                    runtime: Swift.String? = nil,
                                     commitId: Swift.String? = nil,
                                     commitUrl: Swift.String? = nil
                                 ) {
@@ -83969,33 +83858,18 @@ public enum Operations {
                             public struct BuildRunPayload: Codable, Hashable, Sendable {
                                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/id`.
                                 public var id: Swift.String
+                                /// Free text: see Scripts/build-source-quirks.py.
+                                ///
                                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/status`.
-                                @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                    case created = "created"
-                                    case inProgress = "inProgress"
-                                    case succeeded = "succeeded"
-                                    case failed = "failed"
-                                    case canceled = "canceled"
-                                    case unknown = "unknown"
-                                }
-                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/status`.
-                                public var status: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value1Payload.BuildRunPayload.StatusPayload?
+                                public var status: Swift.String?
                                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/buildStartedAt`.
                                 public var buildStartedAt: Foundation.Date?
                                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/buildFinishedAt`.
                                 public var buildFinishedAt: Foundation.Date?
+                                /// Free text: see Scripts/build-source-quirks.py.
+                                ///
                                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/runtime`.
-                                @frozen public enum RuntimePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                    case docker = "docker"
-                                    case elixir = "elixir"
-                                    case go = "go"
-                                    case node = "node"
-                                    case python = "python"
-                                    case ruby = "ruby"
-                                    case rust = "rust"
-                                }
-                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/runtime`.
-                                public var runtime: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value1Payload.BuildRunPayload.RuntimePayload?
+                                public var runtime: Swift.String?
                                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/commitId`.
                                 public var commitId: Swift.String?
                                 /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/POST/responses/201/content/json/value1/buildRun/commitUrl`.
@@ -84004,18 +83878,18 @@ public enum Operations {
                                 ///
                                 /// - Parameters:
                                 ///   - id:
-                                ///   - status:
+                                ///   - status: Free text: see Scripts/build-source-quirks.py.
                                 ///   - buildStartedAt:
                                 ///   - buildFinishedAt:
-                                ///   - runtime:
+                                ///   - runtime: Free text: see Scripts/build-source-quirks.py.
                                 ///   - commitId:
                                 ///   - commitUrl:
                                 public init(
                                     id: Swift.String,
-                                    status: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value1Payload.BuildRunPayload.StatusPayload? = nil,
+                                    status: Swift.String? = nil,
                                     buildStartedAt: Foundation.Date? = nil,
                                     buildFinishedAt: Foundation.Date? = nil,
-                                    runtime: Operations.TriggerBuildSourceBuild.Output.Created.Body.JsonPayload.Value1Payload.BuildRunPayload.RuntimePayload? = nil,
+                                    runtime: Swift.String? = nil,
                                     commitId: Swift.String? = nil,
                                     commitUrl: Swift.String? = nil
                                 ) {
@@ -84574,33 +84448,18 @@ public enum Operations {
                         public struct BuildRunPayload: Codable, Hashable, Sendable {
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/{buildId}/GET/responses/200/content/json/buildRun/id`.
                             public var id: Swift.String
+                            /// Free text: see Scripts/build-source-quirks.py.
+                            ///
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/{buildId}/GET/responses/200/content/json/buildRun/status`.
-                            @frozen public enum StatusPayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case created = "created"
-                                case inProgress = "inProgress"
-                                case succeeded = "succeeded"
-                                case failed = "failed"
-                                case canceled = "canceled"
-                                case unknown = "unknown"
-                            }
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/{buildId}/GET/responses/200/content/json/buildRun/status`.
-                            public var status: Operations.RetrieveBuildSourceBuild.Output.Ok.Body.JsonPayload.BuildRunPayload.StatusPayload?
+                            public var status: Swift.String?
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/{buildId}/GET/responses/200/content/json/buildRun/buildStartedAt`.
                             public var buildStartedAt: Foundation.Date?
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/{buildId}/GET/responses/200/content/json/buildRun/buildFinishedAt`.
                             public var buildFinishedAt: Foundation.Date?
+                            /// Free text: see Scripts/build-source-quirks.py.
+                            ///
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/{buildId}/GET/responses/200/content/json/buildRun/runtime`.
-                            @frozen public enum RuntimePayload: String, Codable, Hashable, Sendable, CaseIterable {
-                                case docker = "docker"
-                                case elixir = "elixir"
-                                case go = "go"
-                                case node = "node"
-                                case python = "python"
-                                case ruby = "ruby"
-                                case rust = "rust"
-                            }
-                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/{buildId}/GET/responses/200/content/json/buildRun/runtime`.
-                            public var runtime: Operations.RetrieveBuildSourceBuild.Output.Ok.Body.JsonPayload.BuildRunPayload.RuntimePayload?
+                            public var runtime: Swift.String?
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/{buildId}/GET/responses/200/content/json/buildRun/commitId`.
                             public var commitId: Swift.String?
                             /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/builds/{buildId}/GET/responses/200/content/json/buildRun/commitUrl`.
@@ -84609,18 +84468,18 @@ public enum Operations {
                             ///
                             /// - Parameters:
                             ///   - id:
-                            ///   - status:
+                            ///   - status: Free text: see Scripts/build-source-quirks.py.
                             ///   - buildStartedAt:
                             ///   - buildFinishedAt:
-                            ///   - runtime:
+                            ///   - runtime: Free text: see Scripts/build-source-quirks.py.
                             ///   - commitId:
                             ///   - commitUrl:
                             public init(
                                 id: Swift.String,
-                                status: Operations.RetrieveBuildSourceBuild.Output.Ok.Body.JsonPayload.BuildRunPayload.StatusPayload? = nil,
+                                status: Swift.String? = nil,
                                 buildStartedAt: Foundation.Date? = nil,
                                 buildFinishedAt: Foundation.Date? = nil,
-                                runtime: Operations.RetrieveBuildSourceBuild.Output.Ok.Body.JsonPayload.BuildRunPayload.RuntimePayload? = nil,
+                                runtime: Swift.String? = nil,
                                 commitId: Swift.String? = nil,
                                 commitUrl: Swift.String? = nil
                             ) {

@@ -106,6 +106,10 @@ echo "==> Letting registry credential types and dedicated IP statuses and region
 # Closed enums in the spec; one value Render adds later would fail the whole list. See the script.
 python3 "$REPO_ROOT/Scripts/registry-ip-quirks.py" "$SPEC"
 
+echo "==> Letting build source runtimes and regions, and build statuses, be any string"
+# Closed enums in the spec; one value Render adds later would fail the whole list. See the script.
+python3 "$REPO_ROOT/Scripts/build-source-quirks.py" "$SPEC"
+
 echo "==> Letting sandbox, execution, snapshot and build statuses and kinds be any string"
 # Closed enums in the spec, on a new API; one value Render adds later would fail the whole list. See
 # the script.
