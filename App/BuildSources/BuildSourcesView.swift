@@ -193,7 +193,11 @@ struct BuildSourceDetailView: View {
                     Text("No builds yet.").foregroundStyle(.secondary)
                 }
                 ForEach(builds.builds) { build in
-                    BuildRow(build: build)
+                    NavigationLink {
+                        BuildDetailView(build: build)
+                    } label: {
+                        BuildRow(build: build)
+                    }
                 }
                 if builds.hasMore {
                     Button("Show More") { Task { await builds.loadMore() } }
@@ -214,20 +218,16 @@ private struct BuildRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                if let url = build.commitURL {
-                    Link(build.title, destination: url).font(.body.monospaced())
-                } else {
-                    Text(build.title).font(.body.monospaced())
-                }
+                Text(build.title).font(.body.monospaced())
                 Text(detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
             if let status = build.status {
-                Label(status.title, systemImage: symbol(status))
+                Label(status.title, systemImage: status.symbol)
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(color(status))
+                    .foregroundStyle(status.color)
             }
         }
     }
@@ -240,9 +240,11 @@ private struct BuildRow: View {
         if build.assetsDeletedAt != nil { parts.append("Output deleted") }
         return parts.joined(separator: " · ")
     }
+}
 
-    private func symbol(_ status: BuildSourceBuild.Status) -> String {
-        switch status {
+extension BuildSourceBuild.Status {
+    fileprivate var symbol: String {
+        switch self {
         case .succeeded: "checkmark.circle.fill"
         case .failed: "xmark.octagon.fill"
         case .canceled: "slash.circle"
@@ -251,12 +253,73 @@ private struct BuildRow: View {
         }
     }
 
-    private func color(_ status: BuildSourceBuild.Status) -> Color {
-        switch status {
+    fileprivate var color: Color {
+        switch self {
         case .succeeded: .green
         case .failed: .red
         case .inProgress, .created: .blue
         case .canceled, .other: .secondary
         }
+    }
+}
+
+/// One build, pushed from a build source's Builds list. Built from the list's data: Render's
+/// single-build endpoint returns the same fields.
+private struct BuildDetailView: View {
+    let build: BuildSourceBuild
+
+    var body: some View {
+        List {
+            Section {
+                if let status = build.status {
+                    LabeledContent("Status") {
+                        Label(status.title, systemImage: status.symbol).foregroundStyle(status.color)
+                    }
+                }
+                if let commit = build.commitID {
+                    LabeledContent("Commit") {
+                        Text(commit).font(.body.monospaced()).textSelection(.enabled)
+                    }
+                    if let url = build.commitURL {
+                        Link("View Commit", destination: url)
+                    }
+                }
+                if let runtime = build.runtime {
+                    LabeledContent("Runtime", value: runtime)
+                }
+                if let ref = build.imageRef {
+                    LabeledContent("Image Tag") { Text(ref).textSelection(.enabled) }
+                }
+                if let url = build.imageURL {
+                    LabeledContent("Image") { Text(url).textSelection(.enabled) }
+                }
+                if let digest = build.imageDigest {
+                    LabeledContent("Digest") {
+                        Text(digest).font(.caption.monospaced()).textSelection(.enabled)
+                    }
+                }
+            }
+            Section("Timing") {
+                LabeledContent("Created", value: build.createdAt.formatted(date: .abbreviated, time: .standard))
+                if let started = build.startedAt {
+                    LabeledContent("Started", value: started.formatted(date: .abbreviated, time: .standard))
+                }
+                if let finished = build.finishedAt {
+                    LabeledContent("Finished", value: finished.formatted(date: .abbreviated, time: .standard))
+                }
+                if let duration = build.duration {
+                    LabeledContent("Duration", value: duration.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow)))
+                }
+            }
+            if let deleted = build.assetsDeletedAt {
+                Section {
+                    Label("Render deleted this build's output on \(deleted.formatted(date: .abbreviated, time: .shortened)), so services can no longer deploy it.", systemImage: "trash")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .navigationTitle(build.title)
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

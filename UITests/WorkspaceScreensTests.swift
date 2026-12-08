@@ -32,10 +32,13 @@ final class WorkspaceScreensTests: XCTestCase {
         driver.screenshot("build-sources")
         // The workspace may have no build sources: then the empty state is what there is to check.
         let source = driver.app.descendants(matching: .any).matching(identifier: "buildSourceRow").firstMatch
-        if driver.app.staticTexts["No Build Sources"].exists {
+        let emptyState = driver.app.staticTexts["No Build Sources"]
+        // `open` only waits out a spinner it sees, so the list may not have loaded yet.
+        let settled = expectation(for: NSPredicate { _, _ in source.exists || emptyState.exists }, evaluatedWith: nil)
+        wait(for: [settled], timeout: AppDriver.timeout)
+        if emptyState.exists {
             XCTAssertFalse(source.exists, "Build Sources shows both the empty state and a source")
         } else {
-            XCTAssertTrue(source.waitForExistence(timeout: AppDriver.timeout), "Build Sources shows neither sources nor the empty state")
             source.tap()
             XCTAssertTrue(driver.app.staticTexts["Builds"].waitForExistence(timeout: AppDriver.timeout), "No Builds section on the build source")
             driver.screenshot("build-source")

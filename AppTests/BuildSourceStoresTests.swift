@@ -120,6 +120,7 @@ struct BuildSourceStoresTests {
         #expect(first?.title == "0123456")
         #expect(first?.duration == .seconds(90))
         #expect(first?.commitURL?.absoluteString == "https://github.com/acme/app/commit/0123456789abcdef")
+        #expect(first?.runtime == "node")
         #expect(store.builds.last?.status?.title == "Building")
 
         await store.loadMore()
@@ -134,7 +135,7 @@ struct BuildSourceStoresTests {
     @Test("an image build has no status and is titled by its reference")
     func imageBuild() async {
         let (client, _) = methodRouted { _, _ in
-            (200, #"[{"build":{"id":"b1","buildSourceId":"bs-1","image":{"ref":"1.27","SHA":"sha256:abc"},"createdAt":"2026-11-03T00:00:00Z","updatedAt":"2026-11-03T00:00:00Z","assetsDeletedAt":"2026-11-04T00:00:00Z"},"cursor":"c-b1"}]"#)
+            (200, #"[{"build":{"id":"b1","buildSourceId":"bs-1","image":{"ref":"1.27","SHA":"sha256:abc","imageUrl":"docker.io/library/nginx"},"createdAt":"2026-11-03T00:00:00Z","updatedAt":"2026-11-03T00:00:00Z","assetsDeletedAt":"2026-11-04T00:00:00Z"},"cursor":"c-b1"}]"#)
         }
         let store = BuildsStore(client: client, buildSourceID: "bs-1")
 
@@ -143,6 +144,8 @@ struct BuildSourceStoresTests {
         #expect(store.builds.first?.status == nil)
         #expect(store.builds.first?.title == "1.27")
         #expect(store.builds.first?.imageDigest == "sha256:abc")
+        #expect(store.builds.first?.imageURL == "docker.io/library/nginx")
+        #expect(store.builds.first?.runtime == nil)
         #expect(store.builds.first?.assetsDeletedAt != nil)
         #expect(store.builds.first?.duration == nil)
     }

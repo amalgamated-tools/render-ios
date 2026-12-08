@@ -37,8 +37,11 @@ struct BuildSourceBuild: Identifiable, Hashable, Sendable {
     let status: Status?
     let commitID: String?
     let commitURL: URL?
+    /// The runtime Render built with, as the API spells it.
+    let runtime: String?
     let imageRef: String?
     let imageDigest: String?
+    let imageURL: String?
     let startedAt: Date?
     let finishedAt: Date?
     let createdAt: Date
@@ -68,8 +71,10 @@ struct BuildSourceBuild: Identifiable, Hashable, Sendable {
         status = payload.buildRun.map { Status(raw: $0.status ?? "") }
         commitID = Self.nonEmpty(payload.buildRun?.commitId)
         commitURL = Self.nonEmpty(payload.buildRun?.commitUrl).flatMap(URL.init(string:))
+        runtime = Self.nonEmpty(payload.buildRun?.runtime)
         imageRef = Self.nonEmpty(payload.image?.ref)
         imageDigest = Self.nonEmpty(payload.image?.sha)
+        imageURL = Self.nonEmpty(payload.image?.imageUrl)
         startedAt = payload.buildRun?.buildStartedAt
         finishedAt = payload.buildRun?.buildFinishedAt
         createdAt = payload.createdAt
