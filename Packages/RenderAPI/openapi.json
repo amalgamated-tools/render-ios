@@ -15520,31 +15520,14 @@
                         },
                         "runtime": {
                           "type": "string",
-                          "enum": [
-                            "docker",
-                            "elixir",
-                            "go",
-                            "node",
-                            "python",
-                            "ruby",
-                            "rust"
-                          ],
-                          "description": "Build runtime for the build source. Static sites are not supported for build sources.\n"
+                          "description": "Free text: see Scripts/build-source-quirks.py."
                         },
                         "registryCredentialId": {
                           "type": "string"
                         },
                         "region": {
                           "type": "string",
-                          "enum": [
-                            "frankfurt",
-                            "oregon",
-                            "ohio",
-                            "singapore",
-                            "virginia"
-                          ],
-                          "default": "oregon",
-                          "description": "Defaults to \"oregon\""
+                          "description": "Free text: see Scripts/build-source-quirks.py."
                         },
                         "repoUrl": {
                           "type": "string"
@@ -15751,31 +15734,14 @@
                               },
                               "runtime": {
                                 "type": "string",
-                                "enum": [
-                                  "docker",
-                                  "elixir",
-                                  "go",
-                                  "node",
-                                  "python",
-                                  "ruby",
-                                  "rust"
-                                ],
-                                "description": "Build runtime for the build source. Static sites are not supported for build sources.\n"
+                                "description": "Free text: see Scripts/build-source-quirks.py."
                               },
                               "registryCredentialId": {
                                 "type": "string"
                               },
                               "region": {
                                 "type": "string",
-                                "enum": [
-                                  "frankfurt",
-                                  "oregon",
-                                  "ohio",
-                                  "singapore",
-                                  "virginia"
-                                ],
-                                "default": "oregon",
-                                "description": "Defaults to \"oregon\""
+                                "description": "Free text: see Scripts/build-source-quirks.py."
                               },
                               "repoUrl": {
                                 "type": "string"
@@ -15949,31 +15915,14 @@
                         },
                         "runtime": {
                           "type": "string",
-                          "enum": [
-                            "docker",
-                            "elixir",
-                            "go",
-                            "node",
-                            "python",
-                            "ruby",
-                            "rust"
-                          ],
-                          "description": "Build runtime for the build source. Static sites are not supported for build sources.\n"
+                          "description": "Free text: see Scripts/build-source-quirks.py."
                         },
                         "registryCredentialId": {
                           "type": "string"
                         },
                         "region": {
                           "type": "string",
-                          "enum": [
-                            "frankfurt",
-                            "oregon",
-                            "ohio",
-                            "singapore",
-                            "virginia"
-                          ],
-                          "default": "oregon",
-                          "description": "Defaults to \"oregon\""
+                          "description": "Free text: see Scripts/build-source-quirks.py."
                         },
                         "repoUrl": {
                           "type": "string"
@@ -16234,31 +16183,14 @@
                         },
                         "runtime": {
                           "type": "string",
-                          "enum": [
-                            "docker",
-                            "elixir",
-                            "go",
-                            "node",
-                            "python",
-                            "ruby",
-                            "rust"
-                          ],
-                          "description": "Build runtime for the build source. Static sites are not supported for build sources.\n"
+                          "description": "Free text: see Scripts/build-source-quirks.py."
                         },
                         "registryCredentialId": {
                           "type": "string"
                         },
                         "region": {
                           "type": "string",
-                          "enum": [
-                            "frankfurt",
-                            "oregon",
-                            "ohio",
-                            "singapore",
-                            "virginia"
-                          ],
-                          "default": "oregon",
-                          "description": "Defaults to \"oregon\""
+                          "description": "Free text: see Scripts/build-source-quirks.py."
                         },
                         "repoUrl": {
                           "type": "string"
@@ -16437,14 +16369,7 @@
                               },
                               "status": {
                                 "type": "string",
-                                "enum": [
-                                  "created",
-                                  "inProgress",
-                                  "succeeded",
-                                  "failed",
-                                  "canceled",
-                                  "unknown"
-                                ]
+                                "description": "Free text: see Scripts/build-source-quirks.py."
                               },
                               "buildStartedAt": {
                                 "type": "string",
@@ -16456,15 +16381,7 @@
                               },
                               "runtime": {
                                 "type": "string",
-                                "enum": [
-                                  "docker",
-                                  "elixir",
-                                  "go",
-                                  "node",
-                                  "python",
-                                  "ruby",
-                                  "rust"
-                                ]
+                                "description": "Free text: see Scripts/build-source-quirks.py."
                               },
                               "commitId": {
                                 "type": "string"
@@ -16630,14 +16547,7 @@
                             },
                             "status": {
                               "type": "string",
-                              "enum": [
-                                "created",
-                                "inProgress",
-                                "succeeded",
-                                "failed",
-                                "canceled",
-                                "unknown"
-                              ]
+                              "description": "Free text: see Scripts/build-source-quirks.py."
                             },
                             "buildStartedAt": {
                               "type": "string",
@@ -16649,15 +16559,7 @@
                             },
                             "runtime": {
                               "type": "string",
-                              "enum": [
-                                "docker",
-                                "elixir",
-                                "go",
-                                "node",
-                                "python",
-                                "ruby",
-                                "rust"
-                              ]
+                              "description": "Free text: see Scripts/build-source-quirks.py."
                             },
                             "commitId": {
                               "type": "string"
@@ -16841,14 +16743,7 @@
                         },
                         "status": {
                           "type": "string",
-                          "enum": [
-                            "created",
-                            "inProgress",
-                            "succeeded",
-                            "failed",
-                            "canceled",
-                            "unknown"
-                          ]
+                          "description": "Free text: see Scripts/build-source-quirks.py."
                         },
                         "buildStartedAt": {
                           "type": "string",
@@ -16860,15 +16755,7 @@
                         },
                         "runtime": {
                           "type": "string",
-                          "enum": [
-                            "docker",
-                            "elixir",
-                            "go",
-                            "node",
-                            "python",
-                            "ruby",
-                            "rust"
-                          ]
+                          "description": "Free text: see Scripts/build-source-quirks.py."
                         },
                         "commitId": {
                           "type": "string"
