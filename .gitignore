@@ -34,3 +34,7 @@ docs/walkthrough*.txt
 .env.local
 *.env
 !.env.example
+
+# Push relay build output
+Server/server
+Server/relay

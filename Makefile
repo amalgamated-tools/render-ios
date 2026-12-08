@@ -114,6 +114,11 @@ ipa: archive
 	@echo "  xcrun altool --upload-app -f $(EXPORT_PATH)/RenderiOS.ipa -t ios --apiKey <KEY_ID> --apiIssuer <ISSUER_ID>"
 	@echo "Bump CURRENT_PROJECT_VERSION before the next upload — build numbers must not repeat."
 
+## relay-test: the push relay's Go tests (Server/) — kept out of check; add TEST_DATABASE_URL for the SQL store
+.PHONY: relay-test
+relay-test:
+	cd Server && go vet ./... && go test -race -count=1 ./...
+
 ## generate: re-vendor the OpenAPI spec and regenerate the client
 .PHONY: generate
 generate:
