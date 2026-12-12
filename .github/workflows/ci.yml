@@ -16,26 +16,6 @@ concurrency:
 # Xcode the project is developed against. The "Show toolchain" step below records what actually
 # ran, so a toolchain-caused failure is diagnosable from the log.
 jobs:
-  test:
-    name: RenderAPI tests
-    runs-on: [self-hosted, macOS, ARM64]
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Show toolchain
-        run: swift --version && xcodebuild -version
-
-      - name: Cache SwiftPM build
-        uses: actions/cache@v4
-        with:
-          path: Packages/RenderAPI/.build
-          key: spm-${{ runner.os }}-${{ hashFiles('Packages/RenderAPI/Package.resolved') }}
-          restore-keys: spm-${{ runner.os }}-
-
-      # No network access is needed by the tests themselves — every test drives a StubTransport.
-      - name: Test
-        run: make test-package
-
   test-app:
     name: App tests
     runs-on: [self-hosted, macOS, ARM64]
@@ -55,7 +35,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .spm-cache
-          key: xcode-spm-${{ runner.os }}-${{ hashFiles('Packages/RenderAPI/Package.resolved') }}
+          key: xcode-spm-${{ runner.os }}-${{ hashFiles('RenderiOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: xcode-spm-${{ runner.os }}-
 
       # Created once and reused across runs. The explicit re-check matters: test-destination.sh
@@ -75,7 +55,7 @@ jobs:
 
       # Unlike a build, running tests needs a concrete simulator; Scripts/test-destination.sh picks
       # one that exists on the runner rather than pinning a device GitHub may drop.
-      # Own DerivedData, started clean whenever the generated API client changes. See the script.
+      # Own DerivedData, started clean whenever the resolved packages change. See the script.
       - name: Test
         run: |
           DD=$(Scripts/ci-derived-data.sh test)
@@ -94,7 +74,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .spm-cache
-          key: xcode-spm-${{ runner.os }}-${{ hashFiles('Packages/RenderAPI/Package.resolved') }}
+          key: xcode-spm-${{ runner.os }}-${{ hashFiles('RenderiOS.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
           restore-keys: xcode-spm-${{ runner.os }}-
 
       # 'generic/platform=iOS Simulator' compiles for the simulator SDK without requiring a
