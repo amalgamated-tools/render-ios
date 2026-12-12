@@ -1,10 +1,8 @@
 #!/bin/bash
 # Re-vendor the Render OpenAPI spec and regenerate the Swift client.
 #
-# Structurally a port of render-agent/scripts/generate.sh, swapping `go generate` for
-# swift-openapi-generator. Both the flattened spec and the generated Swift are committed, so
-# running this turns an upstream spec change into two reviewable diffs rather than a surprise
-# build break. See PLAN.md for why.
+# Both the patched spec and the generated Swift are committed, so running this turns an upstream
+# spec change into two reviewable diffs rather than a surprise build break.
 set -euo pipefail
 
 # Self-contained within the package: the spec, the patches and the generated output all live under

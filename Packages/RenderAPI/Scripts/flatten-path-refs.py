@@ -1,76 +1,90 @@
 #!/usr/bin/env python3
-"""Inline deep $ref values in an OpenAPI spec so Swift code generation can resolve them.
+"""Replace the $refs swift-openapi-generator can't follow with the values they point at.
 
-swift-openapi-generator is built on OpenAPIKit, which only resolves references that point
-into #/components/... A reference anywhere else is not resolvable at all, so generation
-fails outright rather than degrading. The Render public API spec violates this in two ways:
-  - #/paths/...          — intra-path parameter and schema refs (~250 of them)
-  - #/components/schemas/{name}/properties/... — refs into schema sub-properties
+swift-openapi-generator reads specs with OpenAPIKit, which resolves a $ref only when it names a
+whole component: #/components/<kind>/<name>. Render's spec has about 250 that don't:
 
-Inlining both patterns removes the indirection without changing the effective schema.
+  - refs into #/paths/..., where one operation borrows another's parameter or schema
+  - refs that reach inside a component, such as #/components/schemas/<name>/properties/<field>
 
-Adapted verbatim from render-agent/scripts/flatten-path-refs.py, where the same transform
-works around kin-openapi's hard reference-depth limit of 5. Only this docstring differs —
-keep the two copies behaviourally identical so a future spec break is fixed once.
+Either kind stops generation outright. This script copies each target in place of its ref, which
+leaves the schema the same. A ref that leads back to itself is left as it is.
+
+It also reduces an anyOf, oneOf or allOf with a single member to that member, so the generator
+emits the member's type rather than a one-case enum wrapping it.
+
+Usage: flatten-path-refs.py openapi.json   (rewrites the file in place)
 """
 import json
 import sys
 from urllib.parse import unquote
 
-
-def _get(obj, pointer):
-    """Resolve a JSON Pointer like #/paths/~1foo/parameters/0/schema."""
-    parts = pointer[2:].split("/")  # strip leading '#/'
-    parts = [unquote(p).replace("~1", "/").replace("~0", "~") for p in parts]
-    for p in parts:
-        obj = obj[int(p)] if isinstance(obj, list) else obj[p]
-    return obj
+COMBINATORS = ("anyOf", "oneOf", "allOf")
 
 
-def _should_inline(ref):
-    """Return True for refs OpenAPIKit cannot resolve."""
+def pointer_tokens(ref):
+    """Split a local JSON Pointer ("#/a/b~1c") into its unescaped tokens."""
+    return [unquote(token).replace("~1", "/").replace("~0", "~") for token in ref[2:].split("/")]
+
+
+def is_unresolvable(ref):
+    """Whether OpenAPIKit would reject this ref: anything but #/components/<kind>/<name>."""
     if ref.startswith("#/paths/"):
         return True
-    # Inline any #/components/... ref that navigates into sub-properties of a
-    # top-level component object (schemas, parameters, responses, etc.).
-    # Top-level refs like #/components/schemas/{name} have 3 segments and are fine.
     if ref.startswith("#/components/"):
-        depth = len([p for p in ref[2:].split("/") if p])
-        return depth > 3
+        return sum(1 for token in ref[2:].split("/") if token) > 3
     return False
 
 
-def _inline(obj, root, _seen=None):
-    if _seen is None:
-        _seen = set()
-    if isinstance(obj, dict):
-        ref = obj.get("$ref", "")
-        if isinstance(ref, str) and _should_inline(ref):
-            if ref in _seen:
-                return obj  # circular — leave as-is
-            return _inline(_get(root, ref), root, _seen | {ref})
-        result = {k: _inline(v, root, _seen) for k, v in obj.items()}
-        # anyOf/oneOf/allOf with a single element is equivalent to the element
-        # itself. Unwrap it so the generator emits a plain type alias rather than
-        # a one-case union enum.
-        for kw in ("anyOf", "oneOf", "allOf"):
-            if kw in result and isinstance(result[kw], list) and len(result[kw]) == 1:
-                sole = result.pop(kw)
-                result.update(sole[0])
-                break
-        return result
-    if isinstance(obj, list):
-        return [_inline(item, root, _seen) for item in obj]
-    return obj
+class Flattener:
+    def __init__(self, spec):
+        self.spec = spec
+
+    def lookup(self, ref):
+        node = self.spec
+        for token in pointer_tokens(ref):
+            node = node[int(token)] if isinstance(node, list) else node[token]
+        return node
+
+    def visit(self, node, following=frozenset()):
+        """Return a copy of `node` with refs inlined. `following` is the chain of refs being
+        expanded on the way here, so a ref that cycles back stays a ref instead of recursing
+        forever."""
+        if isinstance(node, list):
+            return [self.visit(item, following) for item in node]
+        if not isinstance(node, dict):
+            return node
+
+        ref = node.get("$ref")
+        if isinstance(ref, str) and is_unresolvable(ref):
+            if ref in following:
+                return node
+            return self.visit(self.lookup(ref), following | {ref})
+
+        out = {key: self.visit(value, following) for key, value in node.items()}
+        return collapse_single_member(out)
+
+
+def collapse_single_member(schema):
+    """Merge the sole member of the first single-member combinator into `schema`."""
+    for keyword in COMBINATORS:
+        members = schema.get(keyword)
+        if isinstance(members, list) and len(members) == 1:
+            del schema[keyword]
+            schema.update(members[0])
+            break
+    return schema
 
 
 def main():
-    path = sys.argv[1] if len(sys.argv) > 1 else "openapi/render.json"
+    if len(sys.argv) != 2:
+        sys.exit("usage: flatten-path-refs.py <openapi.json>")
+    path = sys.argv[1]
     with open(path) as f:
         spec = json.load(f)
-    fixed = _inline(spec, spec)
+    flattened = Flattener(spec).visit(spec)
     with open(path, "w") as f:
-        json.dump(fixed, f, indent=2)
+        json.dump(flattened, f, indent=2)
         f.write("\n")
 
 
