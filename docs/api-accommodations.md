@@ -1,5 +1,8 @@
 # Where the Render API isn't what the spec says
 
+The spec patches named below (`render-swift/Scripts/…`) live in
+[render-swift](https://github.com/amalgamated-tools/render-swift), the package this app uses for API access.
+
 Every item here is a **confirmed** mismatch between Render's published OpenAPI spec (or its documented
 behaviour) and what the live API actually does, together with the accommodation the app makes for it.
 Nothing on this list is hypothetical — each was found either by generation failing, by a decode
@@ -17,7 +20,7 @@ per-phase narrative.
 
 ## A. Fields marked `required` that come back `null`
 
-Patched by `Packages/RenderAPI/Scripts/relax-nullable.py`, which drops the property from its schema's `required` list so
+Patched by `render-swift/Scripts/relax-nullable.py`, which drops the property from its schema's `required` list so
 the generator emits an optional and `decodeIfPresent` turns `null` into `nil`.
 
 | Field | What Render sends | Impact before the fix |
@@ -36,14 +39,14 @@ sites unwrap the optional.
 
 | # | Problem | Accommodation |
 |---|---|---|
-| 1 | ~250 `$ref`s point into `#/paths/…`; OpenAPIKit only resolves into `#/components/…` | `Packages/RenderAPI/Scripts/flatten-path-refs.py` inlines them. **Generation fails outright** without it — mandatory, not an optimization |
-| 2 | `service.serviceDetails` is an undiscriminated `oneOf`, so the generated decoder keeps the first member that decodes — making spec declaration order load-bearing. `cronJobDetails`' required set is satisfied by any cron job carrying `numInstances` (unknown keys like `schedule` are ignored), so **every cron job silently decoded as a background worker** | `Packages/RenderAPI/Scripts/order-oneof.py` moves `cronJobDetails` ahead of `backgroundWorkerDetails`. On the Swift side `ServiceDetails+Decode.swift` keys every field off the authoritative sibling `service.type` and keeps `decodedType` only to *detect* disagreement, which the detail screen surfaces as a warning |
-| 3 | `GET /env-groups` is documented as a bare array of `envGroupMeta`; it returns the `{envGroup, cursor}` envelope every other list uses. With six required fields on `envGroupMeta`, the decoder **rejected every real reply** | `Packages/RenderAPI/Scripts/envelope-env-groups.py` synthesises `envGroupWithCursor` and points the operation at it. `EnvGroupsStore` then became an ordinary `CursorPaginator` — simpler than the `createdBefore` window it needed while the response looked cursorless |
-| 4 | `resolutionSeconds` is typed `number` → Swift `Double` → `resolutionSeconds=60.0`, which Render rejects: `invalid filter parameter: could not parse input 60.0`. **This 400'd every metrics chart on the screen** | `Packages/RenderAPI/Scripts/number-params.py` retypes it as `integer` (18 sites). Found by the live pass, not the tests — a unit test had pinned `60.0` as if it were correct |
-| 5 | **Enums the live API overruns.** `postgres.plan` has no `starter_legacy` and `postgresVersion` has no `10` — values Render no longer lets you create and still runs. An unlisted value fails the whole response, so **one 2018 database emptied a list of 42** | `Packages/RenderAPI/Scripts/widen-enums.py` adds the missing values, additively and idempotently, so a re-vendor keeps the fix and an upstream addition isn't duplicated. Widened rather than dropped: the documented values are still worth having as a compile-time list, which the display code reads |
+| 1 | ~250 `$ref`s point into `#/paths/…`; OpenAPIKit only resolves into `#/components/…` | `render-swift/Scripts/flatten-path-refs.py` inlines them. **Generation fails outright** without it — mandatory, not an optimization |
+| 2 | `service.serviceDetails` is an undiscriminated `oneOf`, so the generated decoder keeps the first member that decodes — making spec declaration order load-bearing. `cronJobDetails`' required set is satisfied by any cron job carrying `numInstances` (unknown keys like `schedule` are ignored), so **every cron job silently decoded as a background worker** | `render-swift/Scripts/order-oneof.py` moves `cronJobDetails` ahead of `backgroundWorkerDetails`. On the Swift side `ServiceDetails+Decode.swift` keys every field off the authoritative sibling `service.type` and keeps `decodedType` only to *detect* disagreement, which the detail screen surfaces as a warning |
+| 3 | `GET /env-groups` is documented as a bare array of `envGroupMeta`; it returns the `{envGroup, cursor}` envelope every other list uses. With six required fields on `envGroupMeta`, the decoder **rejected every real reply** | `render-swift/Scripts/envelope-env-groups.py` synthesises `envGroupWithCursor` and points the operation at it. `EnvGroupsStore` then became an ordinary `CursorPaginator` — simpler than the `createdBefore` window it needed while the response looked cursorless |
+| 4 | `resolutionSeconds` is typed `number` → Swift `Double` → `resolutionSeconds=60.0`, which Render rejects: `invalid filter parameter: could not parse input 60.0`. **This 400'd every metrics chart on the screen** | `render-swift/Scripts/number-params.py` retypes it as `integer` (18 sites). Found by the live pass, not the tests — a unit test had pinned `60.0` as if it were correct |
+| 5 | **Enums the live API overruns.** `postgres.plan` has no `starter_legacy` and `postgresVersion` has no `10` — values Render no longer lets you create and still runs. An unlisted value fails the whole response, so **one 2018 database emptied a list of 42** | `render-swift/Scripts/widen-enums.py` adds the missing values, additively and idempotently, so a re-vendor keeps the fix and an upstream addition isn't duplicated. Widened rather than dropped: the documented values are still worth having as a compile-time list, which the display code reads |
 | 6 | `/metrics/http-latency`'s `quantile` carries `format: float`; the generator's query serializer widens `Float` to `Double` before printing, so a p95 request goes out as `0.949999988079071` | Same script drops `format`. Render turned out to *tolerate* the widened value, so this is correctness, not a rescued feature |
 
-Pipeline order (`Packages/RenderAPI/Scripts/generate-api.sh`):
+Pipeline order (`render-swift/Scripts/generate-api.sh`):
 
 ```
 download → jq pretty-print → flatten-path-refs.py → relax-nullable.py → widen-enums.py
@@ -149,7 +152,7 @@ turned a *successful* write into an error banner over a change Render had alread
 9. **The task-run metrics need a parameter the spec doesn't declare, and count per workflow.**
    `/metrics/task-runs-queued` and `/metrics/task-runs-completed` answer every request with `400 ...
    does not support aggregation method NONE` until it carries `aggregationMethod=SUM`, which
-   `Packages/RenderAPI/Scripts/metrics-quirks.py` adds as a required parameter. Their `resource` is documented as a task
+   `render-swift/Scripts/metrics-quirks.py` adds as a required parameter. Their `resource` is documented as a task
    ID, but a task ID returns zeros; a workflow ID returns counts, and those include the workflow's flow
    runs. Completed counts come in UTC-day buckets that count in full even when the window starts
    mid-day, and hourly buckets over a week answer `500`. The queued series came back unlabelled, with a
@@ -174,7 +177,7 @@ turned a *successful* write into an error banner over a change Render had alread
   already read `Retry-After`.
 - `GET /services/{id}/events` now returns the `cursor` it used to declare and omit (see F).
 
-`.github/workflows/spec-drift.yml` re-runs `make generate` weekly and fails when Render has changed the
+render-swift's spec-drift workflow regenerates weekly and fails when Render has changed the
 spec out from under the vendored copy. `Scripts/smoke.sh` asserts the live shape of the patched
 endpoints, so if Render ever ships the *documented* behaviour, the corresponding patch can be removed
 rather than silently doing the wrong thing.

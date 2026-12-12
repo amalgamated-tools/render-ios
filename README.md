@@ -75,12 +75,9 @@ Either credential is stored in the device Keychain and nowhere else.
 
 ```sh
 make check        # everything CI runs: tests + build
-make test         # both test suites
-make test-package # RenderAPI package only — fast, no simulator
+make test         # app-target store tests — needs a simulator (same as test-app)
 make test-app     # app-target store tests — needs a simulator
 make build        # build for the simulator
-make generate     # re-vendor the OpenAPI spec and regenerate the client
-make drift        # regenerate and report whether Render changed the spec
 make help         # list targets
 ```
 
@@ -146,9 +143,11 @@ workspace and switching tabs doesn't re-fetch the project list. Env groups and d
 rather than drill-downs because they belong to the *workspace*: there is no `GET
 /services/{id}/env-groups` to hang one off.
 
-### The API layer (`Packages/RenderAPI`)
+### The API layer (`RenderAPI`, from [render-swift](https://github.com/amalgamated-tools/render-swift))
 
-A local SwiftPM package that is the app target's only dependency. `RenderClient` wraps the generated
+A SwiftPM package, kept in its own repo so others can use it, and the app target's only API
+dependency. The project pins it to `0.1.x`; moving to a newer release is a `Package.resolved`
+change. `RenderClient` wraps the generated
 client with a fixed base URL and a three-middleware stack — order matters, and it's outermost-first:
 
 | Middleware | Job |
@@ -242,11 +241,11 @@ one tap.
 
 ### The generated client
 
-`Packages/RenderAPI/Sources/RenderAPI/Generated/` is **committed** — 207 operations, ~141K lines,
+render-swift's `Sources/RenderAPI/Generated/` is **committed** — 207 operations, ~141K lines,
 produced by `swift-openapi-generator` from the vendored `openapi.json`. Committing it means an
 upstream spec change arrives as a reviewable diff rather than a surprise build break, keeps clean
 checkouts free of Xcode's plugin trust prompt, and keeps ~40s of generation off every incremental
-build. `Package.resolved` pins the generator and runtime versions that produced it.
+build. That package's `Package.resolved` pins the generator and runtime versions that produced it.
 
 `RenderClient` exposes the generated client as `.api` rather than re-declaring 207 methods by hand;
 the layer that earns its keep is the store that maps results into domain types.
@@ -256,7 +255,7 @@ the layer that earns its keep is the store that maps results into domain types.
 ## Working with the spec
 
 Render publishes its OpenAPI spec unversioned and warns that it changes without notice. Six of its
-properties actively break or degrade naive code generation, and `Packages/RenderAPI/Scripts/generate-api.sh`
+properties actively break or degrade naive code generation, and render-swift's `Scripts/generate-api.sh`
 works around all six before the generator ever sees the file:
 
 > The complete inventory of spec-vs-reality mismatches — every relaxed field, wrong status code,
@@ -326,8 +325,9 @@ Consequences worth knowing before extending the app:
   `NoContentWrite` treats **any 2xx** as success for the no-body writes, and three tests pin it,
   including that a real failure is still a failure.
 
-`.github/workflows/spec-drift.yml` re-runs generation against the live spec every Monday and fails
-when the committed output no longer matches. The fix is `make generate` and a review of the diff.
+render-swift's spec-drift workflow re-runs generation against the live spec every Monday and fails
+when the committed output no longer matches. The fix is to regenerate there, release a new version,
+and update this project to it.
 
 ---
 
@@ -349,21 +349,6 @@ App/                      app target (Xcode 26 synchronized folders)
   Notifications/          watchlist, watermarks, the failure poll, and Render's own notification settings
   DesignSystem/           status chips, glyph tiles, skeletons, error state, Theme, splash
 AppTests/                 store tests, transport stubbed
-Packages/RenderAPI/       the only dependency surface
-  openapi.json            vendored + pinned, post-flatten
-  Scripts/                generate-api.sh and the spec patches it runs
-  Sources/RenderAPI/
-    Generated/            committed generator output
-    RenderClient.swift    façade: base URL + middleware stack
-    *Middleware.swift     auth, retry, status mapping
-    Pagination.swift      generic cursor AsyncSequence
-    NoContentWrite.swift  any 2xx is a success for a no-body write
-    ServiceDetails+Decode.swift   the oneOf workaround
-    LogQuery/LogStream.swift      one filter description, two transports (one hand-written)
-    MetricSeries*/MetricsQuery.swift   one series type and one window for 14 endpoints
-    OAuth/                device flow, token storage, refreshing credential provider
-  Sources/RenderAPITestSupport/   StubTransport and friends, shared by both suites
-  Tests/RenderAPITests/
 Resources/Info.plist      UILaunchScreen only — merged into the generated Info.plist
 Scripts/                  smoke test, simulator driver, recorders, icon builder
 docs/api-accommodations.md   every spec-vs-reality mismatch found so far
@@ -376,13 +361,8 @@ PLAN.md                   design rationale, roadmap, and phase outcomes
 
 ## Testing
 
-318 tests, all offline. `make test` runs both suites.
-
-**`Packages/RenderAPI/Tests`** — 93 `swift-testing` cases in 14 suites over `StubTransport`:
-`ServiceDetails` decoding for all five service types, datastore decoding against real trimmed
-payloads, pagination termination, retry backoff on a stubbed 429 with `Retry-After`, `RenderError`
-mapping for 401/403/404/429/5xx, date transcoding, the OAuth device flow and its refresh coalescing.
-No simulator, no network.
+All offline. The `RenderAPI` package's own tests (decoding, pagination, retries, error mapping,
+OAuth) live and run in [render-swift](https://github.com/amalgamated-tools/render-swift); `make test` runs the app's.
 
 **`AppTests/`** — 225 cases in 27 suites: the `@Observable` stores driven through the *real*
 generated client with only the transport stubbed, so a test covers the query a store actually builds
@@ -391,13 +371,13 @@ than by arrival order, because that watcher checks services concurrently — "th
 would be a race, not a fact.
 
 No test makes a live call: an API key is a user secret and CI runs offline. The stub transport ships
-as a package *product* (`RenderAPITestSupport`) because both suites need it.
+as a package *product* (`RenderAPITestSupport`) because the app tests need it too.
 
 Running the app tests needs a concrete simulator (`generic/platform=iOS Simulator` builds but can't
 run), so `Scripts/test-destination.sh` resolves one at run time rather than pinning a device a CI
 image may stop shipping.
 
-CI (`.github/workflows/ci.yml`) runs the package tests, the app tests, and a simulator build on every
+CI (`.github/workflows/ci.yml`) runs the app tests and a simulator build on every
 PR and every push to `main`, through the same `make` targets used locally.
 
 ### UI tests (headless)

@@ -25,12 +25,7 @@ build:
 
 ## test: run every unit test (no network)
 .PHONY: test
-test: test-package test-app
-
-## test-package: RenderAPI package tests — fast, no simulator
-.PHONY: test-package
-test-package:
-	cd Packages/RenderAPI && swift test
+test: test-app
 
 ## test-app: app-target tests (stores) — needs a simulator, resolved at run time
 .PHONY: test-app
@@ -119,20 +114,9 @@ ipa: archive
 relay-test:
 	cd Server && go vet ./... && go test -race -count=1 ./...
 
-## generate: re-vendor the OpenAPI spec and regenerate the client
-.PHONY: generate
-generate:
-	@Packages/RenderAPI/Scripts/generate-api.sh
-
-## drift: check whether Render has changed the spec since it was last vendored
-.PHONY: drift
-drift: generate
-	@git diff --stat -- Packages/RenderAPI \
-	  | grep . && echo "^^ spec drifted — review the diff" || echo "no drift"
-
 .PHONY: clean
 clean:
-	rm -rf build Packages/RenderAPI/.build
+	rm -rf build
 
 .PHONY: help
 help:
