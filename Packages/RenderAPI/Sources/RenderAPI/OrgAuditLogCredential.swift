@@ -24,13 +24,17 @@ public protocol OrgAuditLogCredentialStoring: Sendable {
 
 /// The production store.
 public struct KeychainOrgAuditLogCredentialStore: OrgAuditLogCredentialStoring {
-    public init() {}
+    private let keychain: Keychain
+
+    public init(keychain: Keychain) {
+        self.keychain = keychain
+    }
 
     public func read() throws -> OrgAuditLogCredential? {
-        try Keychain.readOrgAuditLogCredential()
+        try keychain.readOrgAuditLogCredential()
     }
 
     public func write(_ credential: OrgAuditLogCredential?) throws {
-        try Keychain.saveOrgAuditLogCredential(credential)
+        try keychain.saveOrgAuditLogCredential(credential)
     }
 }

@@ -26,8 +26,8 @@ public actor OAuthCredentialProvider: APIKeyProvider {
     ///     pair is already cleared; the app should route back to onboarding.
     public init(
         oauthClient: RenderOAuthClient,
-        tokenStore: any OAuthTokenStoring = KeychainOAuthTokenStore(),
-        legacyAPIKey: @escaping @Sendable () -> String? = { (try? Keychain.readAPIKey()) ?? nil },
+        tokenStore: any OAuthTokenStoring,
+        legacyAPIKey: @escaping @Sendable () -> String? = { nil },
         refreshLeeway: TimeInterval = 120,
         now: @escaping @Sendable () -> Date = Date.init,
         onTerminalRejection: @escaping @Sendable () -> Void = {}

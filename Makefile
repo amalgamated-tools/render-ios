@@ -122,7 +122,7 @@ relay-test:
 ## generate: re-vendor the OpenAPI spec and regenerate the client
 .PHONY: generate
 generate:
-	@Scripts/generate-api.sh
+	@Packages/RenderAPI/Scripts/generate-api.sh
 
 ## drift: check whether Render has changed the spec since it was last vendored
 .PHONY: drift

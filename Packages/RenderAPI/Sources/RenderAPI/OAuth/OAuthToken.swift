@@ -26,13 +26,17 @@ public protocol OAuthTokenStoring: Sendable {
 
 /// The production store: one JSON blob in the Keychain, next to the legacy API-key item.
 public struct KeychainOAuthTokenStore: OAuthTokenStoring {
-    public init() {}
+    private let keychain: Keychain
+
+    public init(keychain: Keychain) {
+        self.keychain = keychain
+    }
 
     public func read() throws -> OAuthToken? {
-        try Keychain.readOAuthToken()
+        try keychain.readOAuthToken()
     }
 
     public func write(_ token: OAuthToken?) throws {
-        try Keychain.saveOAuthToken(token)
+        try keychain.saveOAuthToken(token)
     }
 }
