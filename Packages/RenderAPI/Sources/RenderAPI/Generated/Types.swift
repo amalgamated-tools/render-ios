@@ -992,14 +992,140 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `GET /metrics/active-connections`.
     /// - Remark: Generated from `#/paths//metrics/active-connections/get(get-active-connections)`.
     func getActiveConnections(_ input: Operations.GetActiveConnections.Input) async throws -> Operations.GetActiveConnections.Output
+    /// Get Postgres load
+    ///
+    /// Get the average number of active sessions on a Postgres database over
+    /// each step, by what each session was waiting on. A session that is
+    /// running and not waiting counts as `CPU`. Load well above the
+    /// database's CPU count means sessions are queuing, and load concentrated
+    /// in one wait event, such as `Lock` or `IO`, shows where they wait.
+    ///
+    /// Returns one time series per wait event, labeled `waitEventType` and
+    /// `waitEvent` with Postgres's wait event names (for example `Lock` and
+    /// `relation`, or `IO` and `DataFileRead`), in `unitless`. Sessions in
+    /// all of the instance's databases are added together. An idle database
+    /// returns no series. For a high availability database, only the primary
+    /// is counted; pass a read replica's ID to get that replica's load.
+    /// Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-load`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-load/get(get-postgres-load)`.
+    func getPostgresLoad(_ input: Operations.GetPostgresLoad.Input) async throws -> Operations.GetPostgresLoad.Output
     /// Get replica lag
     ///
-    /// Get seconds of replica lag of a Postgres replica.
+    /// Get the seconds each read replica of a Postgres database is behind
+    /// its primary. Pass the primary's ID. Returns one time series per read
+    /// replica, labeled `host` with the replica's ID. High availability
+    /// standbys are not included.
     ///
     ///
     /// - Remark: HTTP `GET /metrics/replication-lag`.
     /// - Remark: Generated from `#/paths//metrics/replication-lag/get(get-replication-lag)`.
     func getReplicationLag(_ input: Operations.GetReplicationLag.Input) async throws -> Operations.GetReplicationLag.Output
+    /// Get logical replication slot lag
+    ///
+    /// Get the bytes of write-ahead log (WAL) that each logical replication
+    /// slot's client has not yet confirmed, for one Postgres database. A
+    /// growing value means the client (for example, a change data capture
+    /// tool) is falling behind or disconnected. Postgres keeps the WAL a slot
+    /// still needs on disk, so a lagging slot grows disk usage.
+    ///
+    /// A slot that Postgres has invalidated, for example after it kept more
+    /// WAL than Postgres allows, keeps reporting lag but holds no disk, and
+    /// its client cannot resume from it. Such a slot has no values in
+    /// `/metrics/postgres-replication-slot-retained-wal`.
+    ///
+    /// Returns one time series per slot, labeled `slotName`, in `bytes`.
+    /// Temporary slots that Postgres creates to copy tables for a new
+    /// subscription are not included. Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-replication-slot-lag`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-lag/get(get-postgres-replication-slot-lag)`.
+    func getPostgresReplicationSlotLag(_ input: Operations.GetPostgresReplicationSlotLag.Input) async throws -> Operations.GetPostgresReplicationSlotLag.Output
+    /// Get logical replication slot retained WAL
+    ///
+    /// Get the bytes of write-ahead log (WAL) each logical replication slot
+    /// keeps on disk, for one Postgres database. Postgres cannot remove WAL
+    /// that a slot still needs, so a slot whose client is disconnected or
+    /// falling behind grows this value and the database's disk usage with
+    /// it.
+    ///
+    /// A slot that Postgres has invalidated, for example after it kept more
+    /// WAL than Postgres allows, has no values here: it holds no disk, and
+    /// its client cannot resume from it.
+    ///
+    /// Returns one time series per slot, labeled `slotName`, in `bytes`.
+    /// Temporary slots that Postgres creates to copy tables for a new
+    /// subscription are not included. Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-replication-slot-retained-wal`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-retained-wal/get(get-postgres-replication-slot-retained-wal)`.
+    func getPostgresReplicationSlotRetainedWal(_ input: Operations.GetPostgresReplicationSlotRetainedWal.Input) async throws -> Operations.GetPostgresReplicationSlotRetainedWal.Output
+    /// Get logical replication slot activity
+    ///
+    /// Get whether a client is connected to each logical replication slot
+    /// of one Postgres database: `1` while connected, `0` otherwise. A slot
+    /// that stays at `0` still keeps write-ahead log on disk; compare it
+    /// with `/metrics/postgres-replication-slot-retained-wal`, which has no
+    /// values for a slot Postgres has invalidated.
+    ///
+    /// Returns one time series per slot, labeled `slotName`, in `unitless`.
+    /// Temporary slots that Postgres creates to copy tables for a new
+    /// subscription are not included. Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-replication-slot-active`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-active/get(get-postgres-replication-slot-active)`.
+    func getPostgresReplicationSlotActive(_ input: Operations.GetPostgresReplicationSlotActive.Input) async throws -> Operations.GetPostgresReplicationSlotActive.Output
+    /// Get database size
+    ///
+    /// Get the on-disk size of each database in a Postgres instance, in
+    /// `bytes`. Returns one time series per database, labeled `resource`
+    /// (the Postgres ID) and `databaseName`. The `postgres`, `template0`
+    /// and `template1` databases are not included.
+    ///
+    /// Compare the total with disk usage (`/metrics/disk-usage`) to see how
+    /// much of the disk holds table and index data, as opposed to
+    /// write-ahead log and other files.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-database-size`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-database-size/get(get-postgres-database-size)`.
+    func getPostgresDatabaseSize(_ input: Operations.GetPostgresDatabaseSize.Input) async throws -> Operations.GetPostgresDatabaseSize.Output
+    /// Get transaction ID exhaustion
+    ///
+    /// Get the age of the oldest unfrozen transaction ID in a Postgres
+    /// instance, as a whole-number percentage of 2 billion transaction IDs.
+    /// Postgres stops accepting writes at about 107, shortly before
+    /// transaction ID wraparound. Vacuum freezes old rows to bring the value
+    /// back down.
+    ///
+    /// Returns one time series with no labels, in `unitless` percent, for
+    /// the database with the oldest unfrozen transaction ID. Query one
+    /// Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-transaction-id-exhaustion`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-transaction-id-exhaustion/get(get-postgres-transaction-id-exhaustion)`.
+    func getPostgresTransactionIdExhaustion(_ input: Operations.GetPostgresTransactionIdExhaustion.Input) async throws -> Operations.GetPostgresTransactionIdExhaustion.Output
+    /// Get transaction ID exhaustion limit
+    ///
+    /// Get the transaction ID exhaustion percentage at which Postgres forces
+    /// an autovacuum to prevent wraparound (`autovacuum_freeze_max_age`), on
+    /// the same scale as `/metrics/postgres-transaction-id-exhaustion`.
+    /// Exhaustion that stays above this limit means vacuum is not keeping
+    /// up.
+    ///
+    /// Returns one time series with no labels, in `unitless` percent.
+    /// Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-transaction-id-exhaustion-limit`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-transaction-id-exhaustion-limit/get(get-postgres-transaction-id-exhaustion-limit)`.
+    func getPostgresTransactionIdExhaustionLimit(_ input: Operations.GetPostgresTransactionIdExhaustionLimit.Input) async throws -> Operations.GetPostgresTransactionIdExhaustionLimit.Output
     /// List queryable instance values
     ///
     /// List instance values to filter by for one or more resources.
@@ -1685,6 +1811,26 @@ public protocol APIProtocol: Sendable {
     /// - Remark: HTTP `POST /build-sources/{buildSourceId}/builds`.
     /// - Remark: Generated from `#/paths//build-sources/{buildSourceId}/builds/post(trigger-build-source-build)`.
     func triggerBuildSourceBuild(_ input: Operations.TriggerBuildSourceBuild.Input) async throws -> Operations.TriggerBuildSourceBuild.Output
+    /// Link services
+    ///
+    /// Link services to a build source. Each service links on its own: a
+    /// service that fails to link doesn't stop the others, and its entry in
+    /// `services` says why. Nothing links when the build source would pass
+    /// 150 linked services, or when `deploy` is invalid.
+    ///
+    /// By default, each newly linked service with autodeploy enabled deploys.
+    /// Use `deploy.serviceScope` to deploy none of them (`none`), or to choose
+    /// which of them deploy (`custom`), regardless of their autodeploy
+    /// setting. With `custom`, `deploy.serviceIds` must also be in
+    /// `serviceIds`.
+    ///
+    /// The services that deploy share one build. If the build source has an
+    /// up-to-date build, they deploy it instead of starting a new one.
+    ///
+    ///
+    /// - Remark: HTTP `POST /build-sources/{buildSourceId}/services`.
+    /// - Remark: Generated from `#/paths//build-sources/{buildSourceId}/services/post(link-services-to-build-source)`.
+    func linkServicesToBuildSource(_ input: Operations.LinkServicesToBuildSource.Input) async throws -> Operations.LinkServicesToBuildSource.Output
     /// Retrieve a build
     ///
     /// Retrieve a build of a build source, including its status.
@@ -1927,6 +2073,9 @@ public protocol APIProtocol: Sendable {
     /// List task runs
     ///
     /// List task runs that match the provided filters. If no filters are provided, all task runs accessible by the authenticated user are returned.
+    ///
+    /// `project` and `environment` return task runs from the workflows in that project or environment. Other filters narrow the result further: a `workflowId` outside the project is rejected, and a `workflowId` or `taskSlug` that names a workflow outside the environment matches nothing.
+    ///
     ///
     /// - Remark: HTTP `GET /task-runs`.
     /// - Remark: Generated from `#/paths//task-runs/get(listTaskRuns)`.
@@ -2274,6 +2423,7 @@ public protocol APIProtocol: Sendable {
     /// Create a connect token for a sandbox run
     ///
     /// Create a short-lived connect token for a command run in this sandbox. Send the command to the URL in the response, using the token as the bearer token. The token authorizes only the requested operation.
+    /// A `session` opens a WebSocket at `uri`, using the `wss` scheme, with the `render.sandbox-exec.v1` subprotocol. While the connection is open, the caller can write to the command's stdin, close stdin, and send it signals. If the connection closes, the command keeps running, as other runs do: its later output is dropped and its stdin closes immediately. Send it a signal before closing, or stop the execution, to end it. A sandbox that started before sessions were available answers the upgrade with 501; recreate it to use sessions.
     ///
     ///
     /// - Remark: HTTP `POST /sandboxes/{sandboxId}/runs/{operation}/token`.
@@ -4266,9 +4416,40 @@ extension APIProtocol {
             headers: headers
         ))
     }
+    /// Get Postgres load
+    ///
+    /// Get the average number of active sessions on a Postgres database over
+    /// each step, by what each session was waiting on. A session that is
+    /// running and not waiting counts as `CPU`. Load well above the
+    /// database's CPU count means sessions are queuing, and load concentrated
+    /// in one wait event, such as `Lock` or `IO`, shows where they wait.
+    ///
+    /// Returns one time series per wait event, labeled `waitEventType` and
+    /// `waitEvent` with Postgres's wait event names (for example `Lock` and
+    /// `relation`, or `IO` and `DataFileRead`), in `unitless`. Sessions in
+    /// all of the instance's databases are added together. An idle database
+    /// returns no series. For a high availability database, only the primary
+    /// is counted; pass a read replica's ID to get that replica's load.
+    /// Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-load`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-load/get(get-postgres-load)`.
+    public func getPostgresLoad(
+        query: Operations.GetPostgresLoad.Input.Query = .init(),
+        headers: Operations.GetPostgresLoad.Input.Headers = .init()
+    ) async throws -> Operations.GetPostgresLoad.Output {
+        try await getPostgresLoad(Operations.GetPostgresLoad.Input(
+            query: query,
+            headers: headers
+        ))
+    }
     /// Get replica lag
     ///
-    /// Get seconds of replica lag of a Postgres replica.
+    /// Get the seconds each read replica of a Postgres database is behind
+    /// its primary. Pass the primary's ID. Returns one time series per read
+    /// replica, labeled `host` with the replica's ID. High availability
+    /// standbys are not included.
     ///
     ///
     /// - Remark: HTTP `GET /metrics/replication-lag`.
@@ -4278,6 +4459,157 @@ extension APIProtocol {
         headers: Operations.GetReplicationLag.Input.Headers = .init()
     ) async throws -> Operations.GetReplicationLag.Output {
         try await getReplicationLag(Operations.GetReplicationLag.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Get logical replication slot lag
+    ///
+    /// Get the bytes of write-ahead log (WAL) that each logical replication
+    /// slot's client has not yet confirmed, for one Postgres database. A
+    /// growing value means the client (for example, a change data capture
+    /// tool) is falling behind or disconnected. Postgres keeps the WAL a slot
+    /// still needs on disk, so a lagging slot grows disk usage.
+    ///
+    /// A slot that Postgres has invalidated, for example after it kept more
+    /// WAL than Postgres allows, keeps reporting lag but holds no disk, and
+    /// its client cannot resume from it. Such a slot has no values in
+    /// `/metrics/postgres-replication-slot-retained-wal`.
+    ///
+    /// Returns one time series per slot, labeled `slotName`, in `bytes`.
+    /// Temporary slots that Postgres creates to copy tables for a new
+    /// subscription are not included. Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-replication-slot-lag`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-lag/get(get-postgres-replication-slot-lag)`.
+    public func getPostgresReplicationSlotLag(
+        query: Operations.GetPostgresReplicationSlotLag.Input.Query = .init(),
+        headers: Operations.GetPostgresReplicationSlotLag.Input.Headers = .init()
+    ) async throws -> Operations.GetPostgresReplicationSlotLag.Output {
+        try await getPostgresReplicationSlotLag(Operations.GetPostgresReplicationSlotLag.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Get logical replication slot retained WAL
+    ///
+    /// Get the bytes of write-ahead log (WAL) each logical replication slot
+    /// keeps on disk, for one Postgres database. Postgres cannot remove WAL
+    /// that a slot still needs, so a slot whose client is disconnected or
+    /// falling behind grows this value and the database's disk usage with
+    /// it.
+    ///
+    /// A slot that Postgres has invalidated, for example after it kept more
+    /// WAL than Postgres allows, has no values here: it holds no disk, and
+    /// its client cannot resume from it.
+    ///
+    /// Returns one time series per slot, labeled `slotName`, in `bytes`.
+    /// Temporary slots that Postgres creates to copy tables for a new
+    /// subscription are not included. Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-replication-slot-retained-wal`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-retained-wal/get(get-postgres-replication-slot-retained-wal)`.
+    public func getPostgresReplicationSlotRetainedWal(
+        query: Operations.GetPostgresReplicationSlotRetainedWal.Input.Query = .init(),
+        headers: Operations.GetPostgresReplicationSlotRetainedWal.Input.Headers = .init()
+    ) async throws -> Operations.GetPostgresReplicationSlotRetainedWal.Output {
+        try await getPostgresReplicationSlotRetainedWal(Operations.GetPostgresReplicationSlotRetainedWal.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Get logical replication slot activity
+    ///
+    /// Get whether a client is connected to each logical replication slot
+    /// of one Postgres database: `1` while connected, `0` otherwise. A slot
+    /// that stays at `0` still keeps write-ahead log on disk; compare it
+    /// with `/metrics/postgres-replication-slot-retained-wal`, which has no
+    /// values for a slot Postgres has invalidated.
+    ///
+    /// Returns one time series per slot, labeled `slotName`, in `unitless`.
+    /// Temporary slots that Postgres creates to copy tables for a new
+    /// subscription are not included. Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-replication-slot-active`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-active/get(get-postgres-replication-slot-active)`.
+    public func getPostgresReplicationSlotActive(
+        query: Operations.GetPostgresReplicationSlotActive.Input.Query = .init(),
+        headers: Operations.GetPostgresReplicationSlotActive.Input.Headers = .init()
+    ) async throws -> Operations.GetPostgresReplicationSlotActive.Output {
+        try await getPostgresReplicationSlotActive(Operations.GetPostgresReplicationSlotActive.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Get database size
+    ///
+    /// Get the on-disk size of each database in a Postgres instance, in
+    /// `bytes`. Returns one time series per database, labeled `resource`
+    /// (the Postgres ID) and `databaseName`. The `postgres`, `template0`
+    /// and `template1` databases are not included.
+    ///
+    /// Compare the total with disk usage (`/metrics/disk-usage`) to see how
+    /// much of the disk holds table and index data, as opposed to
+    /// write-ahead log and other files.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-database-size`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-database-size/get(get-postgres-database-size)`.
+    public func getPostgresDatabaseSize(
+        query: Operations.GetPostgresDatabaseSize.Input.Query = .init(),
+        headers: Operations.GetPostgresDatabaseSize.Input.Headers = .init()
+    ) async throws -> Operations.GetPostgresDatabaseSize.Output {
+        try await getPostgresDatabaseSize(Operations.GetPostgresDatabaseSize.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Get transaction ID exhaustion
+    ///
+    /// Get the age of the oldest unfrozen transaction ID in a Postgres
+    /// instance, as a whole-number percentage of 2 billion transaction IDs.
+    /// Postgres stops accepting writes at about 107, shortly before
+    /// transaction ID wraparound. Vacuum freezes old rows to bring the value
+    /// back down.
+    ///
+    /// Returns one time series with no labels, in `unitless` percent, for
+    /// the database with the oldest unfrozen transaction ID. Query one
+    /// Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-transaction-id-exhaustion`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-transaction-id-exhaustion/get(get-postgres-transaction-id-exhaustion)`.
+    public func getPostgresTransactionIdExhaustion(
+        query: Operations.GetPostgresTransactionIdExhaustion.Input.Query = .init(),
+        headers: Operations.GetPostgresTransactionIdExhaustion.Input.Headers = .init()
+    ) async throws -> Operations.GetPostgresTransactionIdExhaustion.Output {
+        try await getPostgresTransactionIdExhaustion(Operations.GetPostgresTransactionIdExhaustion.Input(
+            query: query,
+            headers: headers
+        ))
+    }
+    /// Get transaction ID exhaustion limit
+    ///
+    /// Get the transaction ID exhaustion percentage at which Postgres forces
+    /// an autovacuum to prevent wraparound (`autovacuum_freeze_max_age`), on
+    /// the same scale as `/metrics/postgres-transaction-id-exhaustion`.
+    /// Exhaustion that stays above this limit means vacuum is not keeping
+    /// up.
+    ///
+    /// Returns one time series with no labels, in `unitless` percent.
+    /// Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-transaction-id-exhaustion-limit`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-transaction-id-exhaustion-limit/get(get-postgres-transaction-id-exhaustion-limit)`.
+    public func getPostgresTransactionIdExhaustionLimit(
+        query: Operations.GetPostgresTransactionIdExhaustionLimit.Input.Query = .init(),
+        headers: Operations.GetPostgresTransactionIdExhaustionLimit.Input.Headers = .init()
+    ) async throws -> Operations.GetPostgresTransactionIdExhaustionLimit.Output {
+        try await getPostgresTransactionIdExhaustionLimit(Operations.GetPostgresTransactionIdExhaustionLimit.Input(
             query: query,
             headers: headers
         ))
@@ -5623,6 +5955,36 @@ extension APIProtocol {
             body: body
         ))
     }
+    /// Link services
+    ///
+    /// Link services to a build source. Each service links on its own: a
+    /// service that fails to link doesn't stop the others, and its entry in
+    /// `services` says why. Nothing links when the build source would pass
+    /// 150 linked services, or when `deploy` is invalid.
+    ///
+    /// By default, each newly linked service with autodeploy enabled deploys.
+    /// Use `deploy.serviceScope` to deploy none of them (`none`), or to choose
+    /// which of them deploy (`custom`), regardless of their autodeploy
+    /// setting. With `custom`, `deploy.serviceIds` must also be in
+    /// `serviceIds`.
+    ///
+    /// The services that deploy share one build. If the build source has an
+    /// up-to-date build, they deploy it instead of starting a new one.
+    ///
+    ///
+    /// - Remark: HTTP `POST /build-sources/{buildSourceId}/services`.
+    /// - Remark: Generated from `#/paths//build-sources/{buildSourceId}/services/post(link-services-to-build-source)`.
+    public func linkServicesToBuildSource(
+        path: Operations.LinkServicesToBuildSource.Input.Path,
+        headers: Operations.LinkServicesToBuildSource.Input.Headers = .init(),
+        body: Operations.LinkServicesToBuildSource.Input.Body
+    ) async throws -> Operations.LinkServicesToBuildSource.Output {
+        try await linkServicesToBuildSource(Operations.LinkServicesToBuildSource.Input(
+            path: path,
+            headers: headers,
+            body: body
+        ))
+    }
     /// Retrieve a build
     ///
     /// Retrieve a build of a build source, including its status.
@@ -6115,6 +6477,9 @@ extension APIProtocol {
     /// List task runs
     ///
     /// List task runs that match the provided filters. If no filters are provided, all task runs accessible by the authenticated user are returned.
+    ///
+    /// `project` and `environment` return task runs from the workflows in that project or environment. Other filters narrow the result further: a `workflowId` outside the project is rejected, and a `workflowId` or `taskSlug` that names a workflow outside the environment matches nothing.
+    ///
     ///
     /// - Remark: HTTP `GET /task-runs`.
     /// - Remark: Generated from `#/paths//task-runs/get(listTaskRuns)`.
@@ -6840,6 +7205,7 @@ extension APIProtocol {
     /// Create a connect token for a sandbox run
     ///
     /// Create a short-lived connect token for a command run in this sandbox. Send the command to the URL in the response, using the token as the bearer token. The token authorizes only the requested operation.
+    /// A `session` opens a WebSocket at `uri`, using the `wss` scheme, with the `render.sandbox-exec.v1` subprotocol. While the connection is open, the caller can write to the command's stdin, close stdin, and send it signals. If the connection closes, the command keeps running, as other runs do: its later output is dropped and its stdin closes immediately. Send it a signal before closing, or stop the execution, to end it. A sandbox that started before sessions were available answers the upgrade with 501; recreate it to use sessions.
     ///
     ///
     /// - Remark: HTTP `POST /sandboxes/{sandboxId}/runs/{operation}/token`.
@@ -12017,6 +12383,7 @@ public enum Components {
             case snapshotCreating = "snapshot_creating"
             case snapshotNotAvailable = "snapshot_not_available"
             case snapshotPlanMismatch = "snapshot_plan_mismatch"
+            case snapshotMountMismatch = "snapshot_mount_mismatch"
             case snapshotNotFound = "snapshot_not_found"
             case buildNotFound = "build_not_found"
             case buildNotSucceeded = "build_not_succeeded"
@@ -12033,8 +12400,10 @@ public enum Components {
             case defaultSandboxGroupNotDeletable = "default_sandbox_group_not_deletable"
             case invalidSandboxPlan = "invalid_sandbox_plan"
             case invalidTimeoutSeconds = "invalid_timeout_seconds"
+            case invalidIdleTimeoutSeconds = "invalid_idle_timeout_seconds"
             case buildSourceRegionMismatch = "build_source_region_mismatch"
             case imageInUse = "image_in_use"
+            case repoInUse = "repo_in_use"
         }
         /// This field has been deprecated. previews.generation should be used in its place.
         ///
@@ -13998,6 +14367,10 @@ public enum Components {
         }
         /// - Remark: Generated from `#/components/schemas/postgresPATCHInput`.
         public struct PostgresPATCHInput: Codable, Hashable, Sendable {
+            /// Switch the default for future password changes to SCRAM. Runs immediate maintenance on the primary and its read replicas.
+            ///
+            /// - Remark: Generated from `#/components/schemas/postgresPATCHInput/passwordEncryption`.
+            public var passwordEncryption: Swift.String?
             /// - Remark: Generated from `#/components/schemas/postgresPATCHInput/name`.
             public var name: Swift.String?
             /// - Remark: Generated from `#/components/schemas/postgresPATCHInput/plan`.
@@ -14083,6 +14456,7 @@ public enum Components {
             /// Creates a new `PostgresPATCHInput`.
             ///
             /// - Parameters:
+            ///   - passwordEncryption: Switch the default for future password changes to SCRAM. Runs immediate maintenance on the primary and its read replicas.
             ///   - name:
             ///   - plan:
             ///   - diskSizeGB: The number of gigabytes of disk space to allocate for the database
@@ -14094,6 +14468,7 @@ public enum Components {
             ///   - ipAllowList:
             ///   - readReplicas:
             public init(
+                passwordEncryption: Swift.String? = nil,
                 name: Swift.String? = nil,
                 plan: Components.Schemas.PostgresPATCHInput.PlanPayload? = nil,
                 diskSizeGB: Swift.Int? = nil,
@@ -14105,6 +14480,7 @@ public enum Components {
                 ipAllowList: [Components.Schemas.CidrBlockAndDescription]? = nil,
                 readReplicas: Components.Schemas.ReadReplicasInput? = nil
             ) {
+                self.passwordEncryption = passwordEncryption
                 self.name = name
                 self.plan = plan
                 self.diskSizeGB = diskSizeGB
@@ -14117,6 +14493,7 @@ public enum Components {
                 self.readReplicas = readReplicas
             }
             public enum CodingKeys: String, CodingKey {
+                case passwordEncryption
                 case name
                 case plan
                 case diskSizeGB
@@ -14265,6 +14642,10 @@ public enum Components {
             public var databaseName: Swift.String
             /// - Remark: Generated from `#/components/schemas/postgres/databaseUser`.
             public var databaseUser: Swift.String
+            /// Configured default for future password changes. Existing role passwords may use a different format.
+            ///
+            /// - Remark: Generated from `#/components/schemas/postgres/passwordEncryption`.
+            public var passwordEncryption: Swift.String?
             /// - Remark: Generated from `#/components/schemas/postgres/environmentId`.
             public var environmentId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/postgres/highAvailabilityEnabled`.
@@ -14344,6 +14725,8 @@ public enum Components {
             public var status: Components.Schemas.DatabaseStatus
             /// - Remark: Generated from `#/components/schemas/postgres/version`.
             public var version: Components.Schemas.PostgresVersion
+            /// - Remark: Generated from `#/components/schemas/postgres/minorVersion`.
+            public var minorVersion: Swift.String?
             /// - Remark: Generated from `#/components/schemas/postgres/suspended`.
             @frozen public enum SuspendedPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case suspended = "suspended"
@@ -14373,6 +14756,7 @@ public enum Components {
             ///   - expiresAt: The time at which the database will be expire. Applies to free tier databases only.
             ///   - databaseName:
             ///   - databaseUser:
+            ///   - passwordEncryption: Configured default for future password changes. Existing role passwords may use a different format.
             ///   - environmentId:
             ///   - highAvailabilityEnabled:
             ///   - name:
@@ -14385,6 +14769,7 @@ public enum Components {
             ///   - role:
             ///   - status:
             ///   - version:
+            ///   - minorVersion:
             ///   - suspended:
             ///   - suspenders:
             ///   - dashboardUrl: The URL to view the Postgres instance in the Render Dashboard
@@ -14398,6 +14783,7 @@ public enum Components {
                 expiresAt: Foundation.Date? = nil,
                 databaseName: Swift.String,
                 databaseUser: Swift.String,
+                passwordEncryption: Swift.String? = nil,
                 environmentId: Swift.String? = nil,
                 highAvailabilityEnabled: Swift.Bool,
                 name: Swift.String,
@@ -14410,6 +14796,7 @@ public enum Components {
                 role: Components.Schemas.DatabaseRole,
                 status: Components.Schemas.DatabaseStatus,
                 version: Components.Schemas.PostgresVersion,
+                minorVersion: Swift.String? = nil,
                 suspended: Components.Schemas.Postgres.SuspendedPayload,
                 suspenders: [Components.Schemas.SuspenderType],
                 dashboardUrl: Swift.String,
@@ -14423,6 +14810,7 @@ public enum Components {
                 self.expiresAt = expiresAt
                 self.databaseName = databaseName
                 self.databaseUser = databaseUser
+                self.passwordEncryption = passwordEncryption
                 self.environmentId = environmentId
                 self.highAvailabilityEnabled = highAvailabilityEnabled
                 self.name = name
@@ -14435,6 +14823,7 @@ public enum Components {
                 self.role = role
                 self.status = status
                 self.version = version
+                self.minorVersion = minorVersion
                 self.suspended = suspended
                 self.suspenders = suspenders
                 self.dashboardUrl = dashboardUrl
@@ -14449,6 +14838,7 @@ public enum Components {
                 case expiresAt
                 case databaseName
                 case databaseUser
+                case passwordEncryption
                 case environmentId
                 case highAvailabilityEnabled
                 case name
@@ -14461,6 +14851,7 @@ public enum Components {
                 case role
                 case status
                 case version
+                case minorVersion
                 case suspended
                 case suspenders
                 case dashboardUrl
@@ -14490,6 +14881,10 @@ public enum Components {
             public var databaseName: Swift.String
             /// - Remark: Generated from `#/components/schemas/postgresDetail/databaseUser`.
             public var databaseUser: Swift.String
+            /// Configured default for future password changes. Existing role passwords may use a different format.
+            ///
+            /// - Remark: Generated from `#/components/schemas/postgresDetail/passwordEncryption`.
+            public var passwordEncryption: Swift.String?
             /// - Remark: Generated from `#/components/schemas/postgresDetail/environmentId`.
             public var environmentId: Swift.String?
             /// - Remark: Generated from `#/components/schemas/postgresDetail/highAvailabilityEnabled`.
@@ -14623,6 +15018,8 @@ public enum Components {
             public var status: Components.Schemas.DatabaseStatus
             /// - Remark: Generated from `#/components/schemas/postgresDetail/version`.
             public var version: Components.Schemas.PostgresVersion
+            /// - Remark: Generated from `#/components/schemas/postgresDetail/minorVersion`.
+            public var minorVersion: Swift.String?
             /// - Remark: Generated from `#/components/schemas/postgresDetail/suspended`.
             @frozen public enum SuspendedPayload: String, Codable, Hashable, Sendable, CaseIterable {
                 case suspended = "suspended"
@@ -14649,6 +15046,7 @@ public enum Components {
             ///   - dashboardUrl: The URL to view the Postgres instance in the Render Dashboard
             ///   - databaseName:
             ///   - databaseUser:
+            ///   - passwordEncryption: Configured default for future password changes. Existing role passwords may use a different format.
             ///   - environmentId:
             ///   - highAvailabilityEnabled:
             ///   - maintenance:
@@ -14662,6 +15060,7 @@ public enum Components {
             ///   - role:
             ///   - status:
             ///   - version:
+            ///   - minorVersion:
             ///   - suspended:
             ///   - suspenders:
             ///   - diskAutoscalingEnabled:
@@ -14675,6 +15074,7 @@ public enum Components {
                 dashboardUrl: Swift.String,
                 databaseName: Swift.String,
                 databaseUser: Swift.String,
+                passwordEncryption: Swift.String? = nil,
                 environmentId: Swift.String? = nil,
                 highAvailabilityEnabled: Swift.Bool,
                 maintenance: Components.Schemas.PostgresDetail.MaintenancePayload? = nil,
@@ -14688,6 +15088,7 @@ public enum Components {
                 role: Components.Schemas.DatabaseRole,
                 status: Components.Schemas.DatabaseStatus,
                 version: Components.Schemas.PostgresVersion,
+                minorVersion: Swift.String? = nil,
                 suspended: Components.Schemas.PostgresDetail.SuspendedPayload,
                 suspenders: [Components.Schemas.SuspenderType],
                 diskAutoscalingEnabled: Swift.Bool,
@@ -14701,6 +15102,7 @@ public enum Components {
                 self.dashboardUrl = dashboardUrl
                 self.databaseName = databaseName
                 self.databaseUser = databaseUser
+                self.passwordEncryption = passwordEncryption
                 self.environmentId = environmentId
                 self.highAvailabilityEnabled = highAvailabilityEnabled
                 self.maintenance = maintenance
@@ -14714,6 +15116,7 @@ public enum Components {
                 self.role = role
                 self.status = status
                 self.version = version
+                self.minorVersion = minorVersion
                 self.suspended = suspended
                 self.suspenders = suspenders
                 self.diskAutoscalingEnabled = diskAutoscalingEnabled
@@ -14728,6 +15131,7 @@ public enum Components {
                 case dashboardUrl
                 case databaseName
                 case databaseUser
+                case passwordEncryption
                 case environmentId
                 case highAvailabilityEnabled
                 case maintenance
@@ -14741,6 +15145,7 @@ public enum Components {
                 case role
                 case status
                 case version
+                case minorVersion
                 case suspended
                 case suspenders
                 case diskAutoscalingEnabled
@@ -48153,6 +48558,7 @@ public enum Operations {
                             case edgeCachePurged = "edge_cache_purged"
                             case autoDeployDisabled = "auto_deploy_disabled"
                             case autoDeployEnabled = "auto_deploy_enabled"
+                            case workflowVersionEnded = "workflow_version_ended"
                             case postgresAvailable = "postgres_available"
                             case postgresBackupCompleted = "postgres_backup_completed"
                             case postgresBackupFailed = "postgres_backup_failed"
@@ -58603,9 +59009,323 @@ public enum Operations {
             }
         }
     }
+    /// Get Postgres load
+    ///
+    /// Get the average number of active sessions on a Postgres database over
+    /// each step, by what each session was waiting on. A session that is
+    /// running and not waiting counts as `CPU`. Load well above the
+    /// database's CPU count means sessions are queuing, and load concentrated
+    /// in one wait event, such as `Lock` or `IO`, shows where they wait.
+    ///
+    /// Returns one time series per wait event, labeled `waitEventType` and
+    /// `waitEvent` with Postgres's wait event names (for example `Lock` and
+    /// `relation`, or `IO` and `DataFileRead`), in `unitless`. Sessions in
+    /// all of the instance's databases are added together. An idle database
+    /// returns no series. For a high availability database, only the primary
+    /// is counted; pass a read replica's ID to get that replica's load.
+    /// Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-load`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-load/get(get-postgres-load)`.
+    public enum GetPostgresLoad {
+        public static let id: Swift.String = "get-postgres-load"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/query/startTime`.
+                public var startTime: Components.Parameters.StartTimeParam?
+                /// Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/query/endTime`.
+                public var endTime: Components.Parameters.EndTimeParam?
+                /// The resolution of the returned data
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/query/resolutionSeconds`.
+                public var resolutionSeconds: Swift.Int?
+                /// Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/query/resource`.
+                public var resource: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - startTime: Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
+                ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
+                ///   - resolutionSeconds: The resolution of the returned data
+                ///   - resource: Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                public init(
+                    startTime: Components.Parameters.StartTimeParam? = nil,
+                    endTime: Components.Parameters.EndTimeParam? = nil,
+                    resolutionSeconds: Swift.Int? = nil,
+                    resource: Swift.String? = nil
+                ) {
+                    self.startTime = startTime
+                    self.endTime = endTime
+                    self.resolutionSeconds = resolutionSeconds
+                    self.resource = resource
+                }
+            }
+            public var query: Operations.GetPostgresLoad.Input.Query
+            /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPostgresLoad.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPostgresLoad.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetPostgresLoad.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            public init(
+                query: Operations.GetPostgresLoad.Input.Query = .init(),
+                headers: Operations.GetPostgresLoad.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// A time series data point
+                    ///
+                    /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content/JsonPayload`.
+                    public struct JsonPayloadPayload: Codable, Hashable, Sendable {
+                        /// A time series datapoint label
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content/JsonPayload/LabelsPayload`.
+                        public struct LabelsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content/JsonPayload/LabelsPayload/field`.
+                            public var field: Swift.String
+                            /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content/JsonPayload/LabelsPayload/value`.
+                            public var value: Swift.String
+                            /// Creates a new `LabelsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - field:
+                            ///   - value:
+                            public init(
+                                field: Swift.String,
+                                value: Swift.String
+                            ) {
+                                self.field = field
+                                self.value = value
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case field
+                                case value
+                            }
+                        }
+                        /// List of labels describing the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content/JsonPayload/labels`.
+                        public typealias LabelsPayload = [Operations.GetPostgresLoad.Output.Ok.Body.JsonPayloadPayload.LabelsPayloadPayload]
+                        /// List of labels describing the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content/JsonPayload/labels`.
+                        public var labels: Operations.GetPostgresLoad.Output.Ok.Body.JsonPayloadPayload.LabelsPayload
+                        /// A time series datapoint value
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content/JsonPayload/ValuesPayload`.
+                        public struct ValuesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content/JsonPayload/ValuesPayload/timestamp`.
+                            public var timestamp: Foundation.Date
+                            /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content/JsonPayload/ValuesPayload/value`.
+                            public var value: Swift.Double
+                            /// Creates a new `ValuesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - timestamp:
+                            ///   - value:
+                            public init(
+                                timestamp: Foundation.Date,
+                                value: Swift.Double
+                            ) {
+                                self.timestamp = timestamp
+                                self.value = value
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case timestamp
+                                case value
+                            }
+                        }
+                        /// The values of the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content/JsonPayload/values`.
+                        public typealias ValuesPayload = [Operations.GetPostgresLoad.Output.Ok.Body.JsonPayloadPayload.ValuesPayloadPayload]
+                        /// The values of the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content/JsonPayload/values`.
+                        public var values: Operations.GetPostgresLoad.Output.Ok.Body.JsonPayloadPayload.ValuesPayload
+                        /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content/JsonPayload/unit`.
+                        public var unit: Swift.String
+                        /// Creates a new `JsonPayloadPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - labels: List of labels describing the time series
+                        ///   - values: The values of the time series
+                        ///   - unit:
+                        public init(
+                            labels: Operations.GetPostgresLoad.Output.Ok.Body.JsonPayloadPayload.LabelsPayload,
+                            values: Operations.GetPostgresLoad.Output.Ok.Body.JsonPayloadPayload.ValuesPayload,
+                            unit: Swift.String
+                        ) {
+                            self.labels = labels
+                            self.values = values
+                            self.unit = unit
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case labels
+                            case values
+                            case unit
+                        }
+                    }
+                    /// A collection of time series
+                    ///
+                    /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content/json`.
+                    public typealias JsonPayload = [Operations.GetPostgresLoad.Output.Ok.Body.JsonPayloadPayload]
+                    /// - Remark: Generated from `#/paths/metrics/postgres-load/GET/responses/200/content/application\/json`.
+                    case json(Operations.GetPostgresLoad.Output.Ok.Body.JsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Operations.GetPostgresLoad.Output.Ok.Body.JsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetPostgresLoad.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetPostgresLoad.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// A successful response
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-load/get(get-postgres-load)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetPostgresLoad.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetPostgresLoad.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request could not be understood by the server.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-load/get(get-postgres-load)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses._400BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses._400BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An unexpected server error has occurred.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-load/get(get-postgres-load)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Components.Responses._500InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Components.Responses._500InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Get replica lag
     ///
-    /// Get seconds of replica lag of a Postgres replica.
+    /// Get the seconds each read replica of a Postgres database is behind
+    /// its primary. Pass the primary's ID. Returns one time series per read
+    /// replica, labeled `host` with the replica's ID. High availability
+    /// standbys are not included.
     ///
     ///
     /// - Remark: HTTP `GET /metrics/replication-lag`.
@@ -58904,6 +59624,1855 @@ public enum Operations {
             /// An unexpected server error has occurred.
             ///
             /// - Remark: Generated from `#/paths//metrics/replication-lag/get(get-replication-lag)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Components.Responses._500InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Components.Responses._500InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Get logical replication slot lag
+    ///
+    /// Get the bytes of write-ahead log (WAL) that each logical replication
+    /// slot's client has not yet confirmed, for one Postgres database. A
+    /// growing value means the client (for example, a change data capture
+    /// tool) is falling behind or disconnected. Postgres keeps the WAL a slot
+    /// still needs on disk, so a lagging slot grows disk usage.
+    ///
+    /// A slot that Postgres has invalidated, for example after it kept more
+    /// WAL than Postgres allows, keeps reporting lag but holds no disk, and
+    /// its client cannot resume from it. Such a slot has no values in
+    /// `/metrics/postgres-replication-slot-retained-wal`.
+    ///
+    /// Returns one time series per slot, labeled `slotName`, in `bytes`.
+    /// Temporary slots that Postgres creates to copy tables for a new
+    /// subscription are not included. Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-replication-slot-lag`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-lag/get(get-postgres-replication-slot-lag)`.
+    public enum GetPostgresReplicationSlotLag {
+        public static let id: Swift.String = "get-postgres-replication-slot-lag"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/query/startTime`.
+                public var startTime: Components.Parameters.StartTimeParam?
+                /// Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/query/endTime`.
+                public var endTime: Components.Parameters.EndTimeParam?
+                /// The resolution of the returned data
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/query/resolutionSeconds`.
+                public var resolutionSeconds: Swift.Int?
+                /// Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/query/resource`.
+                public var resource: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - startTime: Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
+                ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
+                ///   - resolutionSeconds: The resolution of the returned data
+                ///   - resource: Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                public init(
+                    startTime: Components.Parameters.StartTimeParam? = nil,
+                    endTime: Components.Parameters.EndTimeParam? = nil,
+                    resolutionSeconds: Swift.Int? = nil,
+                    resource: Swift.String? = nil
+                ) {
+                    self.startTime = startTime
+                    self.endTime = endTime
+                    self.resolutionSeconds = resolutionSeconds
+                    self.resource = resource
+                }
+            }
+            public var query: Operations.GetPostgresReplicationSlotLag.Input.Query
+            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPostgresReplicationSlotLag.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPostgresReplicationSlotLag.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetPostgresReplicationSlotLag.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            public init(
+                query: Operations.GetPostgresReplicationSlotLag.Input.Query = .init(),
+                headers: Operations.GetPostgresReplicationSlotLag.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// A time series data point
+                    ///
+                    /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content/JsonPayload`.
+                    public struct JsonPayloadPayload: Codable, Hashable, Sendable {
+                        /// A time series datapoint label
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content/JsonPayload/LabelsPayload`.
+                        public struct LabelsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content/JsonPayload/LabelsPayload/field`.
+                            public var field: Swift.String
+                            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content/JsonPayload/LabelsPayload/value`.
+                            public var value: Swift.String
+                            /// Creates a new `LabelsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - field:
+                            ///   - value:
+                            public init(
+                                field: Swift.String,
+                                value: Swift.String
+                            ) {
+                                self.field = field
+                                self.value = value
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case field
+                                case value
+                            }
+                        }
+                        /// List of labels describing the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content/JsonPayload/labels`.
+                        public typealias LabelsPayload = [Operations.GetPostgresReplicationSlotLag.Output.Ok.Body.JsonPayloadPayload.LabelsPayloadPayload]
+                        /// List of labels describing the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content/JsonPayload/labels`.
+                        public var labels: Operations.GetPostgresReplicationSlotLag.Output.Ok.Body.JsonPayloadPayload.LabelsPayload
+                        /// A time series datapoint value
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content/JsonPayload/ValuesPayload`.
+                        public struct ValuesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content/JsonPayload/ValuesPayload/timestamp`.
+                            public var timestamp: Foundation.Date
+                            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content/JsonPayload/ValuesPayload/value`.
+                            public var value: Swift.Double
+                            /// Creates a new `ValuesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - timestamp:
+                            ///   - value:
+                            public init(
+                                timestamp: Foundation.Date,
+                                value: Swift.Double
+                            ) {
+                                self.timestamp = timestamp
+                                self.value = value
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case timestamp
+                                case value
+                            }
+                        }
+                        /// The values of the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content/JsonPayload/values`.
+                        public typealias ValuesPayload = [Operations.GetPostgresReplicationSlotLag.Output.Ok.Body.JsonPayloadPayload.ValuesPayloadPayload]
+                        /// The values of the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content/JsonPayload/values`.
+                        public var values: Operations.GetPostgresReplicationSlotLag.Output.Ok.Body.JsonPayloadPayload.ValuesPayload
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content/JsonPayload/unit`.
+                        public var unit: Swift.String
+                        /// Creates a new `JsonPayloadPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - labels: List of labels describing the time series
+                        ///   - values: The values of the time series
+                        ///   - unit:
+                        public init(
+                            labels: Operations.GetPostgresReplicationSlotLag.Output.Ok.Body.JsonPayloadPayload.LabelsPayload,
+                            values: Operations.GetPostgresReplicationSlotLag.Output.Ok.Body.JsonPayloadPayload.ValuesPayload,
+                            unit: Swift.String
+                        ) {
+                            self.labels = labels
+                            self.values = values
+                            self.unit = unit
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case labels
+                            case values
+                            case unit
+                        }
+                    }
+                    /// A collection of time series
+                    ///
+                    /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content/json`.
+                    public typealias JsonPayload = [Operations.GetPostgresReplicationSlotLag.Output.Ok.Body.JsonPayloadPayload]
+                    /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-lag/GET/responses/200/content/application\/json`.
+                    case json(Operations.GetPostgresReplicationSlotLag.Output.Ok.Body.JsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Operations.GetPostgresReplicationSlotLag.Output.Ok.Body.JsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetPostgresReplicationSlotLag.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetPostgresReplicationSlotLag.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// A successful response
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-lag/get(get-postgres-replication-slot-lag)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetPostgresReplicationSlotLag.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetPostgresReplicationSlotLag.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request could not be understood by the server.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-lag/get(get-postgres-replication-slot-lag)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses._400BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses._400BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An unexpected server error has occurred.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-lag/get(get-postgres-replication-slot-lag)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Components.Responses._500InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Components.Responses._500InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Get logical replication slot retained WAL
+    ///
+    /// Get the bytes of write-ahead log (WAL) each logical replication slot
+    /// keeps on disk, for one Postgres database. Postgres cannot remove WAL
+    /// that a slot still needs, so a slot whose client is disconnected or
+    /// falling behind grows this value and the database's disk usage with
+    /// it.
+    ///
+    /// A slot that Postgres has invalidated, for example after it kept more
+    /// WAL than Postgres allows, has no values here: it holds no disk, and
+    /// its client cannot resume from it.
+    ///
+    /// Returns one time series per slot, labeled `slotName`, in `bytes`.
+    /// Temporary slots that Postgres creates to copy tables for a new
+    /// subscription are not included. Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-replication-slot-retained-wal`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-retained-wal/get(get-postgres-replication-slot-retained-wal)`.
+    public enum GetPostgresReplicationSlotRetainedWal {
+        public static let id: Swift.String = "get-postgres-replication-slot-retained-wal"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/query/startTime`.
+                public var startTime: Components.Parameters.StartTimeParam?
+                /// Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/query/endTime`.
+                public var endTime: Components.Parameters.EndTimeParam?
+                /// The resolution of the returned data
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/query/resolutionSeconds`.
+                public var resolutionSeconds: Swift.Int?
+                /// Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/query/resource`.
+                public var resource: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - startTime: Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
+                ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
+                ///   - resolutionSeconds: The resolution of the returned data
+                ///   - resource: Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                public init(
+                    startTime: Components.Parameters.StartTimeParam? = nil,
+                    endTime: Components.Parameters.EndTimeParam? = nil,
+                    resolutionSeconds: Swift.Int? = nil,
+                    resource: Swift.String? = nil
+                ) {
+                    self.startTime = startTime
+                    self.endTime = endTime
+                    self.resolutionSeconds = resolutionSeconds
+                    self.resource = resource
+                }
+            }
+            public var query: Operations.GetPostgresReplicationSlotRetainedWal.Input.Query
+            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPostgresReplicationSlotRetainedWal.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPostgresReplicationSlotRetainedWal.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetPostgresReplicationSlotRetainedWal.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            public init(
+                query: Operations.GetPostgresReplicationSlotRetainedWal.Input.Query = .init(),
+                headers: Operations.GetPostgresReplicationSlotRetainedWal.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// A time series data point
+                    ///
+                    /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content/JsonPayload`.
+                    public struct JsonPayloadPayload: Codable, Hashable, Sendable {
+                        /// A time series datapoint label
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content/JsonPayload/LabelsPayload`.
+                        public struct LabelsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content/JsonPayload/LabelsPayload/field`.
+                            public var field: Swift.String
+                            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content/JsonPayload/LabelsPayload/value`.
+                            public var value: Swift.String
+                            /// Creates a new `LabelsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - field:
+                            ///   - value:
+                            public init(
+                                field: Swift.String,
+                                value: Swift.String
+                            ) {
+                                self.field = field
+                                self.value = value
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case field
+                                case value
+                            }
+                        }
+                        /// List of labels describing the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content/JsonPayload/labels`.
+                        public typealias LabelsPayload = [Operations.GetPostgresReplicationSlotRetainedWal.Output.Ok.Body.JsonPayloadPayload.LabelsPayloadPayload]
+                        /// List of labels describing the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content/JsonPayload/labels`.
+                        public var labels: Operations.GetPostgresReplicationSlotRetainedWal.Output.Ok.Body.JsonPayloadPayload.LabelsPayload
+                        /// A time series datapoint value
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content/JsonPayload/ValuesPayload`.
+                        public struct ValuesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content/JsonPayload/ValuesPayload/timestamp`.
+                            public var timestamp: Foundation.Date
+                            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content/JsonPayload/ValuesPayload/value`.
+                            public var value: Swift.Double
+                            /// Creates a new `ValuesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - timestamp:
+                            ///   - value:
+                            public init(
+                                timestamp: Foundation.Date,
+                                value: Swift.Double
+                            ) {
+                                self.timestamp = timestamp
+                                self.value = value
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case timestamp
+                                case value
+                            }
+                        }
+                        /// The values of the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content/JsonPayload/values`.
+                        public typealias ValuesPayload = [Operations.GetPostgresReplicationSlotRetainedWal.Output.Ok.Body.JsonPayloadPayload.ValuesPayloadPayload]
+                        /// The values of the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content/JsonPayload/values`.
+                        public var values: Operations.GetPostgresReplicationSlotRetainedWal.Output.Ok.Body.JsonPayloadPayload.ValuesPayload
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content/JsonPayload/unit`.
+                        public var unit: Swift.String
+                        /// Creates a new `JsonPayloadPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - labels: List of labels describing the time series
+                        ///   - values: The values of the time series
+                        ///   - unit:
+                        public init(
+                            labels: Operations.GetPostgresReplicationSlotRetainedWal.Output.Ok.Body.JsonPayloadPayload.LabelsPayload,
+                            values: Operations.GetPostgresReplicationSlotRetainedWal.Output.Ok.Body.JsonPayloadPayload.ValuesPayload,
+                            unit: Swift.String
+                        ) {
+                            self.labels = labels
+                            self.values = values
+                            self.unit = unit
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case labels
+                            case values
+                            case unit
+                        }
+                    }
+                    /// A collection of time series
+                    ///
+                    /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content/json`.
+                    public typealias JsonPayload = [Operations.GetPostgresReplicationSlotRetainedWal.Output.Ok.Body.JsonPayloadPayload]
+                    /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-retained-wal/GET/responses/200/content/application\/json`.
+                    case json(Operations.GetPostgresReplicationSlotRetainedWal.Output.Ok.Body.JsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Operations.GetPostgresReplicationSlotRetainedWal.Output.Ok.Body.JsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetPostgresReplicationSlotRetainedWal.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetPostgresReplicationSlotRetainedWal.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// A successful response
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-retained-wal/get(get-postgres-replication-slot-retained-wal)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetPostgresReplicationSlotRetainedWal.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetPostgresReplicationSlotRetainedWal.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request could not be understood by the server.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-retained-wal/get(get-postgres-replication-slot-retained-wal)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses._400BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses._400BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An unexpected server error has occurred.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-retained-wal/get(get-postgres-replication-slot-retained-wal)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Components.Responses._500InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Components.Responses._500InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Get logical replication slot activity
+    ///
+    /// Get whether a client is connected to each logical replication slot
+    /// of one Postgres database: `1` while connected, `0` otherwise. A slot
+    /// that stays at `0` still keeps write-ahead log on disk; compare it
+    /// with `/metrics/postgres-replication-slot-retained-wal`, which has no
+    /// values for a slot Postgres has invalidated.
+    ///
+    /// Returns one time series per slot, labeled `slotName`, in `unitless`.
+    /// Temporary slots that Postgres creates to copy tables for a new
+    /// subscription are not included. Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-replication-slot-active`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-active/get(get-postgres-replication-slot-active)`.
+    public enum GetPostgresReplicationSlotActive {
+        public static let id: Swift.String = "get-postgres-replication-slot-active"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/query/startTime`.
+                public var startTime: Components.Parameters.StartTimeParam?
+                /// Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/query/endTime`.
+                public var endTime: Components.Parameters.EndTimeParam?
+                /// The resolution of the returned data
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/query/resolutionSeconds`.
+                public var resolutionSeconds: Swift.Int?
+                /// Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/query/resource`.
+                public var resource: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - startTime: Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
+                ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
+                ///   - resolutionSeconds: The resolution of the returned data
+                ///   - resource: Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                public init(
+                    startTime: Components.Parameters.StartTimeParam? = nil,
+                    endTime: Components.Parameters.EndTimeParam? = nil,
+                    resolutionSeconds: Swift.Int? = nil,
+                    resource: Swift.String? = nil
+                ) {
+                    self.startTime = startTime
+                    self.endTime = endTime
+                    self.resolutionSeconds = resolutionSeconds
+                    self.resource = resource
+                }
+            }
+            public var query: Operations.GetPostgresReplicationSlotActive.Input.Query
+            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPostgresReplicationSlotActive.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPostgresReplicationSlotActive.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetPostgresReplicationSlotActive.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            public init(
+                query: Operations.GetPostgresReplicationSlotActive.Input.Query = .init(),
+                headers: Operations.GetPostgresReplicationSlotActive.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// A time series data point
+                    ///
+                    /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content/JsonPayload`.
+                    public struct JsonPayloadPayload: Codable, Hashable, Sendable {
+                        /// A time series datapoint label
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content/JsonPayload/LabelsPayload`.
+                        public struct LabelsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content/JsonPayload/LabelsPayload/field`.
+                            public var field: Swift.String
+                            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content/JsonPayload/LabelsPayload/value`.
+                            public var value: Swift.String
+                            /// Creates a new `LabelsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - field:
+                            ///   - value:
+                            public init(
+                                field: Swift.String,
+                                value: Swift.String
+                            ) {
+                                self.field = field
+                                self.value = value
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case field
+                                case value
+                            }
+                        }
+                        /// List of labels describing the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content/JsonPayload/labels`.
+                        public typealias LabelsPayload = [Operations.GetPostgresReplicationSlotActive.Output.Ok.Body.JsonPayloadPayload.LabelsPayloadPayload]
+                        /// List of labels describing the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content/JsonPayload/labels`.
+                        public var labels: Operations.GetPostgresReplicationSlotActive.Output.Ok.Body.JsonPayloadPayload.LabelsPayload
+                        /// A time series datapoint value
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content/JsonPayload/ValuesPayload`.
+                        public struct ValuesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content/JsonPayload/ValuesPayload/timestamp`.
+                            public var timestamp: Foundation.Date
+                            /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content/JsonPayload/ValuesPayload/value`.
+                            public var value: Swift.Double
+                            /// Creates a new `ValuesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - timestamp:
+                            ///   - value:
+                            public init(
+                                timestamp: Foundation.Date,
+                                value: Swift.Double
+                            ) {
+                                self.timestamp = timestamp
+                                self.value = value
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case timestamp
+                                case value
+                            }
+                        }
+                        /// The values of the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content/JsonPayload/values`.
+                        public typealias ValuesPayload = [Operations.GetPostgresReplicationSlotActive.Output.Ok.Body.JsonPayloadPayload.ValuesPayloadPayload]
+                        /// The values of the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content/JsonPayload/values`.
+                        public var values: Operations.GetPostgresReplicationSlotActive.Output.Ok.Body.JsonPayloadPayload.ValuesPayload
+                        /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content/JsonPayload/unit`.
+                        public var unit: Swift.String
+                        /// Creates a new `JsonPayloadPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - labels: List of labels describing the time series
+                        ///   - values: The values of the time series
+                        ///   - unit:
+                        public init(
+                            labels: Operations.GetPostgresReplicationSlotActive.Output.Ok.Body.JsonPayloadPayload.LabelsPayload,
+                            values: Operations.GetPostgresReplicationSlotActive.Output.Ok.Body.JsonPayloadPayload.ValuesPayload,
+                            unit: Swift.String
+                        ) {
+                            self.labels = labels
+                            self.values = values
+                            self.unit = unit
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case labels
+                            case values
+                            case unit
+                        }
+                    }
+                    /// A collection of time series
+                    ///
+                    /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content/json`.
+                    public typealias JsonPayload = [Operations.GetPostgresReplicationSlotActive.Output.Ok.Body.JsonPayloadPayload]
+                    /// - Remark: Generated from `#/paths/metrics/postgres-replication-slot-active/GET/responses/200/content/application\/json`.
+                    case json(Operations.GetPostgresReplicationSlotActive.Output.Ok.Body.JsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Operations.GetPostgresReplicationSlotActive.Output.Ok.Body.JsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetPostgresReplicationSlotActive.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetPostgresReplicationSlotActive.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// A successful response
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-active/get(get-postgres-replication-slot-active)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetPostgresReplicationSlotActive.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetPostgresReplicationSlotActive.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request could not be understood by the server.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-active/get(get-postgres-replication-slot-active)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses._400BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses._400BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An unexpected server error has occurred.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-replication-slot-active/get(get-postgres-replication-slot-active)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Components.Responses._500InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Components.Responses._500InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Get database size
+    ///
+    /// Get the on-disk size of each database in a Postgres instance, in
+    /// `bytes`. Returns one time series per database, labeled `resource`
+    /// (the Postgres ID) and `databaseName`. The `postgres`, `template0`
+    /// and `template1` databases are not included.
+    ///
+    /// Compare the total with disk usage (`/metrics/disk-usage`) to see how
+    /// much of the disk holds table and index data, as opposed to
+    /// write-ahead log and other files.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-database-size`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-database-size/get(get-postgres-database-size)`.
+    public enum GetPostgresDatabaseSize {
+        public static let id: Swift.String = "get-postgres-database-size"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/query/startTime`.
+                public var startTime: Components.Parameters.StartTimeParam?
+                /// Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/query/endTime`.
+                public var endTime: Components.Parameters.EndTimeParam?
+                /// The resolution of the returned data
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/query/resolutionSeconds`.
+                public var resolutionSeconds: Swift.Int?
+                /// Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/query/resource`.
+                public var resource: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - startTime: Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
+                ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
+                ///   - resolutionSeconds: The resolution of the returned data
+                ///   - resource: Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                public init(
+                    startTime: Components.Parameters.StartTimeParam? = nil,
+                    endTime: Components.Parameters.EndTimeParam? = nil,
+                    resolutionSeconds: Swift.Int? = nil,
+                    resource: Swift.String? = nil
+                ) {
+                    self.startTime = startTime
+                    self.endTime = endTime
+                    self.resolutionSeconds = resolutionSeconds
+                    self.resource = resource
+                }
+            }
+            public var query: Operations.GetPostgresDatabaseSize.Input.Query
+            /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPostgresDatabaseSize.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPostgresDatabaseSize.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetPostgresDatabaseSize.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            public init(
+                query: Operations.GetPostgresDatabaseSize.Input.Query = .init(),
+                headers: Operations.GetPostgresDatabaseSize.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// A time series data point
+                    ///
+                    /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content/JsonPayload`.
+                    public struct JsonPayloadPayload: Codable, Hashable, Sendable {
+                        /// A time series datapoint label
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content/JsonPayload/LabelsPayload`.
+                        public struct LabelsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content/JsonPayload/LabelsPayload/field`.
+                            public var field: Swift.String
+                            /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content/JsonPayload/LabelsPayload/value`.
+                            public var value: Swift.String
+                            /// Creates a new `LabelsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - field:
+                            ///   - value:
+                            public init(
+                                field: Swift.String,
+                                value: Swift.String
+                            ) {
+                                self.field = field
+                                self.value = value
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case field
+                                case value
+                            }
+                        }
+                        /// List of labels describing the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content/JsonPayload/labels`.
+                        public typealias LabelsPayload = [Operations.GetPostgresDatabaseSize.Output.Ok.Body.JsonPayloadPayload.LabelsPayloadPayload]
+                        /// List of labels describing the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content/JsonPayload/labels`.
+                        public var labels: Operations.GetPostgresDatabaseSize.Output.Ok.Body.JsonPayloadPayload.LabelsPayload
+                        /// A time series datapoint value
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content/JsonPayload/ValuesPayload`.
+                        public struct ValuesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content/JsonPayload/ValuesPayload/timestamp`.
+                            public var timestamp: Foundation.Date
+                            /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content/JsonPayload/ValuesPayload/value`.
+                            public var value: Swift.Double
+                            /// Creates a new `ValuesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - timestamp:
+                            ///   - value:
+                            public init(
+                                timestamp: Foundation.Date,
+                                value: Swift.Double
+                            ) {
+                                self.timestamp = timestamp
+                                self.value = value
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case timestamp
+                                case value
+                            }
+                        }
+                        /// The values of the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content/JsonPayload/values`.
+                        public typealias ValuesPayload = [Operations.GetPostgresDatabaseSize.Output.Ok.Body.JsonPayloadPayload.ValuesPayloadPayload]
+                        /// The values of the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content/JsonPayload/values`.
+                        public var values: Operations.GetPostgresDatabaseSize.Output.Ok.Body.JsonPayloadPayload.ValuesPayload
+                        /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content/JsonPayload/unit`.
+                        public var unit: Swift.String
+                        /// Creates a new `JsonPayloadPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - labels: List of labels describing the time series
+                        ///   - values: The values of the time series
+                        ///   - unit:
+                        public init(
+                            labels: Operations.GetPostgresDatabaseSize.Output.Ok.Body.JsonPayloadPayload.LabelsPayload,
+                            values: Operations.GetPostgresDatabaseSize.Output.Ok.Body.JsonPayloadPayload.ValuesPayload,
+                            unit: Swift.String
+                        ) {
+                            self.labels = labels
+                            self.values = values
+                            self.unit = unit
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case labels
+                            case values
+                            case unit
+                        }
+                    }
+                    /// A collection of time series
+                    ///
+                    /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content/json`.
+                    public typealias JsonPayload = [Operations.GetPostgresDatabaseSize.Output.Ok.Body.JsonPayloadPayload]
+                    /// - Remark: Generated from `#/paths/metrics/postgres-database-size/GET/responses/200/content/application\/json`.
+                    case json(Operations.GetPostgresDatabaseSize.Output.Ok.Body.JsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Operations.GetPostgresDatabaseSize.Output.Ok.Body.JsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetPostgresDatabaseSize.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetPostgresDatabaseSize.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// A successful response
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-database-size/get(get-postgres-database-size)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetPostgresDatabaseSize.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetPostgresDatabaseSize.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request could not be understood by the server.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-database-size/get(get-postgres-database-size)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses._400BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses._400BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An unexpected server error has occurred.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-database-size/get(get-postgres-database-size)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Components.Responses._500InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Components.Responses._500InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Get transaction ID exhaustion
+    ///
+    /// Get the age of the oldest unfrozen transaction ID in a Postgres
+    /// instance, as a whole-number percentage of 2 billion transaction IDs.
+    /// Postgres stops accepting writes at about 107, shortly before
+    /// transaction ID wraparound. Vacuum freezes old rows to bring the value
+    /// back down.
+    ///
+    /// Returns one time series with no labels, in `unitless` percent, for
+    /// the database with the oldest unfrozen transaction ID. Query one
+    /// Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-transaction-id-exhaustion`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-transaction-id-exhaustion/get(get-postgres-transaction-id-exhaustion)`.
+    public enum GetPostgresTransactionIdExhaustion {
+        public static let id: Swift.String = "get-postgres-transaction-id-exhaustion"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/query/startTime`.
+                public var startTime: Components.Parameters.StartTimeParam?
+                /// Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/query/endTime`.
+                public var endTime: Components.Parameters.EndTimeParam?
+                /// The resolution of the returned data
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/query/resolutionSeconds`.
+                public var resolutionSeconds: Swift.Int?
+                /// Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/query/resource`.
+                public var resource: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - startTime: Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
+                ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
+                ///   - resolutionSeconds: The resolution of the returned data
+                ///   - resource: Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                public init(
+                    startTime: Components.Parameters.StartTimeParam? = nil,
+                    endTime: Components.Parameters.EndTimeParam? = nil,
+                    resolutionSeconds: Swift.Int? = nil,
+                    resource: Swift.String? = nil
+                ) {
+                    self.startTime = startTime
+                    self.endTime = endTime
+                    self.resolutionSeconds = resolutionSeconds
+                    self.resource = resource
+                }
+            }
+            public var query: Operations.GetPostgresTransactionIdExhaustion.Input.Query
+            /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPostgresTransactionIdExhaustion.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPostgresTransactionIdExhaustion.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetPostgresTransactionIdExhaustion.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            public init(
+                query: Operations.GetPostgresTransactionIdExhaustion.Input.Query = .init(),
+                headers: Operations.GetPostgresTransactionIdExhaustion.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// A time series data point
+                    ///
+                    /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content/JsonPayload`.
+                    public struct JsonPayloadPayload: Codable, Hashable, Sendable {
+                        /// A time series datapoint label
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content/JsonPayload/LabelsPayload`.
+                        public struct LabelsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content/JsonPayload/LabelsPayload/field`.
+                            public var field: Swift.String
+                            /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content/JsonPayload/LabelsPayload/value`.
+                            public var value: Swift.String
+                            /// Creates a new `LabelsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - field:
+                            ///   - value:
+                            public init(
+                                field: Swift.String,
+                                value: Swift.String
+                            ) {
+                                self.field = field
+                                self.value = value
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case field
+                                case value
+                            }
+                        }
+                        /// List of labels describing the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content/JsonPayload/labels`.
+                        public typealias LabelsPayload = [Operations.GetPostgresTransactionIdExhaustion.Output.Ok.Body.JsonPayloadPayload.LabelsPayloadPayload]
+                        /// List of labels describing the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content/JsonPayload/labels`.
+                        public var labels: Operations.GetPostgresTransactionIdExhaustion.Output.Ok.Body.JsonPayloadPayload.LabelsPayload
+                        /// A time series datapoint value
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content/JsonPayload/ValuesPayload`.
+                        public struct ValuesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content/JsonPayload/ValuesPayload/timestamp`.
+                            public var timestamp: Foundation.Date
+                            /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content/JsonPayload/ValuesPayload/value`.
+                            public var value: Swift.Double
+                            /// Creates a new `ValuesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - timestamp:
+                            ///   - value:
+                            public init(
+                                timestamp: Foundation.Date,
+                                value: Swift.Double
+                            ) {
+                                self.timestamp = timestamp
+                                self.value = value
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case timestamp
+                                case value
+                            }
+                        }
+                        /// The values of the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content/JsonPayload/values`.
+                        public typealias ValuesPayload = [Operations.GetPostgresTransactionIdExhaustion.Output.Ok.Body.JsonPayloadPayload.ValuesPayloadPayload]
+                        /// The values of the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content/JsonPayload/values`.
+                        public var values: Operations.GetPostgresTransactionIdExhaustion.Output.Ok.Body.JsonPayloadPayload.ValuesPayload
+                        /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content/JsonPayload/unit`.
+                        public var unit: Swift.String
+                        /// Creates a new `JsonPayloadPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - labels: List of labels describing the time series
+                        ///   - values: The values of the time series
+                        ///   - unit:
+                        public init(
+                            labels: Operations.GetPostgresTransactionIdExhaustion.Output.Ok.Body.JsonPayloadPayload.LabelsPayload,
+                            values: Operations.GetPostgresTransactionIdExhaustion.Output.Ok.Body.JsonPayloadPayload.ValuesPayload,
+                            unit: Swift.String
+                        ) {
+                            self.labels = labels
+                            self.values = values
+                            self.unit = unit
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case labels
+                            case values
+                            case unit
+                        }
+                    }
+                    /// A collection of time series
+                    ///
+                    /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content/json`.
+                    public typealias JsonPayload = [Operations.GetPostgresTransactionIdExhaustion.Output.Ok.Body.JsonPayloadPayload]
+                    /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion/GET/responses/200/content/application\/json`.
+                    case json(Operations.GetPostgresTransactionIdExhaustion.Output.Ok.Body.JsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Operations.GetPostgresTransactionIdExhaustion.Output.Ok.Body.JsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetPostgresTransactionIdExhaustion.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetPostgresTransactionIdExhaustion.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// A successful response
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-transaction-id-exhaustion/get(get-postgres-transaction-id-exhaustion)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetPostgresTransactionIdExhaustion.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetPostgresTransactionIdExhaustion.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request could not be understood by the server.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-transaction-id-exhaustion/get(get-postgres-transaction-id-exhaustion)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses._400BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses._400BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An unexpected server error has occurred.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-transaction-id-exhaustion/get(get-postgres-transaction-id-exhaustion)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Components.Responses._500InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Components.Responses._500InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
+    /// Get transaction ID exhaustion limit
+    ///
+    /// Get the transaction ID exhaustion percentage at which Postgres forces
+    /// an autovacuum to prevent wraparound (`autovacuum_freeze_max_age`), on
+    /// the same scale as `/metrics/postgres-transaction-id-exhaustion`.
+    /// Exhaustion that stays above this limit means vacuum is not keeping
+    /// up.
+    ///
+    /// Returns one time series with no labels, in `unitless` percent.
+    /// Query one Postgres ID at a time.
+    ///
+    ///
+    /// - Remark: HTTP `GET /metrics/postgres-transaction-id-exhaustion-limit`.
+    /// - Remark: Generated from `#/paths//metrics/postgres-transaction-id-exhaustion-limit/get(get-postgres-transaction-id-exhaustion-limit)`.
+    public enum GetPostgresTransactionIdExhaustionLimit {
+        public static let id: Swift.String = "get-postgres-transaction-id-exhaustion-limit"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/query`.
+            public struct Query: Sendable, Hashable {
+                /// Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/query/startTime`.
+                public var startTime: Components.Parameters.StartTimeParam?
+                /// Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/query/endTime`.
+                public var endTime: Components.Parameters.EndTimeParam?
+                /// The resolution of the returned data
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/query/resolutionSeconds`.
+                public var resolutionSeconds: Swift.Int?
+                /// Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                ///
+                /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/query/resource`.
+                public var resource: Swift.String?
+                /// Creates a new `Query`.
+                ///
+                /// - Parameters:
+                ///   - startTime: Epoch/Unix timestamp of start of time range to return. Defaults to `now() - 1 hour`.
+                ///   - endTime: Epoch/Unix timestamp of end of time range to return. Defaults to `now()`.
+                ///   - resolutionSeconds: The resolution of the returned data
+                ///   - resource: Postgres ID to query. When multiple resource query params are provided, they are ORed together
+                public init(
+                    startTime: Components.Parameters.StartTimeParam? = nil,
+                    endTime: Components.Parameters.EndTimeParam? = nil,
+                    resolutionSeconds: Swift.Int? = nil,
+                    resource: Swift.String? = nil
+                ) {
+                    self.startTime = startTime
+                    self.endTime = endTime
+                    self.resolutionSeconds = resolutionSeconds
+                    self.resource = resource
+                }
+            }
+            public var query: Operations.GetPostgresTransactionIdExhaustionLimit.Input.Query
+            /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPostgresTransactionIdExhaustionLimit.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.GetPostgresTransactionIdExhaustionLimit.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.GetPostgresTransactionIdExhaustionLimit.Input.Headers
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - query:
+            ///   - headers:
+            public init(
+                query: Operations.GetPostgresTransactionIdExhaustionLimit.Input.Query = .init(),
+                headers: Operations.GetPostgresTransactionIdExhaustionLimit.Input.Headers = .init()
+            ) {
+                self.query = query
+                self.headers = headers
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// A time series data point
+                    ///
+                    /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content/JsonPayload`.
+                    public struct JsonPayloadPayload: Codable, Hashable, Sendable {
+                        /// A time series datapoint label
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content/JsonPayload/LabelsPayload`.
+                        public struct LabelsPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content/JsonPayload/LabelsPayload/field`.
+                            public var field: Swift.String
+                            /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content/JsonPayload/LabelsPayload/value`.
+                            public var value: Swift.String
+                            /// Creates a new `LabelsPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - field:
+                            ///   - value:
+                            public init(
+                                field: Swift.String,
+                                value: Swift.String
+                            ) {
+                                self.field = field
+                                self.value = value
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case field
+                                case value
+                            }
+                        }
+                        /// List of labels describing the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content/JsonPayload/labels`.
+                        public typealias LabelsPayload = [Operations.GetPostgresTransactionIdExhaustionLimit.Output.Ok.Body.JsonPayloadPayload.LabelsPayloadPayload]
+                        /// List of labels describing the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content/JsonPayload/labels`.
+                        public var labels: Operations.GetPostgresTransactionIdExhaustionLimit.Output.Ok.Body.JsonPayloadPayload.LabelsPayload
+                        /// A time series datapoint value
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content/JsonPayload/ValuesPayload`.
+                        public struct ValuesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content/JsonPayload/ValuesPayload/timestamp`.
+                            public var timestamp: Foundation.Date
+                            /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content/JsonPayload/ValuesPayload/value`.
+                            public var value: Swift.Double
+                            /// Creates a new `ValuesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - timestamp:
+                            ///   - value:
+                            public init(
+                                timestamp: Foundation.Date,
+                                value: Swift.Double
+                            ) {
+                                self.timestamp = timestamp
+                                self.value = value
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case timestamp
+                                case value
+                            }
+                        }
+                        /// The values of the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content/JsonPayload/values`.
+                        public typealias ValuesPayload = [Operations.GetPostgresTransactionIdExhaustionLimit.Output.Ok.Body.JsonPayloadPayload.ValuesPayloadPayload]
+                        /// The values of the time series
+                        ///
+                        /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content/JsonPayload/values`.
+                        public var values: Operations.GetPostgresTransactionIdExhaustionLimit.Output.Ok.Body.JsonPayloadPayload.ValuesPayload
+                        /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content/JsonPayload/unit`.
+                        public var unit: Swift.String
+                        /// Creates a new `JsonPayloadPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - labels: List of labels describing the time series
+                        ///   - values: The values of the time series
+                        ///   - unit:
+                        public init(
+                            labels: Operations.GetPostgresTransactionIdExhaustionLimit.Output.Ok.Body.JsonPayloadPayload.LabelsPayload,
+                            values: Operations.GetPostgresTransactionIdExhaustionLimit.Output.Ok.Body.JsonPayloadPayload.ValuesPayload,
+                            unit: Swift.String
+                        ) {
+                            self.labels = labels
+                            self.values = values
+                            self.unit = unit
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case labels
+                            case values
+                            case unit
+                        }
+                    }
+                    /// A collection of time series
+                    ///
+                    /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content/json`.
+                    public typealias JsonPayload = [Operations.GetPostgresTransactionIdExhaustionLimit.Output.Ok.Body.JsonPayloadPayload]
+                    /// - Remark: Generated from `#/paths/metrics/postgres-transaction-id-exhaustion-limit/GET/responses/200/content/application\/json`.
+                    case json(Operations.GetPostgresTransactionIdExhaustionLimit.Output.Ok.Body.JsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Operations.GetPostgresTransactionIdExhaustionLimit.Output.Ok.Body.JsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.GetPostgresTransactionIdExhaustionLimit.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.GetPostgresTransactionIdExhaustionLimit.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// A successful response
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-transaction-id-exhaustion-limit/get(get-postgres-transaction-id-exhaustion-limit)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.GetPostgresTransactionIdExhaustionLimit.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.GetPostgresTransactionIdExhaustionLimit.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request could not be understood by the server.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-transaction-id-exhaustion-limit/get(get-postgres-transaction-id-exhaustion-limit)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses._400BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses._400BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An unexpected server error has occurred.
+            ///
+            /// - Remark: Generated from `#/paths//metrics/postgres-transaction-id-exhaustion-limit/get(get-postgres-transaction-id-exhaustion-limit)/responses/500`.
             ///
             /// HTTP response code: `500 internalServerError`.
             case internalServerError(Components.Responses._500InternalServerError)
@@ -84376,6 +86945,658 @@ public enum Operations {
             }
         }
     }
+    /// Link services
+    ///
+    /// Link services to a build source. Each service links on its own: a
+    /// service that fails to link doesn't stop the others, and its entry in
+    /// `services` says why. Nothing links when the build source would pass
+    /// 150 linked services, or when `deploy` is invalid.
+    ///
+    /// By default, each newly linked service with autodeploy enabled deploys.
+    /// Use `deploy.serviceScope` to deploy none of them (`none`), or to choose
+    /// which of them deploy (`custom`), regardless of their autodeploy
+    /// setting. With `custom`, `deploy.serviceIds` must also be in
+    /// `serviceIds`.
+    ///
+    /// The services that deploy share one build. If the build source has an
+    /// up-to-date build, they deploy it instead of starting a new one.
+    ///
+    ///
+    /// - Remark: HTTP `POST /build-sources/{buildSourceId}/services`.
+    /// - Remark: Generated from `#/paths//build-sources/{buildSourceId}/services/post(link-services-to-build-source)`.
+    public enum LinkServicesToBuildSource {
+        public static let id: Swift.String = "link-services-to-build-source"
+        public struct Input: Sendable, Hashable {
+            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/path`.
+            public struct Path: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/path/buildSourceId`.
+                public var buildSourceId: Swift.String
+                /// Creates a new `Path`.
+                ///
+                /// - Parameters:
+                ///   - buildSourceId:
+                public init(buildSourceId: Swift.String) {
+                    self.buildSourceId = buildSourceId
+                }
+            }
+            public var path: Operations.LinkServicesToBuildSource.Input.Path
+            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/header`.
+            public struct Headers: Sendable, Hashable {
+                public var accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.LinkServicesToBuildSource.AcceptableContentType>]
+                /// Creates a new `Headers`.
+                ///
+                /// - Parameters:
+                ///   - accept:
+                public init(accept: [OpenAPIRuntime.AcceptHeaderContentType<Operations.LinkServicesToBuildSource.AcceptableContentType>] = .defaultValues()) {
+                    self.accept = accept
+                }
+            }
+            public var headers: Operations.LinkServicesToBuildSource.Input.Headers
+            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/requestBody`.
+            @frozen public enum Body: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/requestBody/json`.
+                public struct JsonPayload: Codable, Hashable, Sendable {
+                    /// IDs of the services to link. You must be authorized to update each service.
+                    ///
+                    ///
+                    /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/requestBody/json/serviceIds`.
+                    public var serviceIds: [Swift.String]
+                    /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/requestBody/json/deploy`.
+                    public struct DeployPayload: Codable, Hashable, Sendable {
+                        /// Which linked services the build deploys to:
+                        ///
+                        /// - `autodeploy_only`: every linked service with autodeploy on, including services set to deploy after CI checks pass. Services with autodeploy off do not get a deploy.
+                        /// - `none`: no services. The build runs and deploys nothing.
+                        /// - `custom`: the linked services in `serviceIds`, regardless of their autodeploy setting.
+                        ///
+                        ///
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/requestBody/json/deploy/serviceScope`.
+                        @frozen public enum ServiceScopePayload: String, Codable, Hashable, Sendable, CaseIterable {
+                            case autodeployOnly = "autodeploy_only"
+                            case none = "none"
+                            case custom = "custom"
+                        }
+                        /// Which linked services the build deploys to:
+                        ///
+                        /// - `autodeploy_only`: every linked service with autodeploy on, including services set to deploy after CI checks pass. Services with autodeploy off do not get a deploy.
+                        /// - `none`: no services. The build runs and deploys nothing.
+                        /// - `custom`: the linked services in `serviceIds`, regardless of their autodeploy setting.
+                        ///
+                        ///
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/requestBody/json/deploy/serviceScope`.
+                        public var serviceScope: Operations.LinkServicesToBuildSource.Input.Body.JsonPayload.DeployPayload.ServiceScopePayload
+                        /// IDs of the linked services to deploy to. Required when `serviceScope` is `custom`, and not allowed with the other scopes. You must be authorized to trigger a deploy for each service that you include in this list.
+                        ///
+                        ///
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/requestBody/json/deploy/serviceIds`.
+                        public var serviceIds: [Swift.String]?
+                        /// Creates a new `DeployPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - serviceScope: Which linked services the build deploys to:
+                        ///   - serviceIds: IDs of the linked services to deploy to. Required when `serviceScope` is `custom`, and not allowed with the other scopes. You must be authorized to trigger a deploy for each service that you include in this list.
+                        public init(
+                            serviceScope: Operations.LinkServicesToBuildSource.Input.Body.JsonPayload.DeployPayload.ServiceScopePayload,
+                            serviceIds: [Swift.String]? = nil
+                        ) {
+                            self.serviceScope = serviceScope
+                            self.serviceIds = serviceIds
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case serviceScope
+                            case serviceIds
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/requestBody/json/deploy`.
+                    public var deploy: Operations.LinkServicesToBuildSource.Input.Body.JsonPayload.DeployPayload?
+                    /// Creates a new `JsonPayload`.
+                    ///
+                    /// - Parameters:
+                    ///   - serviceIds: IDs of the services to link. You must be authorized to update each service.
+                    ///   - deploy:
+                    public init(
+                        serviceIds: [Swift.String],
+                        deploy: Operations.LinkServicesToBuildSource.Input.Body.JsonPayload.DeployPayload? = nil
+                    ) {
+                        self.serviceIds = serviceIds
+                        self.deploy = deploy
+                    }
+                    public enum CodingKeys: String, CodingKey {
+                        case serviceIds
+                        case deploy
+                    }
+                }
+                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/requestBody/content/application\/json`.
+                case json(Operations.LinkServicesToBuildSource.Input.Body.JsonPayload)
+            }
+            public var body: Operations.LinkServicesToBuildSource.Input.Body
+            /// Creates a new `Input`.
+            ///
+            /// - Parameters:
+            ///   - path:
+            ///   - headers:
+            ///   - body:
+            public init(
+                path: Operations.LinkServicesToBuildSource.Input.Path,
+                headers: Operations.LinkServicesToBuildSource.Input.Headers = .init(),
+                body: Operations.LinkServicesToBuildSource.Input.Body
+            ) {
+                self.path = path
+                self.headers = headers
+                self.body = body
+            }
+        }
+        @frozen public enum Output: Sendable, Hashable {
+            public struct Ok: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json`.
+                    public struct JsonPayload: Codable, Hashable, Sendable {
+                        /// The build the deploys use, which may be an up-to-date build that was reused. Absent when no deploy started, or the build source is image-based.
+                        ///
+                        ///
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build`.
+                        public struct BuildPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/id`.
+                            public var id: Swift.String
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/buildSourceId`.
+                            public var buildSourceId: Swift.String
+                            /// The Render build run that produced this build. Present when the build source is currently build-based. Mutually exclusive with `image`.
+                            ///
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/buildRun`.
+                            public struct BuildRunPayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/buildRun/id`.
+                                public var id: Swift.String
+                                /// Free text: see Scripts/build-source-quirks.py.
+                                ///
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/buildRun/status`.
+                                public var status: Swift.String?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/buildRun/buildStartedAt`.
+                                public var buildStartedAt: Foundation.Date?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/buildRun/buildFinishedAt`.
+                                public var buildFinishedAt: Foundation.Date?
+                                /// Free text: see Scripts/build-source-quirks.py.
+                                ///
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/buildRun/runtime`.
+                                public var runtime: Swift.String?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/buildRun/commitId`.
+                                public var commitId: Swift.String?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/buildRun/commitUrl`.
+                                public var commitUrl: Swift.String?
+                                /// Creates a new `BuildRunPayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - id:
+                                ///   - status: Free text: see Scripts/build-source-quirks.py.
+                                ///   - buildStartedAt:
+                                ///   - buildFinishedAt:
+                                ///   - runtime: Free text: see Scripts/build-source-quirks.py.
+                                ///   - commitId:
+                                ///   - commitUrl:
+                                public init(
+                                    id: Swift.String,
+                                    status: Swift.String? = nil,
+                                    buildStartedAt: Foundation.Date? = nil,
+                                    buildFinishedAt: Foundation.Date? = nil,
+                                    runtime: Swift.String? = nil,
+                                    commitId: Swift.String? = nil,
+                                    commitUrl: Swift.String? = nil
+                                ) {
+                                    self.id = id
+                                    self.status = status
+                                    self.buildStartedAt = buildStartedAt
+                                    self.buildFinishedAt = buildFinishedAt
+                                    self.runtime = runtime
+                                    self.commitId = commitId
+                                    self.commitUrl = commitUrl
+                                }
+                                public enum CodingKeys: String, CodingKey {
+                                    case id
+                                    case status
+                                    case buildStartedAt
+                                    case buildFinishedAt
+                                    case runtime
+                                    case commitId
+                                    case commitUrl
+                                }
+                            }
+                            /// The Render build run that produced this build. Present when the build source is currently build-based. Mutually exclusive with `image`.
+                            ///
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/buildRun`.
+                            public var buildRun: Operations.LinkServicesToBuildSource.Output.Ok.Body.JsonPayload.BuildPayload.BuildRunPayload?
+                            /// Present when the build source is currently image-based. Mutually exclusive with `buildRun`.
+                            ///
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/image`.
+                            public struct ImagePayload: Codable, Hashable, Sendable {
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/image/imageVersionId`.
+                                public var imageVersionId: Swift.String?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/image/SHA`.
+                                public var sha: Swift.String?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/image/ref`.
+                                public var ref: Swift.String?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/image/imageUrl`.
+                                public var imageUrl: Swift.String?
+                                /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/image/registryCredentialId`.
+                                public var registryCredentialId: Swift.String?
+                                /// Creates a new `ImagePayload`.
+                                ///
+                                /// - Parameters:
+                                ///   - imageVersionId:
+                                ///   - sha:
+                                ///   - ref:
+                                ///   - imageUrl:
+                                ///   - registryCredentialId:
+                                public init(
+                                    imageVersionId: Swift.String? = nil,
+                                    sha: Swift.String? = nil,
+                                    ref: Swift.String? = nil,
+                                    imageUrl: Swift.String? = nil,
+                                    registryCredentialId: Swift.String? = nil
+                                ) {
+                                    self.imageVersionId = imageVersionId
+                                    self.sha = sha
+                                    self.ref = ref
+                                    self.imageUrl = imageUrl
+                                    self.registryCredentialId = registryCredentialId
+                                }
+                                public enum CodingKeys: String, CodingKey {
+                                    case imageVersionId
+                                    case sha = "SHA"
+                                    case ref
+                                    case imageUrl
+                                    case registryCredentialId
+                                }
+                            }
+                            /// Present when the build source is currently image-based. Mutually exclusive with `buildRun`.
+                            ///
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/image`.
+                            public var image: Operations.LinkServicesToBuildSource.Output.Ok.Body.JsonPayload.BuildPayload.ImagePayload?
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/createdAt`.
+                            public var createdAt: Foundation.Date
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/updatedAt`.
+                            public var updatedAt: Foundation.Date
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build/assetsDeletedAt`.
+                            public var assetsDeletedAt: Foundation.Date?
+                            /// Creates a new `BuildPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - id:
+                            ///   - buildSourceId:
+                            ///   - buildRun: The Render build run that produced this build. Present when the build source is currently build-based. Mutually exclusive with `image`.
+                            ///   - image: Present when the build source is currently image-based. Mutually exclusive with `buildRun`.
+                            ///   - createdAt:
+                            ///   - updatedAt:
+                            ///   - assetsDeletedAt:
+                            public init(
+                                id: Swift.String,
+                                buildSourceId: Swift.String,
+                                buildRun: Operations.LinkServicesToBuildSource.Output.Ok.Body.JsonPayload.BuildPayload.BuildRunPayload? = nil,
+                                image: Operations.LinkServicesToBuildSource.Output.Ok.Body.JsonPayload.BuildPayload.ImagePayload? = nil,
+                                createdAt: Foundation.Date,
+                                updatedAt: Foundation.Date,
+                                assetsDeletedAt: Foundation.Date? = nil
+                            ) {
+                                self.id = id
+                                self.buildSourceId = buildSourceId
+                                self.buildRun = buildRun
+                                self.image = image
+                                self.createdAt = createdAt
+                                self.updatedAt = updatedAt
+                                self.assetsDeletedAt = assetsDeletedAt
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case id
+                                case buildSourceId
+                                case buildRun
+                                case image
+                                case createdAt
+                                case updatedAt
+                                case assetsDeletedAt
+                            }
+                        }
+                        /// The build the deploys use, which may be an up-to-date build that was reused. Absent when no deploy started, or the build source is image-based.
+                        ///
+                        ///
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/build`.
+                        public var build: Operations.LinkServicesToBuildSource.Output.Ok.Body.JsonPayload.BuildPayload?
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/ServicesPayload`.
+                        public struct ServicesPayloadPayload: Codable, Hashable, Sendable {
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/ServicesPayload/serviceId`.
+                            public var serviceId: Swift.String
+                            /// Free text: see Scripts/build-source-quirks.py.
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/ServicesPayload/status`.
+                            public var status: Swift.String
+                            /// The deploy the link started. Absent when it started none, or when `status` is `linked_deploy_queued`.
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/ServicesPayload/deployId`.
+                            public var deployId: Swift.String?
+                            /// Why the service did not get a deploy:
+                            ///
+                            /// - `suspended`: the service is suspended.
+                            /// - `deploys_shut_off`: Render has temporarily paused deploys for the service's plan tier.
+                            ///
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/ServicesPayload/deploySkippedReason`.
+                            @frozen public enum DeploySkippedReasonPayload: String, Codable, Hashable, Sendable, CaseIterable {
+                                case suspended = "suspended"
+                                case deploysShutOff = "deploys_shut_off"
+                            }
+                            /// Why the service did not get a deploy:
+                            ///
+                            /// - `suspended`: the service is suspended.
+                            /// - `deploys_shut_off`: Render has temporarily paused deploys for the service's plan tier.
+                            ///
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/ServicesPayload/deploySkippedReason`.
+                            public var deploySkippedReason: Operations.LinkServicesToBuildSource.Output.Ok.Body.JsonPayload.ServicesPayloadPayload.DeploySkippedReasonPayload?
+                            /// Why the service is `not_linked`, or why its deploy didn't start. Absent when `linked` or `linked_deploy_queued`.
+                            ///
+                            /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/ServicesPayload/error`.
+                            public var error: Swift.String?
+                            /// Creates a new `ServicesPayloadPayload`.
+                            ///
+                            /// - Parameters:
+                            ///   - serviceId:
+                            ///   - status: Free text: see Scripts/build-source-quirks.py.
+                            ///   - deployId: The deploy the link started. Absent when it started none, or when `status` is `linked_deploy_queued`.
+                            ///   - deploySkippedReason: Why the service did not get a deploy:
+                            ///   - error: Why the service is `not_linked`, or why its deploy didn't start. Absent when `linked` or `linked_deploy_queued`.
+                            public init(
+                                serviceId: Swift.String,
+                                status: Swift.String,
+                                deployId: Swift.String? = nil,
+                                deploySkippedReason: Operations.LinkServicesToBuildSource.Output.Ok.Body.JsonPayload.ServicesPayloadPayload.DeploySkippedReasonPayload? = nil,
+                                error: Swift.String? = nil
+                            ) {
+                                self.serviceId = serviceId
+                                self.status = status
+                                self.deployId = deployId
+                                self.deploySkippedReason = deploySkippedReason
+                                self.error = error
+                            }
+                            public enum CodingKeys: String, CodingKey {
+                                case serviceId
+                                case status
+                                case deployId
+                                case deploySkippedReason
+                                case error
+                            }
+                        }
+                        /// One entry per requested service, in request order. A repeated ID has one entry.
+                        ///
+                        ///
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/services`.
+                        public typealias ServicesPayload = [Operations.LinkServicesToBuildSource.Output.Ok.Body.JsonPayload.ServicesPayloadPayload]
+                        /// One entry per requested service, in request order. A repeated ID has one entry.
+                        ///
+                        ///
+                        /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/json/services`.
+                        public var services: Operations.LinkServicesToBuildSource.Output.Ok.Body.JsonPayload.ServicesPayload
+                        /// Creates a new `JsonPayload`.
+                        ///
+                        /// - Parameters:
+                        ///   - build: The build the deploys use, which may be an up-to-date build that was reused. Absent when no deploy started, or the build source is image-based.
+                        ///   - services: One entry per requested service, in request order. A repeated ID has one entry.
+                        public init(
+                            build: Operations.LinkServicesToBuildSource.Output.Ok.Body.JsonPayload.BuildPayload? = nil,
+                            services: Operations.LinkServicesToBuildSource.Output.Ok.Body.JsonPayload.ServicesPayload
+                        ) {
+                            self.build = build
+                            self.services = services
+                        }
+                        public enum CodingKeys: String, CodingKey {
+                            case build
+                            case services
+                        }
+                    }
+                    /// - Remark: Generated from `#/paths/build-sources/{buildSourceId}/services/POST/responses/200/content/application\/json`.
+                    case json(Operations.LinkServicesToBuildSource.Output.Ok.Body.JsonPayload)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Operations.LinkServicesToBuildSource.Output.Ok.Body.JsonPayload {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.LinkServicesToBuildSource.Output.Ok.Body
+                /// Creates a new `Ok`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.LinkServicesToBuildSource.Output.Ok.Body) {
+                    self.body = body
+                }
+            }
+            /// OK
+            ///
+            /// - Remark: Generated from `#/paths//build-sources/{buildSourceId}/services/post(link-services-to-build-source)/responses/200`.
+            ///
+            /// HTTP response code: `200 ok`.
+            case ok(Operations.LinkServicesToBuildSource.Output.Ok)
+            /// The associated value of the enum case if `self` is `.ok`.
+            ///
+            /// - Throws: An error if `self` is not `.ok`.
+            /// - SeeAlso: `.ok`.
+            public var ok: Operations.LinkServicesToBuildSource.Output.Ok {
+                get throws {
+                    switch self {
+                    case let .ok(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "ok",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// The request could not be understood by the server.
+            ///
+            /// - Remark: Generated from `#/paths//build-sources/{buildSourceId}/services/post(link-services-to-build-source)/responses/400`.
+            ///
+            /// HTTP response code: `400 badRequest`.
+            case badRequest(Components.Responses._400BadRequest)
+            /// The associated value of the enum case if `self` is `.badRequest`.
+            ///
+            /// - Throws: An error if `self` is not `.badRequest`.
+            /// - SeeAlso: `.badRequest`.
+            public var badRequest: Components.Responses._400BadRequest {
+                get throws {
+                    switch self {
+                    case let .badRequest(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "badRequest",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Authorization information is missing or invalid.
+            ///
+            /// - Remark: Generated from `#/paths//build-sources/{buildSourceId}/services/post(link-services-to-build-source)/responses/401`.
+            ///
+            /// HTTP response code: `401 unauthorized`.
+            case unauthorized(Components.Responses._401Unauthorized)
+            /// The associated value of the enum case if `self` is `.unauthorized`.
+            ///
+            /// - Throws: An error if `self` is not `.unauthorized`.
+            /// - SeeAlso: `.unauthorized`.
+            public var unauthorized: Components.Responses._401Unauthorized {
+                get throws {
+                    switch self {
+                    case let .unauthorized(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "unauthorized",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// You do not have permissions for the requested resource. If a scoped API token does not satisfy the endpoint's minimum scope requirements, the response has code insufficient_token_scope and its message lists all minimum required scopes. Broader scopes that include their permissions also satisfy the requirements. Passing this check does not guarantee access to the requested resource or to conditional operations.
+            ///
+            /// - Remark: Generated from `#/paths//build-sources/{buildSourceId}/services/post(link-services-to-build-source)/responses/403`.
+            ///
+            /// HTTP response code: `403 forbidden`.
+            case forbidden(Components.Responses._403Forbidden)
+            /// The associated value of the enum case if `self` is `.forbidden`.
+            ///
+            /// - Throws: An error if `self` is not `.forbidden`.
+            /// - SeeAlso: `.forbidden`.
+            public var forbidden: Components.Responses._403Forbidden {
+                get throws {
+                    switch self {
+                    case let .forbidden(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "forbidden",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Unable to find the requested resource.
+            ///
+            /// - Remark: Generated from `#/paths//build-sources/{buildSourceId}/services/post(link-services-to-build-source)/responses/404`.
+            ///
+            /// HTTP response code: `404 notFound`.
+            case notFound(Components.Responses._404NotFound)
+            /// The associated value of the enum case if `self` is `.notFound`.
+            ///
+            /// - Throws: An error if `self` is not `.notFound`.
+            /// - SeeAlso: `.notFound`.
+            public var notFound: Components.Responses._404NotFound {
+                get throws {
+                    switch self {
+                    case let .notFound(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "notFound",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Rate limit has been surpassed.
+            ///
+            /// Rate-limited endpoints also return `RateLimit-Limit`, `RateLimit-Remaining`, and `RateLimit-Reset` on successful responses so clients can track their remaining quota.
+            ///
+            ///
+            /// - Remark: Generated from `#/paths//build-sources/{buildSourceId}/services/post(link-services-to-build-source)/responses/429`.
+            ///
+            /// HTTP response code: `429 tooManyRequests`.
+            case tooManyRequests(Components.Responses._429RateLimit)
+            /// The associated value of the enum case if `self` is `.tooManyRequests`.
+            ///
+            /// - Throws: An error if `self` is not `.tooManyRequests`.
+            /// - SeeAlso: `.tooManyRequests`.
+            public var tooManyRequests: Components.Responses._429RateLimit {
+                get throws {
+                    switch self {
+                    case let .tooManyRequests(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "tooManyRequests",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// An unexpected server error has occurred.
+            ///
+            /// - Remark: Generated from `#/paths//build-sources/{buildSourceId}/services/post(link-services-to-build-source)/responses/500`.
+            ///
+            /// HTTP response code: `500 internalServerError`.
+            case internalServerError(Components.Responses._500InternalServerError)
+            /// The associated value of the enum case if `self` is `.internalServerError`.
+            ///
+            /// - Throws: An error if `self` is not `.internalServerError`.
+            /// - SeeAlso: `.internalServerError`.
+            public var internalServerError: Components.Responses._500InternalServerError {
+                get throws {
+                    switch self {
+                    case let .internalServerError(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "internalServerError",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Server currently unavailable.
+            ///
+            /// - Remark: Generated from `#/paths//build-sources/{buildSourceId}/services/post(link-services-to-build-source)/responses/503`.
+            ///
+            /// HTTP response code: `503 serviceUnavailable`.
+            case serviceUnavailable(Components.Responses._503ServiceUnavailable)
+            /// The associated value of the enum case if `self` is `.serviceUnavailable`.
+            ///
+            /// - Throws: An error if `self` is not `.serviceUnavailable`.
+            /// - SeeAlso: `.serviceUnavailable`.
+            public var serviceUnavailable: Components.Responses._503ServiceUnavailable {
+                get throws {
+                    switch self {
+                    case let .serviceUnavailable(response):
+                        return response
+                    default:
+                        try throwUnexpectedResponseStatus(
+                            expectedStatus: "serviceUnavailable",
+                            response: self
+                        )
+                    }
+                }
+            }
+            /// Undocumented response.
+            ///
+            /// A response with a code that is not documented in the OpenAPI document.
+            case undocumented(statusCode: Swift.Int, OpenAPIRuntime.UndocumentedPayload)
+        }
+        @frozen public enum AcceptableContentType: AcceptableProtocol {
+            case json
+            case other(Swift.String)
+            public init?(rawValue: Swift.String) {
+                switch rawValue.lowercased() {
+                case "application/json":
+                    self = .json
+                default:
+                    self = .other(rawValue)
+                }
+            }
+            public var rawValue: Swift.String {
+                switch self {
+                case let .other(string):
+                    return string
+                case .json:
+                    return "application/json"
+                }
+            }
+            public static var allCases: [Self] {
+                [
+                    .json
+                ]
+            }
+        }
+    }
     /// Retrieve a build
     ///
     /// Retrieve a build of a build source, including its status.
@@ -89306,6 +92527,7 @@ public enum Operations {
                         case edgeCachePurged = "edge_cache_purged"
                         case autoDeployDisabled = "auto_deploy_disabled"
                         case autoDeployEnabled = "auto_deploy_enabled"
+                        case workflowVersionEnded = "workflow_version_ended"
                         case postgresAvailable = "postgres_available"
                         case postgresBackupCompleted = "postgres_backup_completed"
                         case postgresBackupFailed = "postgres_backup_failed"
@@ -90050,6 +93272,7 @@ public enum Operations {
                         case edgeCachePurged = "edge_cache_purged"
                         case autoDeployDisabled = "auto_deploy_disabled"
                         case autoDeployEnabled = "auto_deploy_enabled"
+                        case workflowVersionEnded = "workflow_version_ended"
                         case postgresAvailable = "postgres_available"
                         case postgresBackupCompleted = "postgres_backup_completed"
                         case postgresBackupFailed = "postgres_backup_failed"
@@ -94792,6 +98015,9 @@ public enum Operations {
     ///
     /// List task runs that match the provided filters. If no filters are provided, all task runs accessible by the authenticated user are returned.
     ///
+    /// `project` and `environment` return task runs from the workflows in that project or environment. Other filters narrow the result further: a `workflowId` outside the project is rejected, and a `workflowId` or `taskSlug` that names a workflow outside the environment matches nothing.
+    ///
+    ///
     /// - Remark: HTTP `GET /task-runs`.
     /// - Remark: Generated from `#/paths//task-runs/get(listTaskRuns)`.
     public enum ListTaskRuns {
@@ -94827,6 +98053,18 @@ public enum Operations {
                 ///
                 /// - Remark: Generated from `#/paths/task-runs/GET/query/workflowId`.
                 public var workflowId: [Swift.String]?
+                /// The ID of a project. Returns only task runs from workflows in this project.
+                ///
+                /// - Remark: Generated from `#/paths/task-runs/GET/query/project`.
+                public var project: Swift.String?
+                /// The ID of an environment. Returns only task runs from workflows in this environment.
+                ///
+                /// - Remark: Generated from `#/paths/task-runs/GET/query/environment`.
+                public var environment: Swift.String?
+                /// The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
+                ///
+                /// - Remark: Generated from `#/paths/task-runs/GET/query/region`.
+                public var region: Swift.String?
                 /// Creates a new `Query`.
                 ///
                 /// - Parameters:
@@ -94837,6 +98075,9 @@ public enum Operations {
                 ///   - ownerId: The ID of the workspaces to return resources for
                 ///   - workflowVersionId: An array of workflow version IDs
                 ///   - workflowId: An array of workflow IDs
+                ///   - project: The ID of a project. Returns only task runs from workflows in this project.
+                ///   - environment: The ID of an environment. Returns only task runs from workflows in this environment.
+                ///   - region: The region to query when querying by `project` or `environment`. Required when the project's or environment's resources are in more than one region
                 public init(
                     cursor: Components.Parameters.CursorParam? = nil,
                     limit: Components.Parameters.LimitParam? = nil,
@@ -94844,7 +98085,10 @@ public enum Operations {
                     rootTaskRunId: [Swift.String]? = nil,
                     ownerId: Components.Parameters.OwnerIdParam? = nil,
                     workflowVersionId: [Swift.String]? = nil,
-                    workflowId: [Swift.String]? = nil
+                    workflowId: [Swift.String]? = nil,
+                    project: Swift.String? = nil,
+                    environment: Swift.String? = nil,
+                    region: Swift.String? = nil
                 ) {
                     self.cursor = cursor
                     self.limit = limit
@@ -94853,6 +98097,9 @@ public enum Operations {
                     self.ownerId = ownerId
                     self.workflowVersionId = workflowVersionId
                     self.workflowId = workflowId
+                    self.project = project
+                    self.environment = environment
+                    self.region = region
                 }
             }
             public var query: Operations.ListTaskRuns.Input.Query
@@ -94933,17 +98180,52 @@ public enum Operations {
                     }
                 }
             }
-            /// The request could not be understood by the server.
+            public struct BadRequest: Sendable, Hashable {
+                /// - Remark: Generated from `#/paths/task-runs/GET/responses/400/content`.
+                @frozen public enum Body: Sendable, Hashable {
+                    /// - Remark: Generated from `#/paths/task-runs/GET/responses/400/content/application\/json`.
+                    case json(Components.Schemas._Error)
+                    /// The associated value of the enum case if `self` is `.json`.
+                    ///
+                    /// - Throws: An error if `self` is not `.json`.
+                    /// - SeeAlso: `.json`.
+                    public var json: Components.Schemas._Error {
+                        get throws {
+                            switch self {
+                            case let .json(body):
+                                return body
+                            }
+                        }
+                    }
+                }
+                /// Received HTTP response body
+                public var body: Operations.ListTaskRuns.Output.BadRequest.Body
+                /// Creates a new `BadRequest`.
+                ///
+                /// - Parameters:
+                ///   - body: Received HTTP response body
+                public init(body: Operations.ListTaskRuns.Output.BadRequest.Body) {
+                    self.body = body
+                }
+            }
+            /// Bad request. The error body's optional `code` field identifies
+            /// specific failures that clients can handle machine-readably.
+            ///
+            /// Error codes:
+            /// - `multiple_regions`: the workflows in the project or environment
+            ///   span more than one region. Pass `region` to list task runs from
+            ///   one region.
+            ///
             ///
             /// - Remark: Generated from `#/paths//task-runs/get(listTaskRuns)/responses/400`.
             ///
             /// HTTP response code: `400 badRequest`.
-            case badRequest(Components.Responses._400BadRequest)
+            case badRequest(Operations.ListTaskRuns.Output.BadRequest)
             /// The associated value of the enum case if `self` is `.badRequest`.
             ///
             /// - Throws: An error if `self` is not `.badRequest`.
             /// - SeeAlso: `.badRequest`.
-            public var badRequest: Components.Responses._400BadRequest {
+            public var badRequest: Operations.ListTaskRuns.Output.BadRequest {
                 get throws {
                     switch self {
                     case let .badRequest(response):
@@ -101986,6 +105268,7 @@ public enum Operations {
             /// - `sandbox_group_limit_reached`: The workspace has no default sandbox group and has reached its sandbox group limit.
             /// - `invalid_sandbox_plan`: The plan is not supported. The error message lists accepted plans.
             /// - `invalid_timeout_seconds`: A nonzero `timeoutSeconds` is outside the range of 60 to the workspace's maximum, which defaults to 2592000 (30 days).
+            /// - `invalid_idle_timeout_seconds`: A nonzero `idleTimeoutSeconds` is outside the range of 60 to 86400 (24 hours).
             ///
             ///
             /// - Remark: Generated from `#/paths//sandboxes/post(create-sandbox)/responses/400`.
@@ -102142,6 +105425,7 @@ public enum Operations {
             ///
             /// - `snapshot_not_available`: The snapshot is not `available`. This also applies to snapshots selected by name.
             /// - `snapshot_plan_mismatch`: A runtime snapshot requires a different compute plan. This also applies to snapshots selected by name.
+            /// - `snapshot_mount_mismatch`: The request leaves out a shared filesystem that a runtime snapshot's source mounted, or mounts it at a different path. The message names each one. This also applies to snapshots selected by name.
             /// - `sandbox_group_suspended`: The sandbox group is suspended.
             /// - `build_not_succeeded`: The specified build has not succeeded, or no build with the specified name has succeeded.
             ///
@@ -113481,6 +116765,7 @@ public enum Operations {
     /// Create a connect token for a sandbox run
     ///
     /// Create a short-lived connect token for a command run in this sandbox. Send the command to the URL in the response, using the token as the bearer token. The token authorizes only the requested operation.
+    /// A `session` opens a WebSocket at `uri`, using the `wss` scheme, with the `render.sandbox-exec.v1` subprotocol. While the connection is open, the caller can write to the command's stdin, close stdin, and send it signals. If the connection closes, the command keeps running, as other runs do: its later output is dropped and its stdin closes immediately. Send it a signal before closing, or stop the execution, to end it. A sandbox that started before sessions were available answers the upgrade with 501; recreate it to use sessions.
     ///
     ///
     /// - Remark: HTTP `POST /sandboxes/{sandboxId}/runs/{operation}/token`.
@@ -113498,8 +116783,10 @@ public enum Operations {
                 @frozen public enum OperationPayload: String, Codable, Hashable, Sendable, CaseIterable {
                     case sync = "sync"
                     case stream = "stream"
+                    case session = "session"
                 }
-                /// The command run operation to authorize. Use `sync` for a buffered response or `stream` for server-sent events.
+                /// The command run operation to authorize. Use `sync` for a buffered response, `stream` for server-sent events, or `session` for a WebSocket that also carries the command's stdin.
+                ///
                 ///
                 /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/runs/{operation}/token/POST/path/operation`.
                 public var operation: Operations.ConnectSandboxRun.Input.Path.OperationPayload
@@ -113507,7 +116794,7 @@ public enum Operations {
                 ///
                 /// - Parameters:
                 ///   - sandboxId: The ID of the sandbox.
-                ///   - operation: The command run operation to authorize. Use `sync` for a buffered response or `stream` for server-sent events.
+                ///   - operation: The command run operation to authorize. Use `sync` for a buffered response, `stream` for server-sent events, or `session` for a WebSocket that also carries the command's stdin.
                 public init(
                     sandboxId: Swift.String,
                     operation: Operations.ConnectSandboxRun.Input.Path.OperationPayload
@@ -113581,7 +116868,7 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/runs/{operation}/token/POST/responses/201/content/json/uri`.
                         public var uri: Swift.String
-                        /// The HTTP method to use when sending the request to `uri`.
+                        /// The HTTP method to use when sending the request to `uri`. A `session` is a WebSocket upgrade, so it is `GET`.
                         ///
                         /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/runs/{operation}/token/POST/responses/201/content/json/method`.
                         public var method: Swift.String
@@ -113595,7 +116882,7 @@ public enum Operations {
                         ///   - executionId: The ID of the sandbox execution.
                         ///   - token: A short-lived bearer token that authorizes only the requested operation on this sandbox.
                         ///   - uri: The URL to send the authorized command run or file transfer request to.
-                        ///   - method: The HTTP method to use when sending the request to `uri`.
+                        ///   - method: The HTTP method to use when sending the request to `uri`. A `session` is a WebSocket upgrade, so it is `GET`.
                         ///   - expiresAt: The timestamp when the token expires, in ISO 8601 format. Start the authorized operation before this time.
                         public init(
                             executionId: Swift.String,
@@ -114005,7 +117292,7 @@ public enum Operations {
                         ///
                         /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/files/{operation}/token/POST/responses/201/content/json/uri`.
                         public var uri: Swift.String
-                        /// The HTTP method to use when sending the request to `uri`.
+                        /// The HTTP method to use when sending the request to `uri`. A `session` is a WebSocket upgrade, so it is `GET`.
                         ///
                         /// - Remark: Generated from `#/paths/sandboxes/{sandboxId}/files/{operation}/token/POST/responses/201/content/json/method`.
                         public var method: Swift.String
@@ -114019,7 +117306,7 @@ public enum Operations {
                         ///   - executionId: The ID of the sandbox execution.
                         ///   - token: A short-lived bearer token that authorizes only the requested operation on this sandbox.
                         ///   - uri: The URL to send the authorized command run or file transfer request to.
-                        ///   - method: The HTTP method to use when sending the request to `uri`.
+                        ///   - method: The HTTP method to use when sending the request to `uri`. A `session` is a WebSocket upgrade, so it is `GET`.
                         ///   - expiresAt: The timestamp when the token expires, in ISO 8601 format. Start the authorized operation before this time.
                         public init(
                             executionId: Swift.String,
