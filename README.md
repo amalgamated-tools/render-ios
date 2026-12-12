@@ -160,7 +160,8 @@ client with a fixed base URL and a three-middleware stack — order matters, and
 Other pieces that earn their place:
 
 - **`Keychain` / `KeychainAPIKeyProvider`** — credentials are the only secret, stored as generic
-  passwords with `kSecAttrAccessibleAfterFirstUnlock`. Everything non-secret (selected workspace,
+  passwords with `kSecAttrAccessibleAfterFirstUnlock`. The package takes the Keychain service name
+  from the caller; the app's is `Keychain.app` in `App/Auth/Keychain+App.swift`. Everything non-secret (selected workspace,
   selected project) lives in `UserDefaults`.
 - **`OAuth/`** — Render's RFC 8628 device-authorization flow, the same one `render login` uses:
   request a grant, show the user code, poll until the browser approval lands.
@@ -255,8 +256,8 @@ the layer that earns its keep is the store that maps results into domain types.
 ## Working with the spec
 
 Render publishes its OpenAPI spec unversioned and warns that it changes without notice. Six of its
-properties actively break or degrade naive code generation, and `Scripts/generate-api.sh` works
-around all six before the generator ever sees the file:
+properties actively break or degrade naive code generation, and `Packages/RenderAPI/Scripts/generate-api.sh`
+works around all six before the generator ever sees the file:
 
 > The complete inventory of spec-vs-reality mismatches — every relaxed field, wrong status code,
 > undocumented response shape, and behavioural surprise, with what each one broke — is in
@@ -350,6 +351,7 @@ App/                      app target (Xcode 26 synchronized folders)
 AppTests/                 store tests, transport stubbed
 Packages/RenderAPI/       the only dependency surface
   openapi.json            vendored + pinned, post-flatten
+  Scripts/                generate-api.sh and the spec patches it runs
   Sources/RenderAPI/
     Generated/            committed generator output
     RenderClient.swift    façade: base URL + middleware stack
@@ -363,7 +365,7 @@ Packages/RenderAPI/       the only dependency surface
   Sources/RenderAPITestSupport/   StubTransport and friends, shared by both suites
   Tests/RenderAPITests/
 Resources/Info.plist      UILaunchScreen only — merged into the generated Info.plist
-Scripts/                  generation pipeline, smoke test, simulator driver, recorders, icon builder
+Scripts/                  smoke test, simulator driver, recorders, icon builder
 docs/api-accommodations.md   every spec-vs-reality mismatch found so far
 docs/screenshots/
 Makefile

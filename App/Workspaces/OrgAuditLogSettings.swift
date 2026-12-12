@@ -22,7 +22,7 @@ final class OrgAuditLogSettings {
     private let makeClient: @Sendable (String) -> RenderClient
 
     init(
-        store: any OrgAuditLogCredentialStoring = KeychainOrgAuditLogCredentialStore(),
+        store: any OrgAuditLogCredentialStoring = KeychainOrgAuditLogCredentialStore(keychain: .app),
         makeClient: @escaping @Sendable (String) -> RenderClient = {
             RenderClient(apiKeyProvider: StaticAPIKeyProvider($0))
         }

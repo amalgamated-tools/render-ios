@@ -71,8 +71,8 @@ final class AuthStore {
     init(
         makeClient: @escaping @Sendable (any APIKeyProvider) -> RenderClient = { RenderClient(apiKeyProvider: $0) },
         oauthClient: RenderOAuthClient = OAuthEnvironment.makeClient(),
-        apiKeyStore: any APIKeyStoring = KeychainAPIKeyStore(),
-        tokenStore: any OAuthTokenStoring = KeychainOAuthTokenStore(),
+        apiKeyStore: any APIKeyStoring = KeychainAPIKeyStore(keychain: .app),
+        tokenStore: any OAuthTokenStoring = KeychainOAuthTokenStore(keychain: .app),
         shared: SharedCredentials? = nil,
         onSessionEnded: @escaping @MainActor () -> Void = {}
     ) {

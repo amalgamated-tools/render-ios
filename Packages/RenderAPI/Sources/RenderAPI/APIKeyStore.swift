@@ -11,13 +11,17 @@ public protocol APIKeyStoring: Sendable {
 
 /// The production store, backed by the same Keychain item `KeychainAPIKeyProvider` reads.
 public struct KeychainAPIKeyStore: APIKeyStoring {
-    public init() {}
+    private let keychain: Keychain
+
+    public init(keychain: Keychain) {
+        self.keychain = keychain
+    }
 
     public func read() throws -> String? {
-        try Keychain.readAPIKey()
+        try keychain.readAPIKey()
     }
 
     public func write(_ key: String?) throws {
-        try Keychain.saveAPIKey(key)
+        try keychain.saveAPIKey(key)
     }
 }

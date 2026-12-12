@@ -25,8 +25,8 @@ final class SharedCredentials {
         rejectionRelay = relay
         provider = OAuthCredentialProvider(
             oauthClient: OAuthEnvironment.makeClient(),
-            tokenStore: KeychainOAuthTokenStore(),
-            legacyAPIKey: { (try? KeychainAPIKeyStore().read()) ?? nil },
+            tokenStore: KeychainOAuthTokenStore(keychain: .app),
+            legacyAPIKey: { (try? KeychainAPIKeyStore(keychain: .app).read()) ?? nil },
             onTerminalRejection: { relay.fire() }
         )
     }
@@ -40,8 +40,8 @@ final class SharedCredentials {
     /// from the Keychain without a network round trip — both items are stored
     /// `kSecAttrAccessibleAfterFirstUnlock`, so this works while the device is locked.
     var hasStoredCredential: Bool {
-        ((try? KeychainAPIKeyStore().read()) ?? nil) != nil
-            || ((try? KeychainOAuthTokenStore().read()) ?? nil) != nil
+        ((try? KeychainAPIKeyStore(keychain: .app).read()) ?? nil) != nil
+            || ((try? KeychainOAuthTokenStore(keychain: .app).read()) ?? nil) != nil
     }
 }
 

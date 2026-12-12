@@ -7,12 +7,16 @@ import Foundation
 /// effect on the next call without rebuilding ``RenderClient`` — see the contract documented on
 /// `APIKeyProvider` in `AuthMiddleware.swift`.
 public struct KeychainAPIKeyProvider: APIKeyProvider {
-    public init() {}
+    private let keychain: Keychain
+
+    public init(keychain: Keychain) {
+        self.keychain = keychain
+    }
 
     public func apiKey() async -> String? {
         // A Keychain read failure is treated the same as "no key": the request then fails as
         // `.unauthorized` in AuthMiddleware, which routes the user back to onboarding — the correct
         // recovery either way.
-        (try? Keychain.readAPIKey()) ?? nil
+        (try? keychain.readAPIKey()) ?? nil
     }
 }
