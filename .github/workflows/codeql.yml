@@ -26,7 +26,7 @@ jobs:
             build-mode: none
           - language: go
             os: ubuntu-latest
-            build-mode: none
+            build-mode: autobuild
           - language: python
             os: ubuntu-latest
             build-mode: none

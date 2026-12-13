@@ -286,7 +286,7 @@ final class StreamsStore {
             }
             let names = await ResourceNames.lookUp(Set(overrides.map(\.resourceID)), client: client)
             let named = overrides
-                .map { override in
+                .map { override -> ResourceLogOverride in
                     var override = override
                     override.resourceName = names[override.resourceID] ?? nil
                     return override
