@@ -226,6 +226,21 @@ struct WorkflowDetailStoreTests {
         #expect(transport.requests.contains { $0.path?.hasPrefix("/tasks") == true && $0.path?.contains("workflowId=wfl-1") == true })
     }
 
+    @Test("null versions and tasks lists load as empty, not as an error")
+    func nullListsAreEmpty() async throws {
+        let (client, _) = RenderClient.routed { path in
+            if path.contains("/workflowversions") || path.contains("/tasks") { return (200, "null") }
+            return WorkflowJSON.route(for: path)
+        }
+        let store = WorkflowDetailStore(client: client, workflow: try await workflow(defaultVersionID: "wfv-2"))
+
+        await store.load()
+
+        #expect(store.errorMessage == nil && store.hasLoaded)
+        #expect(store.versions.isEmpty)
+        #expect(store.tasks.isEmpty)
+    }
+
     @Test("one failing list fails the load and keeps what was shown")
     func failureKeepsDetail() async throws {
         let fail = LockedFlag()

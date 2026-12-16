@@ -437,3 +437,37 @@ struct ServiceDetailStoreTests {
         #expect(store.activeCronRun == nil && store.lastCronRun == nil)
     }
 }
+
+/// Cache purge: the spec documents 200, older specs documented 202, and any 2xx means Render
+/// accepted the purge.
+@MainActor
+@Suite("ServiceDetailStore cache purge")
+struct ServiceDetailStorePurgeTests {
+    private func purge(answering status: Int) async -> ServiceDetailStore.ActionResult? {
+        let service = Fixtures.serviceJSON(type: "web_service", details: Fixtures.serviceDetailsJSON(for: "web_service"))
+        let (client, _) = RenderClient.routed { path in
+            if path.contains("/cache/purge") { return (status, status == 200 ? "{}" : #"{"message":"nope"}"#) }
+            if path.contains("/deploys") { return (200, Fixtures.deploysPage([(id: "dep-1", status: "live")])) }
+            if path.contains("/custom-domains") { return (200, "[]") }
+            return (200, service)
+        }
+        let store = ServiceDetailStore(client: client, serviceID: "srv-1", pollInterval: .seconds(3600))
+        await store.load()
+        defer { store.stopPolling() }
+        await store.perform(.purgeCache)
+        return store.actionResult
+    }
+
+    @Test("a purge answered with 200 or 202 succeeds", arguments: [200, 202])
+    func successfulStatuses(status: Int) async {
+        let result = await purge(answering: status)
+        #expect(result?.isFailure == false)
+        #expect(result?.message == "Cache purge requested.")
+    }
+
+    @Test("a purge answered with 404 fails")
+    func notFoundFails() async {
+        let result = await purge(answering: 404)
+        #expect(result?.isFailure == true)
+    }
+}

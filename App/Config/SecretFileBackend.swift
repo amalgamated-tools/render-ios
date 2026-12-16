@@ -59,8 +59,8 @@ extension SecretFileBackend {
                 )
                 switch output {
                 case .ok:
-                    // The spec now documents the 200, but the body is still env-var-shaped. See the
-                    // type's note.
+                    // The documented success. Its body is ignored: the screen shows what was sent.
+                    // See the type's note.
                     break
                 case .undocumented(let statusCode, _) where (200..<300).contains(statusCode):
                     break
