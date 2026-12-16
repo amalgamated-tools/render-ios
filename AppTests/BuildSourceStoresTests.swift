@@ -407,6 +407,121 @@ struct BuildSourceStoresTests {
         #expect(git.branch == "release")
     }
 
+    // MARK: - Creating
+
+    /// A create's `201` body, as the live API answered on 2026-12-16 (IDs changed).
+    private nonisolated static let createdJSON = #"{"id":"bs-new","name":"api","ownerId":"tea-1","git":{"repoUrl":"https://github.com/acme/app","branch":"main","runtime":"node","region":"oregon"},"createdAt":"2026-12-16T00:00:00Z","updatedAt":"2026-12-16T00:00:00Z","serviceLinks":[]}"#
+
+    @Test("a draft needs a unique name and a repo or image")
+    func draftProblems() {
+        var draft = BuildSourceDraft()
+        #expect(draft.problem(existingNames: []) != nil)
+        draft.name = " Web "
+        #expect(draft.problem(existingNames: []) == "A build source needs a repository.")
+        draft.repo = "https://github.com/acme/app"
+        #expect(draft.problem(existingNames: ["web"])?.contains("already exists") == true)
+        #expect(draft.problem(existingNames: ["api"]) == nil)
+        draft.kind = .image
+        #expect(draft.problem(existingNames: []) == "A build source needs an image URL.")
+        draft.imageURL = "docker.io/library/nginx:1"
+        #expect(draft.problem(existingNames: []) == nil)
+    }
+
+    @Test("a git draft sends trimmed fields, leaves blanks out, and sends Docker fields only for Docker")
+    func draftGitBody() throws {
+        var draft = BuildSourceDraft()
+        draft.name = " api "
+        draft.repo = " https://github.com/acme/app "
+        draft.branch = "  "
+        draft.rootDir = "services/api"
+        draft.buildCommand = "npm ci"
+        draft.dockerfilePath = "./Dockerfile.api"
+        draft.watchedPaths = "services/api/**\n\n"
+        draft.region = .frankfurt
+
+        let git = try #require(draft.requestBody(ownerID: "tea-1").git)
+        #expect(draft.requestBody(ownerID: "tea-1").name == "api")
+        #expect(draft.requestBody(ownerID: "tea-1").image == nil)
+        #expect(git.repoUrl == "https://github.com/acme/app")
+        #expect(git.branch == nil)
+        #expect(git.rootDir == "services/api")
+        #expect(git.buildCommand == "npm ci")
+        #expect(git.dockerfilePath == nil)
+        #expect(git.region == .frankfurt)
+        #expect(git.buildFilter?.paths == ["services/api/**"])
+        #expect(git.buildFilter?.ignoredPaths == [])
+
+        draft.runtime = .docker
+        let docker = try #require(draft.requestBody(ownerID: "tea-1").git)
+        #expect(docker.buildCommand == nil)
+        #expect(docker.dockerfilePath == "./Dockerfile.api")
+        #expect(docker.dockerContext == nil)
+    }
+
+    @Test("an image draft sends the image and its credential, and no git")
+    func draftImageBody() throws {
+        var draft = BuildSourceDraft()
+        draft.name = "edge"
+        draft.repo = "https://github.com/acme/app"
+        draft.kind = .image
+        draft.imageURL = "ghcr.io/acme/edge:1"
+        draft.registryCredentialID = "rgc-1"
+
+        let body = draft.requestBody(ownerID: "tea-1")
+        #expect(body.git == nil)
+        let image = try #require(body.image)
+        #expect(image.imageUrl == "ghcr.io/acme/edge:1")
+        #expect(image.ownerId == "tea-1")
+        #expect(image.registryCredentialId == "rgc-1")
+    }
+
+    @Test("creating POSTs the draft, shows the new source at once, and returns its ID")
+    func create() async throws {
+        let reloadFails = LockedFlag()
+        let (client, sent) = recordingClient { method, _ in
+            if method == .post { return (201, Self.createdJSON) }
+            return reloadFails.value ? (500, #"{"message":"boom"}"#) : (200, "[]")
+        }
+        let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+        await store.load()
+        reloadFails.value = true
+        var draft = BuildSourceDraft()
+        draft.name = "api"
+        draft.repo = "https://github.com/acme/app"
+
+        let result = await store.create(draft)
+
+        #expect(result == .success("bs-new"))
+        let post = try #require(sent.all.first { $0.method == .post })
+        #expect(post.path == "/build-sources")
+        let json = try Self.json(post.body)
+        #expect(json["ownerId"] as? String == "tea-1")
+        #expect((json["git"] as? [String: Any])?["runtime"] as? String == "node")
+        #expect(store.source(id: "bs-new")?.name == "api")
+        #expect(!store.isWriting)
+    }
+
+    @Test("a refused create explains a taken name or an unreachable repo, and keeps the list")
+    func createFailures() async {
+        let notFound = LockedFlag()
+        let (client, _) = recordingClient { method, _ in
+            method == .post ? (notFound.value ? 404 : 409, #"{"message":"nope"}"#) : (200, "[]")
+        }
+        let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+        var draft = BuildSourceDraft()
+        draft.name = "api"
+        draft.repo = "https://github.com/acme/private"
+
+        guard case .failure(let taken) = await store.create(draft) else { Issue.record("expected a failure"); return }
+        #expect(taken.message.contains("already exists"))
+        #expect(!taken.isCreated)
+
+        notFound.value = true
+        guard case .failure(let missing) = await store.create(draft) else { Issue.record("expected a failure"); return }
+        #expect(missing.message.contains("can't reach that repository"))
+        #expect(store.sources.isEmpty)
+    }
+
     // MARK: - Deleting
 
     @Test("deleting removes the build source; one already gone counts as deleted")

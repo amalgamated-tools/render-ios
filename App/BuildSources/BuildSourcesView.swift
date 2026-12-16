@@ -4,6 +4,9 @@ import SwiftUI
 /// The workspace's build sources, pushed from the workspace screen.
 struct BuildSourcesView: View {
     @State private var store: BuildSourcesStore
+    @State private var isCreating = false
+    /// The source just created, opened once the sheet closes.
+    @State private var createdID: String?
     private let client: RenderClient
 
     init(client: RenderClient, ownerID: String) {
@@ -26,7 +29,7 @@ struct BuildSourcesView: View {
                     ContentUnavailableView(
                         "No Build Sources",
                         systemImage: "shippingbox",
-                        description: Text("Build sources let several services deploy from one build. Ones you create on Render appear here.")
+                        description: Text("Build sources let several services deploy from one build. Tap + to create one.")
                     )
                 }
                 ForEach(store.sources) { source in
@@ -44,6 +47,18 @@ struct BuildSourcesView: View {
         }
         .navigationTitle("Build Sources")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("New Build Source", systemImage: "plus") { isCreating = true }
+                    .accessibilityIdentifier("newBuildSourceButton")
+            }
+        }
+        .sheet(isPresented: $isCreating) {
+            NewBuildSourceSheet(client: client, store: store) { createdID = $0 }
+        }
+        .navigationDestination(item: $createdID) { id in
+            BuildSourceDetailView(store: store, client: client, buildSourceID: id)
+        }
         .task { await store.load() }
         .refreshable { await store.load() }
     }
