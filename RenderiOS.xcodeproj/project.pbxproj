@@ -642,7 +642,7 @@
 			repositoryURL = "https://github.com/amalgamated-tools/render-swift";
 			requirement = {
 				kind = upToNextMinorVersion;
-				minimumVersion = 0.1.0;
+				minimumVersion = 0.2.0;
 			};
 		};
 		A000000000000000000000F1 /* XCRemoteSwiftPackageReference "swift-openapi-runtime" */ = {

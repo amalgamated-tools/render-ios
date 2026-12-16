@@ -8,9 +8,8 @@ import Testing
 @MainActor
 @Suite("HeaderRulesStore")
 struct HeaderRulesStoreTests {
-    @Test("a created rule is read out of the plural key the spec wraps it in")
-    func readsHeadersKey() async {
-        // The 201 body is `{"headers": header}` — one header, plural key, optional field.
+    @Test("a created rule is read from the bare header Render answers with")
+    func readsCreatedHeader() async {
         let (client, _) = RenderClient.routed { _ in
             (201, Fixtures.headerCreated(id: "hdr-1", path: "/*", name: "X-Frame-Options", value: "DENY"))
         }
@@ -21,26 +20,6 @@ struct HeaderRulesStoreTests {
         #expect(added)
         #expect(store.rules.map(\.name) == ["X-Frame-Options"])
         #expect(store.rules.first?.id == "hdr-1")
-    }
-
-    @Test("a create Render doesn't echo is re-read rather than dropped from the list")
-    func fallsBackToAReload() async {
-        // The echo field is optional, so an empty object is a legal reply to a write that happened.
-        let (client, transport) = RenderClient.routed { path in
-            // The POST has no query string; the list request does. So the suffix tells them apart.
-            path.hasSuffix("/headers")
-                ? (201, "{}")  // accepted, but nothing to apply
-                : (200, Fixtures.headersPage([(id: "hdr-1", path: "/*", name: "X-Frame-Options", value: "DENY")]))
-        }
-        let store = HeaderRulesStore(client: client, serviceID: "srv-1")
-        await store.load()
-
-        let added = await store.add(path: "/*", name: "X-Frame-Options", value: "DENY")
-
-        #expect(added)
-        #expect(store.rules.count == 1)
-        // Load, POST, then the reload that recovered the row.
-        #expect(transport.callCount == 3)
     }
 
     @Test("rules group by path, then by header name")
@@ -158,8 +137,8 @@ struct RouteRulesStoreTests {
         #expect(store.sortedRules.map(\.id) == ["rt-2", "rt-1"])
     }
 
-    @Test("the updated route is read out of the key called headers, spec slip and all")
-    func readsRouteFromHeadersKey() async throws {
+    @Test("the updated route is read from the bare route Render answers with")
+    func readsPatchedRoute() async throws {
         // A swap is two PATCHes, so both have to be answered — leaving the second to fall through to the
         // list body would make this a test of the reload path instead.
         let (client, _) = RenderClient.routed { path in

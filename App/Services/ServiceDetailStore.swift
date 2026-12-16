@@ -367,7 +367,7 @@ final class ServiceDetailStore {
         case .removeAutoscaling:
             _ = try await client.api.deleteAutoscalingConfig(path: .init(serviceId: serviceID)).noContent
         case .purgeCache:
-            _ = try await client.api.purgeCache(path: .init(serviceId: serviceID)).accepted
+            _ = try await client.api.purgeCache(path: .init(serviceId: serviceID)).ok
         case .runCronJob:
             // A cron job's service ID *is* its cron job ID; the endpoint just lives under /cron-jobs.
             let run = try await client.api.runCronJob(path: .init(cronJobId: serviceID)).ok.body.json

@@ -50,7 +50,7 @@ final class LogFilterValuesStore {
                         let values = try await client.api.listLogsValues(
                             query: .init(ownerId: ownerID, label: facet.label, resource: resourceIDs)
                         ).ok.body.json
-                        return (facet, values.filter { !$0.isEmpty }.sorted())
+                        return (facet, (values ?? []).filter { !$0.isEmpty }.sorted())
                     } catch {
                         // A facet we couldn't enumerate is a facet we don't show. Six spinners and
                         // six error rows would be a worse sheet than five working filters.

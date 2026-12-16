@@ -311,10 +311,10 @@ enum Fixtures {
         return "[\(elements.joined(separator: ","))]"
     }
 
-    /// `POST /services/{id}/headers` answers with the header under a key called `headers` — singular
-    /// payload, plural key, and optional besides.
+    /// `POST /services/{id}/headers` answers with the bare header. (Older specs wrapped it in a
+    /// `headers` key that Render never sent.)
     static func headerCreated(id: String, path: String, name: String, value: String) -> String {
-        #"{"headers":{"id":"\#(id)","path":"\#(path)","name":"\#(name)","value":"\#(value)"}}"#
+        #"{"id":"\#(id)","path":"\#(path)","name":"\#(name)","value":"\#(value)"}"#
     }
 
     /// A page of `GET /services/{id}/routes`.
@@ -336,10 +336,10 @@ enum Fixtures {
         """
     }
 
-    /// `PATCH /services/{id}/routes/{routeId}` answers with the route under a key called `headers` — a
-    /// copy-paste slip in the spec that the app has to read around.
+    /// `PATCH /services/{id}/routes/{routeId}` answers with the bare route. (Older specs wrapped it in
+    /// a key called `headers`, a copy-paste slip Render never sent.)
     static func routePatched(id: String, type: String, source: String, destination: String, priority: Int) -> String {
-        #"{"headers":\#(route(id: id, type: type, source: source, destination: destination, priority: priority))}"#
+        route(id: id, type: type, source: source, destination: destination, priority: priority)
     }
 
     /// A whole `postgres` payload. The schema marks nearly everything required, so the fixture is

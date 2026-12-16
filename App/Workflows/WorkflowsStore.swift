@@ -157,7 +157,7 @@ final class WorkflowsStore {
         return CursorPaginator(pageSize: pageSize) { cursor, limit in
             try await client.api
                 .listWorkflows(query: .init(ownerId: [ownerID], cursor: cursor, limit: limit))
-                .ok.body.json
+                .ok.body.json ?? []
         } unwrap: { envelope in
             (WorkflowSummary(envelope.workflow), envelope.cursor)
         }
