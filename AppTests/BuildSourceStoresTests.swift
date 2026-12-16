@@ -382,6 +382,31 @@ struct BuildSourceStoresTests {
         #expect(store.actionResult == nil)
     }
 
+    @Test("a saved edit shows Render's reply even when the reload after it fails")
+    func saveEditReloadFails() async throws {
+        let reloadFails = LockedFlag()
+        let (client, _) = recordingClient { method, _ in
+            if method == .patch {
+                return (200, #"{"id":"bs-1","name":"web-2","ownerId":"tea-1","git":{"repoUrl":"https://github.com/acme/app","branch":"release","runtime":"node"},"createdAt":"2026-11-01T00:00:00Z","updatedAt":"2026-11-02T00:00:00Z","serviceLinks":[]}"#)
+            }
+            return reloadFails.value ? (500, #"{"message":"boom"}"#) : (200, "[" + Self.gitSourceJSON(id: "bs-1", name: "web") + "]")
+        }
+        let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+        await store.load()
+        let loaded = try #require(store.source(id: "bs-1"))
+        var edit = try #require(BuildSourceEdit(loaded))
+        edit.fields.name = "web-2"
+        edit.fields.branch = "release"
+        reloadFails.value = true
+
+        #expect(await store.save(edit) == nil)
+
+        let saved = try #require(store.source(id: "bs-1"))
+        #expect(saved.name == "web-2")
+        guard case .git(let git) = saved.origin else { Issue.record("expected a git source"); return }
+        #expect(git.branch == "release")
+    }
+
     // MARK: - Deleting
 
     @Test("deleting removes the build source; one already gone counts as deleted")
@@ -414,6 +439,30 @@ struct BuildSourceStoresTests {
         #expect(store.actionResult?.isFailure == true)
         #expect(store.actionResult?.message.contains("Services still deploy") == true)
         #expect(store.source(id: "bs-1") != nil)
+    }
+
+    @Test("a refresh still in flight when a delete lands doesn't bring the source back")
+    func deleteDuringRefresh() async {
+        let gate = LoadGate(), holding = LockedFlag()
+        let transport = StubTransport { request, _, _ in
+            if request.method == .delete { return (HTTPResponse(status: .noContent), nil) }
+            if holding.value { await gate.hold() }
+            var response = HTTPResponse(status: .ok)
+            response.headerFields = [.contentType: "application/json"]
+            return (response, HTTPBody("[" + Self.gitSourceJSON(id: "bs-1", name: "web") + "]"))
+        }
+        let client = RenderClient(apiKeyProvider: StaticAPIKeyProvider("test-key"), retryPolicy: .none, transport: transport)
+        let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+        await store.load()
+        holding.value = true
+
+        let reload = Task { await store.load() }
+        await gate.waitUntilEntered(count: 1)
+        #expect(await store.delete(id: "bs-1"))
+        await gate.open()
+        await reload.value
+
+        #expect(store.source(id: "bs-1") == nil)
     }
 
     // MARK: - Linking

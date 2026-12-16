@@ -64,11 +64,13 @@ struct EditBuildSourceSheet: View {
                     }
                 }
                 Section {
-                    Text("Changes apply from the next build. Runtime and region can be changed on the Render Dashboard.")
+                    Text("Changes apply from the next build. Runtime can be changed on the Render Dashboard. Region can't be changed.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
+            // The save sends a copy of the draft, so a field changed mid-save would be dropped.
+            .disabled(isSaving)
             .navigationTitle("Edit Build Source")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -146,6 +148,20 @@ struct BuildSourceServicePicker: View {
     var body: some View {
         NavigationStack {
             List {
+                if let result = store.actionResult, result.isFailure {
+                    Label(result.message, systemImage: "exclamationmark.triangle")
+                        .font(.subheadline)
+                        .foregroundStyle(.orange)
+                }
+                if let message = services.errorMessage {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label(message, systemImage: "exclamationmark.triangle")
+                            .font(.subheadline)
+                            .foregroundStyle(.orange)
+                        Button("Try Again") { Task { await services.retry() } }
+                            .font(.subheadline)
+                    }
+                }
                 Section {
                     ForEach(candidates) { service in
                         Button {
@@ -169,10 +185,12 @@ struct BuildSourceServicePicker: View {
                         .buttonStyle(.plain)
                         .disabled(store.isWriting)
                     }
-                    if services.hasMore {
+                    if services.hasMore, services.errorMessage == nil {
+                        // Keyed on the count: a page can add no candidates (all static sites or
+                        // already linked), and the spinner then stays on screen without reappearing.
                         ProgressView()
                             .frame(maxWidth: .infinity)
-                            .task { await services.loadNextPage() }
+                            .task(id: services.services.count) { await services.loadNextPage() }
                     }
                 } footer: {
                     Text("A linked service stops building from its own repo or image and deploys what this build source builds. Moving it back is done on the Render Dashboard.")
@@ -181,13 +199,20 @@ struct BuildSourceServicePicker: View {
             .navigationTitle("Link a Service")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $services.searchText, prompt: "Search services")
-            .task { await services.refresh() }
+            .task {
+                store.clearActionResult()
+                await services.refresh()
+            }
             .overlay {
-                if candidates.isEmpty, !services.isLoading {
-                    ContentUnavailableView {
-                        Label("Nothing to Link", systemImage: "link")
-                    } description: {
-                        Text("Every service that can deploy from a build source is already linked to this one.")
+                if candidates.isEmpty, !services.isLoading, !services.hasMore, services.errorMessage == nil {
+                    if services.searchText.trimmingCharacters(in: .whitespaces).isEmpty {
+                        ContentUnavailableView {
+                            Label("Nothing to Link", systemImage: "link")
+                        } description: {
+                            Text("Every service that can deploy from a build source is already linked to this one.")
+                        }
+                    } else {
+                        ContentUnavailableView.search(text: services.searchText)
                     }
                 }
             }

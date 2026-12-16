@@ -187,18 +187,36 @@ final class BuildSourcesStore {
         isWriting = true
         actionResult = nil
         defer { isWriting = false }
+        let saved: Operations.UpdateBuildSource.Output.Ok.Body.JsonPayload
         do {
-            _ = try await client.api.updateBuildSource(
+            saved = try await client.api.updateBuildSource(
                 path: .init(buildSourceId: edit.id),
                 body: .json(body)
-            ).ok
+            ).ok.body.json
         } catch {
             await load()
             return RenderError.wrapping(error).errorDescription ?? "Something went wrong."
         }
+        // Show Render's reply straight away, so a reload that fails afterwards can't leave the
+        // pre-edit values on screen for the next Edit to start from.
+        if let updated = Self.buildSource(from: saved) {
+            generation += 1
+            sources = (sources.filter { $0.id != updated.id } + [updated])
+                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
         await load()
         actionResult = .success("Saved. It takes effect on the next build.")
         return nil
+    }
+
+    /// The PATCH reply has the same fields as a list item but its own generated type, so it goes
+    /// through JSON. `nil` if the shapes ever drift apart; the reload after the save covers that.
+    private static func buildSource(from reply: Operations.UpdateBuildSource.Output.Ok.Body.JsonPayload) -> BuildSource? {
+        typealias Item = Operations.ListBuildSources.Output.Ok.Body.JsonPayloadPayload.BuildSourcePayload
+        guard let data = try? JSONEncoder().encode(reply),
+              let item = try? JSONDecoder().decode(Item.self, from: data)
+        else { return nil }
+        return BuildSource(item)
     }
 
     /// Deletes a build source. One that's already gone counts as deleted.
@@ -226,6 +244,8 @@ final class BuildSourcesStore {
                 return false
             }
         }
+        // A refresh already in flight would put the deleted source back from its older reply.
+        generation += 1
         sources.removeAll { $0.id == id }
         return true
     }
