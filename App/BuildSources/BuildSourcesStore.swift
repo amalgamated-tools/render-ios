@@ -230,9 +230,59 @@ final class BuildSourcesStore {
         return nil
     }
 
-    /// The PATCH reply has the same fields as a list item but its own generated type, so it goes
-    /// through JSON. `nil` if the shapes ever drift apart; the reload after the save covers that.
-    private static func buildSource(from reply: Operations.UpdateBuildSource.Output.Ok.Body.JsonPayload) -> BuildSource? {
+    /// Creates a build source.
+    /// - Returns: The new source's ID once created, or the message to show in the sheet, which
+    ///   stays open so the draft isn't lost.
+    func create(_ draft: BuildSourceDraft) async -> Result<String, CreateFailure> {
+        guard !isWriting else { return .failure(.init(message: "Another change is still running.")) }
+        if let problem = draft.problem(existingNames: sources.map(\.name)) {
+            return .failure(.init(message: problem))
+        }
+        isWriting = true
+        defer { isWriting = false }
+        let created: Operations.CreateBuildSource.Output.Created.Body.JsonPayload
+        do {
+            created = try await client.api.createBuildSource(body: .json(draft.requestBody(ownerID: ownerID)))
+                .created.body.json
+        } catch {
+            return .failure(.init(message: Self.createFailureMessage(error, draft: draft)))
+        }
+        // Show the new source straight away, so it's there to open even if the reload fails.
+        let new = Self.buildSource(from: created)
+        if let new {
+            generation += 1
+            sources = (sources.filter { $0.id != new.id } + [new])
+                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
+        await load()
+        guard let id = new?.id ?? sources.first(where: { $0.name == draft.name.trimmingCharacters(in: .whitespacesAndNewlines) })?.id
+        else { return .failure(.init(message: "Created, but Render's reply couldn't be read. Pull to refresh.", isCreated: true)) }
+        return .success(id)
+    }
+
+    struct CreateFailure: Error, Equatable {
+        let message: String
+        /// True when Render made the source but the app couldn't read it back: the sheet should
+        /// close rather than offer a retry that would hit the name check.
+        var isCreated = false
+    }
+
+    private static func createFailureMessage(_ error: any Error, draft: BuildSourceDraft) -> String {
+        switch RenderError.wrapping(error) {
+        case .client(statusCode: 409, _):
+            return "A build source with that name already exists."
+        case .notFound where draft.kind == .git:
+            // Render answers a repo it can't reach with a 404 about the GitHub API, which the
+            // middleware turns into a bare "Not found."
+            return "Render can't reach that repository. Check the URL, and that Render's Git app can see it."
+        case let wrapped:
+            return wrapped.errorDescription ?? "Something went wrong."
+        }
+    }
+
+    /// A create or PATCH reply has the same fields as a list item but its own generated type, so it
+    /// goes through JSON. `nil` if the shapes ever drift apart; the reload after the write covers that.
+    private static func buildSource(from reply: some Encodable) -> BuildSource? {
         typealias Item = Operations.ListBuildSources.Output.Ok.Body.JsonPayloadPayload.BuildSourcePayload
         guard let data = try? JSONEncoder().encode(reply),
               let item = try? JSONDecoder().decode(Item.self, from: data)
