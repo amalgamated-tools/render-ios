@@ -164,4 +164,124 @@ struct BuildSourceStoresTests {
         #expect(store.errorMessage != nil)
         #expect(store.builds.map(\.id) == ["b1"])
     }
+
+    // MARK: - Triggering a build
+
+    private nonisolated static func json(_ body: String) throws -> [String: Any] {
+        try #require(JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any])
+    }
+
+    /// The trigger's `201` body, as render-openapi's conformance run recorded it.
+    private nonisolated static let triggeredJSON = #"{"buildRun":{"commitId":"039c347","id":"bld-1","runtime":"node","status":"created"},"buildSourceId":"bs-1","createdAt":"2026-12-13T19:11:34Z","deploys":[],"id":"bui-1","skippedServices":[],"updatedAt":"2026-12-13T19:11:34Z"}"#
+
+    @Test("triggering a build sends the deploy scope and cache choice, reports it, and reloads builds")
+    func triggerBuild() async throws {
+        let (client, sent) = recordingClient { method, _ in
+            method == .post ? (201, Self.triggeredJSON) : (200, "[" + Self.buildJSON(id: "bui-1", status: "created") + "]")
+        }
+        let store = BuildsStore(client: client, buildSourceID: "bs-1")
+
+        await store.trigger(deploy: .none, clearCache: true)
+
+        let post = try #require(sent.all.first { $0.method == .post })
+        #expect(post.path == "/build-sources/bs-1/builds")
+        let json = try Self.json(post.body)
+        #expect((json["deploy"] as? [String: Any])?["serviceScope"] as? String == "none")
+        #expect(json["clearCache"] as? String == "clear")
+        #expect(store.actionResult?.isFailure == false)
+        #expect(store.actionResult?.message.contains("won't deploy") == true)
+        #expect(store.builds.map(\.id) == ["bui-1"])
+        #expect(!store.isTriggering)
+    }
+
+    @Test("triggering with autodeploy asks for autodeploy_only and keeps the cache")
+    func triggerBuildAutodeploy() async throws {
+        let (client, sent) = recordingClient { method, _ in
+            method == .post ? (201, Self.triggeredJSON) : (200, "[]")
+        }
+        let store = BuildsStore(client: client, buildSourceID: "bs-1")
+
+        await store.trigger(deploy: .autodeployOnly, clearCache: false)
+
+        let post = try #require(sent.all.first { $0.method == .post })
+        let json = try Self.json(post.body)
+        #expect((json["deploy"] as? [String: Any])?["serviceScope"] as? String == "autodeploy_only")
+        #expect(json["clearCache"] as? String == "do_not_clear")
+        #expect(store.actionResult?.isFailure == false)
+    }
+
+    @Test("a refused trigger shows Render's message and starts nothing")
+    func triggerBuildFailure() async {
+        let (client, sent) = recordingClient { _, _ in
+            (403, #"{"message":"insufficient scope"}"#)
+        }
+        let store = BuildsStore(client: client, buildSourceID: "bs-1")
+
+        await store.trigger(deploy: .autodeployOnly, clearCache: false)
+
+        #expect(store.actionResult?.isFailure == true)
+        #expect(sent.all.filter { $0.method == .get }.isEmpty)
+    }
+
+    // MARK: - Build-time configuration
+
+    @Test("build source env vars load by page and write one key at a time")
+    func envVars() async throws {
+        let (client, sent) = recordingClient { method, path in
+            switch method {
+            case .get: (200, #"[{"envVar":{"key":"A","value":"1"},"cursor":"c1"}]"#)
+            case .put: (200, #"{"key":"B","value":"2"}"#)
+            case .delete: (204, "")
+            default: (500, "")
+            }
+        }
+        let backend = EnvVarBackend.buildSource(client: client, buildSourceID: "bs-1")
+
+        #expect(backend.scope == .buildSource)
+        let loaded = try await backend.load()
+        #expect(loaded.elements.map(\.key) == ["A"])
+        guard case .entry(let saved) = try await backend.save("B", "2") else {
+            Issue.record("expected one entry back")
+            return
+        }
+        #expect(saved == EnvVarEntry(key: "B", value: "2"))
+        try await backend.delete("B")
+
+        #expect(sent.all.map(\.path).contains("/build-sources/bs-1/env-vars/B"))
+        let put = try #require(sent.all.first { $0.method == .put })
+        #expect(try Self.json(put.body)["value"] as? String == "2")
+    }
+
+    @Test("build source secret files accept any 2xx on write and delete, and fail on a 4xx")
+    func secretFiles() async throws {
+        let answers = FetchCounter()
+        let (client, sent) = recordingClient { method, _ in
+            switch method {
+            case .get: return (200, #"[{"secretFile":{"name":"a.txt","content":"x"},"cursor":"c1"}]"#)
+            // The live write answered 200 with the file; an undocumented 201 must count too.
+            case .put: return answers.next() == 0 ? (200, #"{"name":"b.txt","content":"y"}"#) : (201, "")
+            case .delete: return (200, "")
+            default: return (500, "")
+            }
+        }
+        let backend = SecretFileBackend.buildSource(client: client, buildSourceID: "bs-1")
+
+        let loaded = try await backend.load()
+        #expect(loaded.elements.map(\.name) == ["a.txt"])
+        for _ in 0..<2 {
+            guard case .entry(let saved) = try await backend.save("b.txt", "y") else {
+                Issue.record("expected one entry back")
+                return
+            }
+            #expect(saved == SecretFileEntry(name: "b.txt", content: "y"))
+        }
+        try await backend.delete("b.txt")
+        #expect(sent.all.contains { $0.method == .delete && $0.path == "/build-sources/bs-1/secret-files/b.txt" })
+
+        let (refusing, _) = recordingClient { _, _ in (404, #"{"message":"not found"}"#) }
+        await #expect(throws: (any Error).self) {
+            try await SecretFileBackend.buildSource(client: refusing, buildSourceID: "bs-1").delete("b.txt")
+        }
+    }
 }
+

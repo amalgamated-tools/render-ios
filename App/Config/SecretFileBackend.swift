@@ -130,4 +130,57 @@ extension SecretFileBackend {
             }
         )
     }
+
+    /// A build source's own secret files, available at build time to every build it runs.
+    ///
+    /// The write answered 200 with `{name, content}` in render-openapi's conformance run
+    /// (2026-12-13), where the spec once said 201. Like the service-scoped write, any 2xx counts and
+    /// the screen shows what was sent.
+    static func buildSource(client: RenderClient, buildSourceID: String, pageSize: Int = 100) -> SecretFileBackend {
+        SecretFileBackend(
+            scope: .buildSource,
+            load: {
+                try await CursorPaginator<Components.Schemas.SecretFileWithCursor, SecretFileEntry>(
+                    pageSize: pageSize
+                ) { cursor, limit in
+                    try await client.api
+                        .listSecretFilesForBuildSource(
+                            path: .init(buildSourceId: buildSourceID),
+                            query: .init(cursor: cursor, limit: limit)
+                        )
+                        .ok.body.json
+                } unwrap: { envelope in
+                    (SecretFileEntry(envelope.secretFile), envelope.cursor)
+                }
+                .collect()
+            },
+            save: { name, content in
+                let output = try await client.api.addOrUpdateBuildSourceSecretFile(
+                    path: .init(buildSourceId: buildSourceID, envVarKey: name),
+                    body: .json(.init(content: content))
+                )
+                switch output {
+                case .ok:
+                    break
+                case .undocumented(let statusCode, _) where (200..<300).contains(statusCode):
+                    break
+                case .undocumented(let statusCode, _):
+                    throw RenderError.from(statusCode: statusCode, message: nil)
+                default:
+                    throw RenderError.server(statusCode: 500, message: "Render rejected the write.")
+                }
+                return .entry(SecretFileEntry(name: name, content: content))
+            },
+            delete: { name in
+                // render-swift has no `NoContentWrite` conformance for this one, so the same rule
+                // inline: any 2xx is a success.
+                let output = try await client.api.deleteBuildSourceSecretFile(
+                    path: .init(buildSourceId: buildSourceID, envVarKey: name)
+                )
+                if case .undocumented(let statusCode, _) = output, !(200..<300).contains(statusCode) {
+                    throw RenderError.from(statusCode: statusCode, message: nil)
+                }
+            }
+        )
+    }
 }
