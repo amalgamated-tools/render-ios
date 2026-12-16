@@ -100,11 +100,18 @@ struct BuildSource: Identifiable, Hashable, Sendable {
     }
 }
 
-/// The workspace's build sources.
+/// The workspace's build sources, and the edits, deletes and links made to them.
 ///
-/// Writes need the `buildsources.read_write` scope, and env vars and secret files need
-/// `buildsources.secrets.read`. The dashboard offers both only to workspaces with build sources
-/// turned on; a key without them gets a 403, shown as a permissions error. See #50.
+/// What the live API showed (render-sdk-conformance, 2026-12-16), which shaped the writes:
+/// - A service links by a service PATCH that sets `buildSourceId`. There is no way back that fits a
+///   phone: `null` is ignored, `""` gets a 400, and Render detaches a service only when the PATCH
+///   gives it a whole new repo or image with runtime and commands. So the app links and never
+///   detaches.
+/// - Deleting a build source that services still deploy from gets a 409, explained in plain words.
+/// - Render never reports which env groups a build source is linked to, so the app offers link and
+///   unlink over every group and doesn't pretend to know the current set. Both are safe to repeat:
+///   a second link answers 200 and a second unlink 204.
+/// - A cleared optional field is sent as `""` and Render unsets it; a blank name gets a 400.
 ///
 /// What the live API showed, which shaped this:
 /// - render-openapi's conformance run (2026-12-13) recorded a populated list and every build source
@@ -120,6 +127,9 @@ final class BuildSourcesStore {
     private(set) var truncatedAt: Int?
     private(set) var hasLoaded = false
     private(set) var errorMessage: String?
+    /// True while an edit, delete or link is waiting on Render.
+    private(set) var isWriting = false
+    private(set) var actionResult: ConfigActionResult?
 
     private let client: RenderClient
     let ownerID: String
@@ -161,5 +171,116 @@ final class BuildSourcesStore {
             errorMessage = RenderError.wrapping(error).errorDescription ?? "Something went wrong."
         }
         hasLoaded = true
+    }
+
+    func clearActionResult() { actionResult = nil }
+
+    // MARK: - Writes
+
+    /// Saves an edit, sending only the fields that changed.
+    /// - Returns: `nil` once saved, or the message to show in the sheet, which stays open so the
+    ///   edits aren't lost.
+    func save(_ edit: BuildSourceEdit) async -> String? {
+        guard !isWriting else { return "Another change is still running." }
+        if let problem = edit.problem { return problem }
+        guard let body = edit.requestBody else { return nil }
+        isWriting = true
+        actionResult = nil
+        defer { isWriting = false }
+        do {
+            _ = try await client.api.updateBuildSource(
+                path: .init(buildSourceId: edit.id),
+                body: .json(body)
+            ).ok
+        } catch {
+            await load()
+            return RenderError.wrapping(error).errorDescription ?? "Something went wrong."
+        }
+        await load()
+        actionResult = .success("Saved. It takes effect on the next build.")
+        return nil
+    }
+
+    /// Deletes a build source. One that's already gone counts as deleted.
+    /// - Returns: True once it's gone.
+    func delete(id: String) async -> Bool {
+        guard !isWriting else { return false }
+        isWriting = true
+        actionResult = nil
+        defer { isWriting = false }
+        do {
+            _ = try await client.api.deleteBuildSource(path: .init(buildSourceId: id)).noContent
+        } catch {
+            switch RenderError.wrapping(error) {
+            case .notFound:
+                break
+            case .client(statusCode: 409, _):
+                actionResult = ConfigActionResult(
+                    message: "Services still deploy from this build source. Move them to their own repo or image on the Render Dashboard, then delete it.",
+                    isFailure: true,
+                    offersDeploy: false
+                )
+                return false
+            default:
+                actionResult = .failure(error)
+                return false
+            }
+        }
+        sources.removeAll { $0.id == id }
+        return true
+    }
+
+    /// Points a service at this build source, so it deploys what the source builds.
+    /// - Returns: True once Render has linked it.
+    func link(serviceID: String, serviceName: String, to buildSourceID: String) async -> Bool {
+        guard !isWriting else { return false }
+        isWriting = true
+        actionResult = nil
+        defer { isWriting = false }
+        do {
+            _ = try await client.api.updateService(
+                path: .init(serviceId: serviceID),
+                body: .json(.init(buildSourceId: buildSourceID))
+            ).ok
+        } catch {
+            actionResult = .failure(error)
+            return false
+        }
+        await load()
+        actionResult = .success("Linked \(serviceName). It deploys from the next build.")
+        return true
+    }
+
+    /// Makes an env group's variables available while this build source builds.
+    func linkEnvGroup(id groupID: String, name: String, to buildSourceID: String) async -> Bool {
+        await groupWrite("Linked \(name). It takes effect on the next build.") {
+            _ = try await $0.linkEnvGroupToBuildSource(
+                path: .init(buildSourceId: buildSourceID, envGroupId: groupID)
+            ).ok
+        }
+    }
+
+    /// Stops an env group's variables reaching this build source's builds.
+    func unlinkEnvGroup(id groupID: String, name: String, from buildSourceID: String) async -> Bool {
+        await groupWrite("Unlinked \(name). It takes effect on the next build.") {
+            _ = try await $0.unlinkEnvGroupFromBuildSource(
+                path: .init(buildSourceId: buildSourceID, envGroupId: groupID)
+            ).noContent
+        }
+    }
+
+    private func groupWrite(_ message: String, _ call: (Client) async throws -> Void) async -> Bool {
+        guard !isWriting else { return false }
+        isWriting = true
+        actionResult = nil
+        defer { isWriting = false }
+        do {
+            try await call(client.api)
+        } catch {
+            actionResult = .failure(error)
+            return false
+        }
+        actionResult = .success(message)
+        return true
     }
 }

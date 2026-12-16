@@ -283,5 +283,179 @@ struct BuildSourceStoresTests {
             try await SecretFileBackend.buildSource(client: refusing, buildSourceID: "bs-1").delete("b.txt")
         }
     }
-}
 
+    // MARK: - Editing
+
+    /// A build source as the list decodes it.
+    private func gitSource(runtime: String = "node", filter: String = "") async throws -> BuildSource {
+        let page = "[" + Self.gitSourceJSON(id: "bs-1", name: "web", runtime: runtime, filter: filter) + "]"
+        let (client, _) = methodRouted { _, _ in (200, page) }
+        let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+        await store.load()
+        return try #require(store.source(id: "bs-1"))
+    }
+
+    @Test("an unchanged edit sends nothing, and a blank name or repo can't be saved")
+    func editValidation() async throws {
+        var edit = try #require(BuildSourceEdit(try await gitSource()))
+        #expect(edit.requestBody == nil)
+        #expect(edit.problem == nil)
+        edit.fields.name = "  "
+        #expect(edit.problem == "A build source needs a name.")
+        edit.fields.name = "web"
+        edit.fields.repo = ""
+        #expect(edit.problem == "A build source needs a repository.")
+    }
+
+    @Test("an edit sends only the changed fields, trimmed, with a cleared field as empty")
+    func editSendsChangedFields() async throws {
+        var edit = try #require(BuildSourceEdit(try await gitSource()))
+        edit.fields.branch = " release "
+        edit.fields.buildCommand = ""
+        let body = try #require(edit.requestBody)
+        #expect(body.name == nil)
+        #expect(body.git?.branch == "release")
+        #expect(body.git?.buildCommand == "")
+        #expect(body.git?.repoUrl == nil)
+        #expect(body.git?.buildFilter == nil)
+        #expect(body.image == nil)
+    }
+
+    @Test("a build filter change sends both lists, one glob per non-blank line")
+    func editSendsBothFilterLists() async throws {
+        var edit = try #require(BuildSourceEdit(try await gitSource(filter: #"{"paths":["web/**"],"ignoredPaths":["docs/**"]}"#)))
+        #expect(edit.fields.watchedPaths == "web/**")
+        edit.fields.watchedPaths = "web/**\n\n  api/** \n"
+        let filter = try #require(edit.requestBody?.git?.buildFilter)
+        #expect(filter.paths == ["web/**", "api/**"])
+        #expect(filter.ignoredPaths == ["docs/**"])
+    }
+
+    @Test("a Docker build source edits its Dockerfile and context, never a build command")
+    func editDocker() async throws {
+        var edit = try #require(BuildSourceEdit(try await gitSource(runtime: "docker")))
+        #expect(edit.kind == .git(isDocker: true))
+        edit.fields.dockerfilePath = "./Dockerfile.prod"
+        edit.fields.buildCommand = "ignored"
+        let git = try #require(edit.requestBody?.git)
+        #expect(git.dockerfilePath == "./Dockerfile.prod")
+        #expect(git.buildCommand == nil)
+    }
+
+    @Test("saving PATCHes the build source, reports it, and reloads the list")
+    func saveEdit() async throws {
+        let (client, sent) = recordingClient { method, _ in
+            switch method {
+            case .patch:
+                (200, #"{"id":"bs-1","name":"web-2","ownerId":"tea-1","git":{"repoUrl":"https://github.com/acme/app","branch":"main","runtime":"node"},"createdAt":"2026-11-01T00:00:00Z","updatedAt":"2026-11-02T00:00:00Z","serviceLinks":[]}"#)
+            default:
+                (200, "[" + Self.gitSourceJSON(id: "bs-1", name: "web-2") + "]")
+            }
+        }
+        let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+        var edit = try #require(BuildSourceEdit(try await gitSource()))
+        edit.fields.name = "web-2"
+
+        let failure = await store.save(edit)
+
+        #expect(failure == nil)
+        let patch = try #require(sent.all.first { $0.method == .patch })
+        #expect(patch.path == "/build-sources/bs-1")
+        #expect(try Self.json(patch.body)["name"] as? String == "web-2")
+        #expect(store.source(id: "bs-1")?.name == "web-2")
+        #expect(store.actionResult?.isFailure == false)
+        #expect(!store.isWriting)
+    }
+
+    @Test("a refused save returns Render's message for the sheet")
+    func saveEditFailure() async throws {
+        let (client, _) = recordingClient { method, _ in
+            method == .patch ? (400, #"{"message":"invalid repo"}"#) : (200, "[]")
+        }
+        let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+        var edit = try #require(BuildSourceEdit(try await gitSource()))
+        edit.fields.repo = "nope"
+
+        let failure = await store.save(edit)
+
+        #expect(failure?.contains("Invalid repo") == true)
+        #expect(store.actionResult == nil)
+    }
+
+    // MARK: - Deleting
+
+    @Test("deleting removes the build source; one already gone counts as deleted")
+    func delete() async {
+        for status in [204, 404] {
+            let (client, sent) = recordingClient { method, _ in
+                method == .delete ? (status, status == 204 ? "" : #"{"message":"not found"}"#)
+                    : (200, "[" + Self.gitSourceJSON(id: "bs-1", name: "web") + "]")
+            }
+            let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+            await store.load()
+
+            #expect(await store.delete(id: "bs-1"))
+            #expect(sent.all.last?.path == "/build-sources/bs-1")
+            #expect(store.sources.isEmpty)
+            #expect(store.actionResult == nil)
+        }
+    }
+
+    @Test("a 409 on delete explains that services still deploy from it, and keeps it")
+    func deleteConflict() async {
+        let (client, _) = recordingClient { method, _ in
+            method == .delete ? (409, #"{"message":"build source has linked services"}"#)
+                : (200, "[" + Self.gitSourceJSON(id: "bs-1", name: "web") + "]")
+        }
+        let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+        await store.load()
+
+        #expect(await store.delete(id: "bs-1") == false)
+        #expect(store.actionResult?.isFailure == true)
+        #expect(store.actionResult?.message.contains("Services still deploy") == true)
+        #expect(store.source(id: "bs-1") != nil)
+    }
+
+    // MARK: - Linking
+
+    @Test("linking a service PATCHes it with the build source and reloads the links")
+    func linkService() async throws {
+        let (client, sent) = recordingClient { method, path in
+            if method == .patch {
+                return (200, Fixtures.serviceJSON(id: "srv-9", type: "web_service", details: Fixtures.serviceDetailsJSON(for: "web_service")))
+            }
+            return (200, "[" + Self.gitSourceJSON(id: "bs-1", name: "web", services: #"[{"id":"srv-9","name":"api"}]"#) + "]")
+        }
+        let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+
+        #expect(await store.link(serviceID: "srv-9", serviceName: "api", to: "bs-1"))
+
+        let patch = try #require(sent.all.first { $0.method == .patch })
+        #expect(patch.path == "/services/srv-9")
+        #expect(try Self.json(patch.body) as NSDictionary == ["buildSourceId": "bs-1"])
+        #expect(store.source(id: "bs-1")?.services.map(\.id) == ["srv-9"])
+        #expect(store.actionResult?.message.contains("Linked api") == true)
+    }
+
+    @Test("env groups link and unlink by path, and a missing group shows as a failure")
+    func envGroupLinks() async throws {
+        let (client, sent) = recordingClient { method, path in
+            if path.hasSuffix("evg-bad") { return (404, #"{"message":"env group not found"}"#) }
+            return method == .post ? (200, Fixtures.envGroup()) : (204, "")
+        }
+        let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+
+        #expect(await store.linkEnvGroup(id: "evg-1", name: "shared", to: "bs-1"))
+        #expect(sent.all.last?.method == .post)
+        #expect(sent.all.last?.path == "/build-sources/bs-1/env-groups/evg-1")
+        #expect(store.actionResult?.message.contains("Linked shared") == true)
+
+        #expect(await store.unlinkEnvGroup(id: "evg-1", name: "shared", from: "bs-1"))
+        #expect(sent.all.last?.method == .delete)
+        #expect(store.actionResult?.message.contains("Unlinked shared") == true)
+
+        #expect(await store.unlinkEnvGroup(id: "evg-bad", name: "gone", from: "bs-1") == false)
+        #expect(store.actionResult?.isFailure == true)
+        #expect(store.actionResult?.message == "Not found.")
+    }
+}
