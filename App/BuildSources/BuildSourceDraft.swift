@@ -43,16 +43,23 @@ struct BuildSourceDraft: Equatable {
     /// Why the draft can't be created yet, or `nil` when it can.
     /// - Parameter existingNames: The workspace's build source names. Render refuses a taken one.
     func problem(existingNames: [String]) -> String? {
-        let name = Self.trimmed(name)
-        if name.isEmpty { return "A build source needs a name." }
-        if existingNames.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) {
-            return "A build source named \(name) already exists."
-        }
+        if Self.trimmed(name).isEmpty { return "A build source needs a name." }
+        if let taken = nameProblem(existingNames: existingNames) { return taken }
         switch kind {
         case .git where Self.trimmed(repo).isEmpty: return "A build source needs a repository."
         case .image where Self.trimmed(imageURL).isEmpty: return "A build source needs an image URL."
         default: return nil
         }
+    }
+
+    /// Why the name can't be used, shown under the field. `nil` for a blank name: the disabled
+    /// Create button says enough until something's typed.
+    func nameProblem(existingNames: [String]) -> String? {
+        let name = Self.trimmed(name)
+        guard !name.isEmpty,
+              existingNames.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame })
+        else { return nil }
+        return "A build source named \(name) already exists."
     }
 
     func requestBody(ownerID: String) -> Operations.CreateBuildSource.Input.Body.JsonPayload {

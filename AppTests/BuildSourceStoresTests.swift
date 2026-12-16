@@ -501,6 +501,36 @@ struct BuildSourceStoresTests {
         #expect(!store.isWriting)
     }
 
+    @Test("a 201 the app can't read still counts as created: found by name, or reported without a retry")
+    func createUnreadableReply() async throws {
+        let reloadFails = LockedFlag()
+        let (client, _) = recordingClient { method, _ in
+            if method == .post { return (201, #"{"id":42}"#) }
+            return reloadFails.value ? (500, #"{"message":"boom"}"#) : (200, "[" + Self.gitSourceJSON(id: "bs-new", name: "api") + "]")
+        }
+        let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+        var draft = BuildSourceDraft()
+        draft.name = "api"
+        draft.repo = "https://github.com/acme/app"
+
+        #expect(await store.create(draft) == .success("bs-new"))
+
+        reloadFails.value = true
+        draft.name = "api-2"
+        guard case .failure(let unread) = await store.create(draft) else { Issue.record("expected a failure"); return }
+        #expect(unread.isCreated)
+        #expect(unread.message.contains("Created api-2"))
+    }
+
+    @Test("the name hint shows only for a typed name that's taken")
+    func draftNameProblem() {
+        var draft = BuildSourceDraft()
+        #expect(draft.nameProblem(existingNames: ["web"]) == nil)
+        draft.name = "WEB "
+        #expect(draft.nameProblem(existingNames: ["web"]) == "A build source named WEB already exists.")
+        #expect(draft.nameProblem(existingNames: ["api"]) == nil)
+    }
+
     @Test("a refused create explains a taken name or an unreachable repo, and keeps the list")
     func createFailures() async {
         let notFound = LockedFlag()

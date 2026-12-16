@@ -7,6 +7,9 @@ struct NewBuildSourceSheet: View {
     let store: BuildSourcesStore
     /// Called with the new source's ID once Render has made it.
     let onCreated: (String) -> Void
+    /// Called when Render made the source but the app couldn't read it back, with what to tell the
+    /// user once the sheet has closed.
+    let onCreatedUnread: (String) -> Void
 
     @State private var draft = BuildSourceDraft()
     @State private var credentials: RegistryCredentialsStore
@@ -14,9 +17,15 @@ struct NewBuildSourceSheet: View {
     @State private var failure: String?
     @Environment(\.dismiss) private var dismiss
 
-    init(client: RenderClient, store: BuildSourcesStore, onCreated: @escaping (String) -> Void) {
+    init(
+        client: RenderClient,
+        store: BuildSourcesStore,
+        onCreated: @escaping (String) -> Void,
+        onCreatedUnread: @escaping (String) -> Void
+    ) {
         self.store = store
         self.onCreated = onCreated
+        self.onCreatedUnread = onCreatedUnread
         _credentials = State(initialValue: RegistryCredentialsStore(client: client, ownerID: store.ownerID))
     }
 
@@ -28,8 +37,14 @@ struct NewBuildSourceSheet: View {
                         .font(.subheadline)
                         .foregroundStyle(.orange)
                 }
-                Section("Name") {
+                Section {
                     field("Name", \.name, id: "newBuildSourceName")
+                } header: {
+                    Text("Name")
+                } footer: {
+                    if let taken = draft.nameProblem(existingNames: store.sources.map(\.name)) {
+                        Text(taken).foregroundStyle(.orange)
+                    }
                 }
                 Section {
                     Picker("Builds From", selection: $draft.kind) {
@@ -126,6 +141,10 @@ struct NewBuildSourceSheet: View {
                     Text("\(credential.name) · \(credential.registry.title)").tag(Optional(credential.id))
                 }
             }
+            // The store counts a failed load as loaded, so switching back to Image won't retry it.
+            if credentials.errorMessage != nil {
+                Button("Try Again") { Task { await credentials.load() } }
+            }
         } header: {
             Text("Registry Credential")
         } footer: {
@@ -148,6 +167,7 @@ struct NewBuildSourceSheet: View {
                 onCreated(id)
             case .failure(let failure) where failure.isCreated:
                 dismiss()
+                onCreatedUnread(failure.message)
             case .failure(let failure):
                 self.failure = failure.message
             }
