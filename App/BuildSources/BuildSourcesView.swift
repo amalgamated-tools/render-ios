@@ -98,12 +98,12 @@ struct BuildSourceDetailView: View {
     var body: some View {
         List {
             if let source = store.source(id: buildSourceID) {
-                if let result = store.actionResult {
+                if let result = store.actionResult(for: buildSourceID) {
                     ConfigResultBanner(
                         result: result,
                         deployer: nil,
                         deploy: {},
-                        dismiss: { store.clearActionResult() }
+                        dismiss: { store.clearActionResult(for: buildSourceID) }
                     )
                 }
                 if let result = builds.actionResult {
@@ -171,8 +171,10 @@ struct BuildSourceDetailView: View {
         .sheet(isPresented: $isLinkingService) {
             BuildSourceServicePicker(client: client, store: store, buildSourceID: buildSourceID)
         }
-        .actionOutcomeFeedback(store.actionResult ?? builds.actionResult)
-        .onDisappear { store.clearActionResult() }
+        // Watched apart, so an earlier write's banner can't hide a later build's haptic.
+        .actionOutcomeFeedback(store.actionResult(for: buildSourceID))
+        .actionOutcomeFeedback(builds.actionResult)
+        .onDisappear { store.clearActionResult(for: buildSourceID) }
         .task { await builds.load() }
         .refreshable {
             await store.load()

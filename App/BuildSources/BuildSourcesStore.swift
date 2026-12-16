@@ -45,9 +45,16 @@ struct BuildSource: Identifiable, Hashable, Sendable {
     let projectID: String?
     let origin: Origin
     /// Sorted by name.
-    let services: [LinkedService]
+    private(set) var services: [LinkedService]
     let createdAt: Date
     let updatedAt: Date
+
+    /// This source with a different set of linked services, kept sorted by name.
+    func withServices(_ links: [LinkedService]) -> BuildSource {
+        var copy = self
+        copy.services = links.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return copy
+    }
 
     /// One line for the list row: the repo and branch, or the image.
     var originSummary: String {
@@ -129,7 +136,9 @@ final class BuildSourcesStore {
     private(set) var errorMessage: String?
     /// True while an edit, delete or link is waiting on Render.
     private(set) var isWriting = false
-    private(set) var actionResult: ConfigActionResult?
+    /// The last write's result, with the build source it was for. One store serves every detail
+    /// screen, so a write that finishes after the user moved on mustn't show on another source.
+    private var lastResult: (buildSourceID: String, result: ConfigActionResult)?
 
     private let client: RenderClient
     let ownerID: String
@@ -173,7 +182,19 @@ final class BuildSourcesStore {
         hasLoaded = true
     }
 
-    func clearActionResult() { actionResult = nil }
+    /// The last write's result, if it was for this build source.
+    func actionResult(for buildSourceID: String) -> ConfigActionResult? {
+        lastResult?.buildSourceID == buildSourceID ? lastResult?.result : nil
+    }
+
+    /// Clears the last result if it was for this build source, leaving another source's alone.
+    func clearActionResult(for buildSourceID: String) {
+        if lastResult?.buildSourceID == buildSourceID { lastResult = nil }
+    }
+
+    private func report(_ result: ConfigActionResult, for buildSourceID: String) {
+        lastResult = (buildSourceID, result)
+    }
 
     // MARK: - Writes
 
@@ -185,7 +206,7 @@ final class BuildSourcesStore {
         if let problem = edit.problem { return problem }
         guard let body = edit.requestBody else { return nil }
         isWriting = true
-        actionResult = nil
+        clearActionResult(for: edit.id)
         defer { isWriting = false }
         let saved: Operations.UpdateBuildSource.Output.Ok.Body.JsonPayload
         do {
@@ -205,7 +226,7 @@ final class BuildSourcesStore {
                 .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
         await load()
-        actionResult = .success("Saved. It takes effect on the next build.")
+        report(.success("Saved. It takes effect on the next build."), for: edit.id)
         return nil
     }
 
@@ -224,7 +245,7 @@ final class BuildSourcesStore {
     func delete(id: String) async -> Bool {
         guard !isWriting else { return false }
         isWriting = true
-        actionResult = nil
+        clearActionResult(for: id)
         defer { isWriting = false }
         do {
             _ = try await client.api.deleteBuildSource(path: .init(buildSourceId: id)).noContent
@@ -233,14 +254,14 @@ final class BuildSourcesStore {
             case .notFound:
                 break
             case .client(statusCode: 409, _):
-                actionResult = ConfigActionResult(
+                report(ConfigActionResult(
                     message: "Services still deploy from this build source. Move them to their own repo or image on the Render Dashboard, then delete it.",
                     isFailure: true,
                     offersDeploy: false
-                )
+                ), for: id)
                 return false
             default:
-                actionResult = .failure(error)
+                report(.failure(error), for: id)
                 return false
             }
         }
@@ -255,7 +276,7 @@ final class BuildSourcesStore {
     func link(serviceID: String, serviceName: String, to buildSourceID: String) async -> Bool {
         guard !isWriting else { return false }
         isWriting = true
-        actionResult = nil
+        clearActionResult(for: buildSourceID)
         defer { isWriting = false }
         do {
             _ = try await client.api.updateService(
@@ -263,17 +284,26 @@ final class BuildSourcesStore {
                 body: .json(.init(buildSourceId: buildSourceID))
             ).ok
         } catch {
-            actionResult = .failure(error)
+            report(.failure(error), for: buildSourceID)
             return false
         }
+        // Show the link straight away, so a reload that fails afterwards can't leave the old links
+        // on screen and the picker offering the service again. A service deploys from one build
+        // source, so it leaves any other source it was linked to.
+        generation += 1
+        let link = BuildSource.LinkedService(id: serviceID, name: serviceName)
+        sources = sources.map { source in
+            let others = source.services.filter { $0.id != serviceID }
+            return source.withServices(source.id == buildSourceID ? others + [link] : others)
+        }
         await load()
-        actionResult = .success("Linked \(serviceName). It deploys from the next build.")
+        report(.success("Linked \(serviceName). It deploys from the next build."), for: buildSourceID)
         return true
     }
 
     /// Makes an env group's variables available while this build source builds.
     func linkEnvGroup(id groupID: String, name: String, to buildSourceID: String) async -> Bool {
-        await groupWrite("Linked \(name). It takes effect on the next build.") {
+        await groupWrite("Linked \(name). It takes effect on the next build.", for: buildSourceID) {
             _ = try await $0.linkEnvGroupToBuildSource(
                 path: .init(buildSourceId: buildSourceID, envGroupId: groupID)
             ).ok
@@ -282,25 +312,29 @@ final class BuildSourcesStore {
 
     /// Stops an env group's variables reaching this build source's builds.
     func unlinkEnvGroup(id groupID: String, name: String, from buildSourceID: String) async -> Bool {
-        await groupWrite("Unlinked \(name). It takes effect on the next build.") {
+        await groupWrite("Unlinked \(name). It takes effect on the next build.", for: buildSourceID) {
             _ = try await $0.unlinkEnvGroupFromBuildSource(
                 path: .init(buildSourceId: buildSourceID, envGroupId: groupID)
             ).noContent
         }
     }
 
-    private func groupWrite(_ message: String, _ call: (Client) async throws -> Void) async -> Bool {
+    private func groupWrite(
+        _ message: String,
+        for buildSourceID: String,
+        _ call: (Client) async throws -> Void
+    ) async -> Bool {
         guard !isWriting else { return false }
         isWriting = true
-        actionResult = nil
+        clearActionResult(for: buildSourceID)
         defer { isWriting = false }
         do {
             try await call(client.api)
         } catch {
-            actionResult = .failure(error)
+            report(.failure(error), for: buildSourceID)
             return false
         }
-        actionResult = .success(message)
+        report(.success(message), for: buildSourceID)
         return true
     }
 }

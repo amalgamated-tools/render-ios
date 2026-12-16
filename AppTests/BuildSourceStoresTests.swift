@@ -363,7 +363,7 @@ struct BuildSourceStoresTests {
         #expect(patch.path == "/build-sources/bs-1")
         #expect(try Self.json(patch.body)["name"] as? String == "web-2")
         #expect(store.source(id: "bs-1")?.name == "web-2")
-        #expect(store.actionResult?.isFailure == false)
+        #expect(store.actionResult(for: "bs-1")?.isFailure == false)
         #expect(!store.isWriting)
     }
 
@@ -379,7 +379,7 @@ struct BuildSourceStoresTests {
         let failure = await store.save(edit)
 
         #expect(failure?.contains("Invalid repo") == true)
-        #expect(store.actionResult == nil)
+        #expect(store.actionResult(for: "bs-1") == nil)
     }
 
     @Test("a saved edit shows Render's reply even when the reload after it fails")
@@ -422,7 +422,7 @@ struct BuildSourceStoresTests {
             #expect(await store.delete(id: "bs-1"))
             #expect(sent.all.last?.path == "/build-sources/bs-1")
             #expect(store.sources.isEmpty)
-            #expect(store.actionResult == nil)
+            #expect(store.actionResult(for: "bs-1") == nil)
         }
     }
 
@@ -436,8 +436,8 @@ struct BuildSourceStoresTests {
         await store.load()
 
         #expect(await store.delete(id: "bs-1") == false)
-        #expect(store.actionResult?.isFailure == true)
-        #expect(store.actionResult?.message.contains("Services still deploy") == true)
+        #expect(store.actionResult(for: "bs-1")?.isFailure == true)
+        #expect(store.actionResult(for: "bs-1")?.message.contains("Services still deploy") == true)
         #expect(store.source(id: "bs-1") != nil)
     }
 
@@ -483,7 +483,42 @@ struct BuildSourceStoresTests {
         #expect(patch.path == "/services/srv-9")
         #expect(try Self.json(patch.body) as NSDictionary == ["buildSourceId": "bs-1"])
         #expect(store.source(id: "bs-1")?.services.map(\.id) == ["srv-9"])
-        #expect(store.actionResult?.message.contains("Linked api") == true)
+        #expect(store.actionResult(for: "bs-1")?.message.contains("Linked api") == true)
+    }
+
+    @Test("a linked service shows at once and leaves its old source, even when the reload fails")
+    func linkServiceReloadFails() async throws {
+        let reloadFails = LockedFlag()
+        let (client, _) = recordingClient { method, _ in
+            if method == .patch {
+                return (200, Fixtures.serviceJSON(id: "srv-9", type: "web_service", details: Fixtures.serviceDetailsJSON(for: "web_service")))
+            }
+            if reloadFails.value { return (500, #"{"message":"boom"}"#) }
+            return (200, "[" + Self.gitSourceJSON(id: "bs-1", name: "web") + ","
+                + Self.gitSourceJSON(id: "bs-2", name: "worker", services: #"[{"id":"srv-9","name":"api"}]"#) + "]")
+        }
+        let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+        await store.load()
+        reloadFails.value = true
+
+        #expect(await store.link(serviceID: "srv-9", serviceName: "api", to: "bs-1"))
+
+        #expect(store.source(id: "bs-1")?.services.map(\.id) == ["srv-9"])
+        #expect(store.source(id: "bs-2")?.services.isEmpty == true)
+    }
+
+    @Test("a write's result shows only on its own build source")
+    func resultsStayWithTheirSource() async {
+        let (client, _) = recordingClient { _, _ in (200, Fixtures.envGroup()) }
+        let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+
+        #expect(await store.linkEnvGroup(id: "evg-1", name: "shared", to: "bs-1"))
+
+        #expect(store.actionResult(for: "bs-2") == nil)
+        store.clearActionResult(for: "bs-2")
+        #expect(store.actionResult(for: "bs-1")?.message.contains("Linked shared") == true)
+        store.clearActionResult(for: "bs-1")
+        #expect(store.actionResult(for: "bs-1") == nil)
     }
 
     @Test("env groups link and unlink by path, and a missing group shows as a failure")
@@ -497,14 +532,14 @@ struct BuildSourceStoresTests {
         #expect(await store.linkEnvGroup(id: "evg-1", name: "shared", to: "bs-1"))
         #expect(sent.all.last?.method == .post)
         #expect(sent.all.last?.path == "/build-sources/bs-1/env-groups/evg-1")
-        #expect(store.actionResult?.message.contains("Linked shared") == true)
+        #expect(store.actionResult(for: "bs-1")?.message.contains("Linked shared") == true)
 
         #expect(await store.unlinkEnvGroup(id: "evg-1", name: "shared", from: "bs-1"))
         #expect(sent.all.last?.method == .delete)
-        #expect(store.actionResult?.message.contains("Unlinked shared") == true)
+        #expect(store.actionResult(for: "bs-1")?.message.contains("Unlinked shared") == true)
 
         #expect(await store.unlinkEnvGroup(id: "evg-bad", name: "gone", from: "bs-1") == false)
-        #expect(store.actionResult?.isFailure == true)
-        #expect(store.actionResult?.message == "Not found.")
+        #expect(store.actionResult(for: "bs-1")?.isFailure == true)
+        #expect(store.actionResult(for: "bs-1")?.message == "Not found.")
     }
 }

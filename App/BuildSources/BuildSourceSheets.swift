@@ -148,7 +148,7 @@ struct BuildSourceServicePicker: View {
     var body: some View {
         NavigationStack {
             List {
-                if let result = store.actionResult, result.isFailure {
+                if let result = store.actionResult(for: buildSourceID), result.isFailure {
                     Label(result.message, systemImage: "exclamationmark.triangle")
                         .font(.subheadline)
                         .foregroundStyle(.orange)
@@ -200,7 +200,7 @@ struct BuildSourceServicePicker: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $services.searchText, prompt: "Search services")
             .task {
-                store.clearActionResult()
+                store.clearActionResult(for: buildSourceID)
                 await services.refresh()
             }
             .overlay {
@@ -248,6 +248,8 @@ struct BuildSourceEnvGroupsView: View {
     let store: BuildSourcesStore
     let buildSourceID: String
 
+    @State private var pendingUnlink: EnvGroupSummary?
+
     init(client: RenderClient, store: BuildSourcesStore, buildSourceID: String) {
         _groups = State(initialValue: EnvGroupsStore(client: client, ownerID: store.ownerID))
         self.store = store
@@ -256,8 +258,8 @@ struct BuildSourceEnvGroupsView: View {
 
     var body: some View {
         List {
-            if let result = store.actionResult {
-                ConfigResultBanner(result: result, deployer: nil, deploy: {}, dismiss: { store.clearActionResult() })
+            if let result = store.actionResult(for: buildSourceID) {
+                ConfigResultBanner(result: result, deployer: nil, deploy: {}, dismiss: { store.clearActionResult(for: buildSourceID) })
             }
             if let message = groups.errorMessage {
                 Label(message, systemImage: "exclamationmark.triangle")
@@ -274,7 +276,7 @@ struct BuildSourceEnvGroupsView: View {
                                 Task { _ = await store.linkEnvGroup(id: group.id, name: group.name, to: buildSourceID) }
                             }
                             Button("Unlink", systemImage: "link.badge.minus", role: .destructive) {
-                                Task { _ = await store.unlinkEnvGroup(id: group.id, name: group.name, from: buildSourceID) }
+                                pendingUnlink = group
                             }
                         } label: {
                             Image(systemName: "ellipsis.circle")
@@ -295,9 +297,22 @@ struct BuildSourceEnvGroupsView: View {
                 ContentUnavailableView("No Env Groups", systemImage: "square.stack.3d.up")
             }
         }
-        .actionOutcomeFeedback(store.actionResult)
+        .confirmationDialog(
+            "Unlink \(pendingUnlink?.name ?? "")?",
+            isPresented: .init(get: { pendingUnlink != nil }, set: { if !$0 { pendingUnlink = nil } }),
+            titleVisibility: .visible,
+            presenting: pendingUnlink
+        ) { group in
+            Button("Unlink", role: .destructive) {
+                Task { _ = await store.unlinkEnvGroup(id: group.id, name: group.name, from: buildSourceID) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { group in
+            Text("Builds of this source stop getting \(group.name)'s variables, starting with the next build.")
+        }
+        .actionOutcomeFeedback(store.actionResult(for: buildSourceID))
         .task { await groups.load() }
         .refreshable { await groups.load() }
-        .onDisappear { store.clearActionResult() }
+        .onDisappear { store.clearActionResult(for: buildSourceID) }
     }
 }
