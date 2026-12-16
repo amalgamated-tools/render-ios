@@ -7,6 +7,8 @@ struct BuildSourcesView: View {
     @State private var isCreating = false
     /// The source just created, opened once the sheet closes.
     @State private var createdID: String?
+    /// Set when a create worked but Render's reply couldn't be read.
+    @State private var createNotice: String?
     private let client: RenderClient
 
     init(client: RenderClient, ownerID: String) {
@@ -16,6 +18,10 @@ struct BuildSourcesView: View {
 
     var body: some View {
         List {
+            if let createNotice {
+                Label(createNotice, systemImage: "checkmark.circle")
+                    .font(.subheadline)
+            }
             if store.hasLoaded {
                 if let message = store.errorMessage {
                     Label(message, systemImage: "exclamationmark.triangle")
@@ -54,13 +60,21 @@ struct BuildSourcesView: View {
             }
         }
         .sheet(isPresented: $isCreating) {
-            NewBuildSourceSheet(client: client, store: store) { createdID = $0 }
+            NewBuildSourceSheet(client: client, store: store) {
+                createNotice = nil
+                createdID = $0
+            } onCreatedUnread: {
+                createNotice = $0
+            }
         }
         .navigationDestination(item: $createdID) { id in
             BuildSourceDetailView(store: store, client: client, buildSourceID: id)
         }
         .task { await store.load() }
-        .refreshable { await store.load() }
+        .refreshable {
+            await store.load()
+            if store.errorMessage == nil { createNotice = nil }
+        }
     }
 }
 

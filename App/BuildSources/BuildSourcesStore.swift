@@ -240,30 +240,40 @@ final class BuildSourcesStore {
         }
         isWriting = true
         defer { isWriting = false }
-        let created: Operations.CreateBuildSource.Output.Created.Body.JsonPayload
+        let created: Operations.CreateBuildSource.Output.Created.Body.JsonPayload?
         do {
             created = try await client.api.createBuildSource(body: .json(draft.requestBody(ownerID: ownerID)))
                 .created.body.json
         } catch {
-            return .failure(.init(message: Self.createFailureMessage(error, draft: draft)))
+            // A 201 whose body doesn't match the spec still made the source: find it by name below
+            // rather than report a failure the user would retry into a 409.
+            guard case .decoding = RenderError.wrapping(error) else {
+                return .failure(.init(message: Self.createFailureMessage(error, draft: draft)))
+            }
+            created = nil
         }
         // Show the new source straight away, so it's there to open even if the reload fails.
-        let new = Self.buildSource(from: created)
+        let new = created.flatMap { Self.buildSource(from: $0) }
         if let new {
             generation += 1
             sources = (sources.filter { $0.id != new.id } + [new])
                 .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
         await load()
-        guard let id = new?.id ?? sources.first(where: { $0.name == draft.name.trimmingCharacters(in: .whitespacesAndNewlines) })?.id
-        else { return .failure(.init(message: "Created, but Render's reply couldn't be read. Pull to refresh.", isCreated: true)) }
+        let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let id = new?.id ?? sources.first(where: { $0.name == name })?.id else {
+            return .failure(.init(
+                message: "Created \(name), but Render's reply couldn't be read. Pull to refresh to see it.",
+                isCreated: true
+            ))
+        }
         return .success(id)
     }
 
     struct CreateFailure: Error, Equatable {
         let message: String
-        /// True when Render made the source but the app couldn't read it back: the sheet should
-        /// close rather than offer a retry that would hit the name check.
+        /// True when Render made the source but the app couldn't read it back: the sheet closes and
+        /// the list shows the message, rather than offering a retry that would hit a 409.
         var isCreated = false
     }
 
