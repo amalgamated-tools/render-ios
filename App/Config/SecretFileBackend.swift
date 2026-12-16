@@ -7,12 +7,12 @@ import RenderAPI
 /// an env group's — paged versus inline, one-file reply versus whole-group reply, one deploy versus
 /// every linked service's — plus a fourth that is this resource's alone:
 ///
-/// **The service-scoped write doesn't match its own spec.** `PUT /services/{id}/secret-files/{name}`
-/// answers **200**, not the documented 201, and the body it sends back describes an *env var*
+/// **The service-scoped write hasn't always matched its spec.** `PUT /services/{id}/secret-files/{name}`
+/// answered **200** where the spec documented 201, and its body described an *env var*
 /// (`{"key","value"}`) rather than a secret file. Measured live, 2026-08-12; before it was handled, a
-/// create Render had actually performed was reported to the user as a failure to reach Render. So this
-/// is the one write in the app that applies what it **sent**: Render isn't the authority on what it
-/// stored here, because it doesn't say.
+/// create Render had actually performed was reported to the user as a failure to reach Render. The
+/// spec now documents the 200, and Render has sent a real secret file since 2026-12-13, but this is
+/// still the one write in the app that applies what it **sent** rather than trusting the reply.
 ///
 /// The group-scoped write is documented to answer 200 with the whole group, and does — but it is the
 /// same endpoint family that lied once, so an undocumented 2xx is accepted there too and falls back to
@@ -58,10 +58,11 @@ extension SecretFileBackend {
                     body: .json(.init(content: content))
                 )
                 switch output {
-                case .created:
+                case .ok:
+                    // The spec now documents the 200, but the body is still env-var-shaped. See the
+                    // type's note.
                     break
                 case .undocumented(let statusCode, _) where (200..<300).contains(statusCode):
-                    // The 200-that-should-be-201, with its env-var-shaped body. See the type's note.
                     break
                 case .undocumented(let statusCode, _):
                     throw RenderError.from(statusCode: statusCode, message: nil)

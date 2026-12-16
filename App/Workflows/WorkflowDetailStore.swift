@@ -225,7 +225,7 @@ final class WorkflowDetailStore {
     private func fetchWorkflow() async throws -> WorkflowSummary? {
         try await client.api
             .listWorkflows(query: .init(workflowID: [workflow.id], limit: 1))
-            .ok.body.json.first.map { WorkflowSummary($0.workflow) }
+            .ok.body.json?.first.map { WorkflowSummary($0.workflow) }
     }
 
     private func fetchVersions() async throws -> CollectedList<WorkflowVersionSummary> {
@@ -236,7 +236,7 @@ final class WorkflowDetailStore {
         ) { cursor, limit in
             try await client.api
                 .listWorkflowVersions(query: .init(workflowID: [workflowID], cursor: cursor, limit: limit))
-                .ok.body.json
+                .ok.body.json ?? []
         } unwrap: { envelope in
             (WorkflowVersionSummary(envelope.workflowVersion), envelope.cursor)
         }.collect()
@@ -254,7 +254,7 @@ final class WorkflowDetailStore {
             } else {
                 .init(workflowId: [workflowID], cursor: cursor, limit: limit)
             }
-            return try await client.api.listTasks(query: query).ok.body.json
+            return try await client.api.listTasks(query: query).ok.body.json ?? []
         } unwrap: { envelope in
             let task = envelope.task
             return (WorkflowEntry(id: task.id, name: task.name, versionID: task.workflowVersionId), envelope.cursor)

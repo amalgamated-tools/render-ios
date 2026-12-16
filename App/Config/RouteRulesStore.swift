@@ -32,9 +32,8 @@ struct RouteRuleEntry: Identifiable, Hashable, Sendable {
 /// edited: there is no per-rule write for those fields, and a delete-plus-add that fails in the middle
 /// leaves a service with a rule missing.
 ///
-/// One spec oddity, handled rather than trusted: the `PATCH` response body is
-/// `{"headers": route}` — a route under a key called `headers`, which is a copy-paste slip in the spec —
-/// and the field is optional. So a reorder reads it when it's there and re-reads the list when it isn't.
+/// A reorder applies the route the `PATCH` answers with. (Specs before render-openapi 2026.12.16
+/// wrapped it in a key called `headers`, which Render never sent.)
 @MainActor
 @Observable
 final class RouteRulesStore {
@@ -219,15 +218,9 @@ final class RouteRulesStore {
         let updated = try await client.api.patchRoute(
             path: .init(serviceId: serviceID, routeId: rule.id),
             body: .json(.init(priority: priority))
-        ).ok.body.json.headers
-        if let updated {
-            apply(RouteRuleEntry(updated))
-        } else if let index = rules.firstIndex(of: rule) {
-            // No echo to apply, so record what was asked for; a failure would have thrown.
-            rules[index] = RouteRuleEntry(
-                .init(id: rule.id, _type: rule.type, source: rule.source, destination: rule.destination, priority: priority)
-            )
-        }
+        ).ok.body.json
+        // The bare route. The spec used to wrap it in `{"headers": route}`, which Render never sent.
+        apply(RouteRuleEntry(updated))
     }
 
     private func apply(_ rule: RouteRuleEntry) {

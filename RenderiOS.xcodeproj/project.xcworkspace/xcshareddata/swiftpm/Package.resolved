@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/amalgamated-tools/render-swift",
       "state" : {
-        "revision" : "8a2833da1257a82a0e619628642c0d7e23c97d23",
-        "version" : "0.1.0"
+        "revision" : "4290e9534da44003799eeead7582fe68219093d1",
+        "version" : "0.2.0"
       }
     },
     {

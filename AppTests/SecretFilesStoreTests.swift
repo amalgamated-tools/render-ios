@@ -29,8 +29,7 @@ struct SecretFilesStoreTests {
         // Same reasoning as env vars: the whole-list PUT would delete any file added elsewhere.
         let recorder = BodyRecorder()
         let store = SecretFilesStore(
-            // Render answers 200 with an env-var-shaped body — see the next test.
-            client: recorder.client(answering: #"{"key":"creds.json","value":"{}"}"#, status: 200),
+            client: recorder.client(answering: Fixtures.secretFile(name: "creds.json", content: "{}"), status: 200),
             serviceID: "srv-1"
         )
 
@@ -44,15 +43,16 @@ struct SecretFilesStoreTests {
         #expect(store.files.map(\.name) == ["creds.json"])
     }
 
-    @Test("the 200 Render really answers with is a success, not a failure to reach Render")
-    func acceptsTheUndocumentedTwoHundred() async {
-        // Measured live, 2026-08-12: `PUT /secret-files/{name}` answers **200**, not the 201 the
-        // spec documents, and its body is env-var shaped — `{"key","value"}`, not a secret file.
-        // Reading `.created` meant every real create threw, so a file Render had already written
-        // was reported as "Couldn't reach Render", with the whole HTTP response in the banner.
+    @Test("a 200 is a success, and the file shown is the one that was sent")
+    func acceptsTwoHundred() async {
+        // Measured live, 2026-08-12: `PUT /secret-files/{name}` answered **200** where the spec then
+        // documented 201, with an env-var-shaped body. Reading `.created` meant every real create
+        // threw, so a file Render had already written was reported as "Couldn't reach Render". The
+        // spec now documents the 200, and Render has sent a real secret file since 2026-12-13; the
+        // reply here differs from the request so the test shows which one is applied.
         let recorder = BodyRecorder()
         let store = SecretFilesStore(
-            client: recorder.client(answering: #"{"key":"a.pem","value":"SENT"}"#, status: 200),
+            client: recorder.client(answering: Fixtures.secretFile(name: "a.pem", content: "<redacted>"), status: 200),
             serviceID: "srv-1"
         )
 
@@ -65,7 +65,7 @@ struct SecretFilesStoreTests {
         #expect(store.files == [SecretFileEntry(name: "a.pem", content: "SENT")])
     }
 
-    @Test("the documented 201 is still accepted, in case Render starts sending it")
+    @Test("a 201, which older specs documented, is still accepted")
     func stillAcceptsTheDocumentedCreated() async {
         let recorder = BodyRecorder()
         let store = SecretFilesStore(

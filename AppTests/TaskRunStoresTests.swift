@@ -25,14 +25,16 @@ private enum RunJSON {
         completedAt: String? = "2026-11-21T17:52:16.500000Z",
         parent: String = "",
         root: String? = nil,
-        attempts: [String]? = nil
+        attempts: [String]? = nil,
+        input: String? = nil
     ) -> String {
+        let inputField = input.map { #""input":\#($0),"# } ?? ""
         let started = startedAt.map { #""startedAt":"\#($0)","# } ?? ""
         let completed = completedAt.map { #""completedAt":"\#($0)","# } ?? ""
         let attemptList = (attempts ?? [attempt(0, status: status)]).joined(separator: ",")
         return """
             {"attempts":[\(attemptList)],\(completed)"id":"\(id)","parentTaskRunId":"\(parent)",\
-            "retries":0,"rootTaskRunId":"\(root ?? id)",\(started)"status":"\(status)","taskId":"tsk-1"}
+            \(inputField)"retries":0,"rootTaskRunId":"\(root ?? id)",\(started)"status":"\(status)","taskId":"tsk-1"}
             """
     }
 
@@ -191,7 +193,7 @@ struct TaskRunsStoreTests {
 
     @Test func startsARunWithTheSlugAndAFreshKey() async throws {
         let (client, transport) = RenderClient.stubbed(jsonBodies: [
-            RunJSON.run(id: "trn-started", status: "pending", startedAt: nil, completedAt: nil),
+            RunJSON.run(id: "trn-started", status: "pending", startedAt: nil, completedAt: nil, input: "[7]"),
             RunJSON.page([RunJSON.run(id: "trn-started", status: "pending", startedAt: nil, completedAt: nil)]),
         ], status: 202)
         let store = TaskRunsStore(client: client, scope: .task(slug: "sample/square"))
@@ -219,7 +221,7 @@ struct TaskRunsStoreTests {
     }
 
     @Test func aSuccessfulStartGetsANewKeyNextTime() async {
-        let started = RunJSON.run(id: "trn-started", status: "pending", startedAt: nil, completedAt: nil)
+        let started = RunJSON.run(id: "trn-started", status: "pending", startedAt: nil, completedAt: nil, input: "[7]")
         let (client, keys) = keyRecording { method in
             method == .post ? (202, started) : (200, RunJSON.page([started]))
         }

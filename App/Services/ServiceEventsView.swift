@@ -130,6 +130,37 @@ extension Components.Schemas.ServiceEventWithCursor.EventPayload._TypePayload {
         case .suspenderRemoved: "Suspender removed"
         case .zeroDowntimeRedeployEnded: "Zero-downtime redeploy ended"
         case .zeroDowntimeRedeployStarted: "Zero-downtime redeploy started"
+        case .edgeCacheDisabled: "Edge cache disabled"
+        case .edgeCacheEnabled: "Edge cache enabled"
+        case .edgeCachePurged: "Edge cache purged"
+        case .keyValueAvailable: "Key Value available"
+        case .keyValueConfigRestart: "Restarted for a config change"
+        case .keyValueUnhealthy: "Key Value unhealthy"
+        case .postgresAvailable: "Postgres available"
+        case .postgresBackupCompleted: "Backup completed"
+        case .postgresBackupFailed: "Backup failed"
+        case .postgresBackupStarted: "Backup started"
+        case .postgresClusterLeaderChanged: "Cluster leader changed"
+        case .postgresConnectionPoolChanged: "Connection pool changed"
+        case .postgresConnectionPoolEnabledChanged: "Connection pooling toggled"
+        case .postgresCreated: "Postgres created"
+        case .postgresDiskAutoscalingEnabledChanged: "Disk autoscaling toggled"
+        case .postgresDiskSizeChanged: "Disk size changed"
+        case .postgresHaStatusChanged: "High availability changed"
+        case .postgresPitrCheckpointCompleted: "Recovery checkpoint completed"
+        case .postgresPitrCheckpointFailed: "Recovery checkpoint failed"
+        case .postgresPitrCheckpointStarted: "Recovery checkpoint started"
+        case .postgresReadReplicasChanged: "Read replicas changed"
+        case .postgresReadReplicaStale: "Read replica stale"
+        case .postgresRestarted: "Postgres restarted"
+        case .postgresRestoreFailed: "Restore failed"
+        case .postgresRestoreSucceeded: "Restore succeeded"
+        case .postgresUnavailable: "Postgres unavailable"
+        case .postgresUpgradeFailed: "Upgrade failed"
+        case .postgresUpgradeStarted: "Upgrade started"
+        case .postgresUpgradeSucceeded: "Upgrade succeeded"
+        case .postgresWalArchiveFailed: "WAL archiving failed"
+        case .workflowVersionEnded: "Workflow version ended"
         }
     }
 
@@ -163,6 +194,27 @@ extension Components.Schemas.ServiceEventWithCursor.EventPayload._TypePayload {
         case .branchDeleted, .commitIgnored, .autoDeployDisabled, .autoDeployEnabled,
              .artifactSourceChanged, .planChanged:
             "gearshape"
+        case .postgresBackupFailed, .postgresPitrCheckpointFailed, .postgresRestoreFailed,
+             .postgresUnavailable, .postgresUpgradeFailed, .postgresWalArchiveFailed,
+             .postgresReadReplicaStale, .keyValueUnhealthy:
+            "exclamationmark.octagon.fill"
+        case .postgresAvailable, .keyValueAvailable, .postgresRestoreSucceeded, .postgresUpgradeSucceeded:
+            "checkmark.circle.fill"
+        case .postgresRestarted, .postgresClusterLeaderChanged, .keyValueConfigRestart:
+            "arrow.clockwise"
+        case .postgresBackupStarted, .postgresBackupCompleted, .postgresPitrCheckpointStarted,
+             .postgresPitrCheckpointCompleted:
+            "clock.arrow.circlepath"
+        case .postgresDiskSizeChanged, .postgresDiskAutoscalingEnabledChanged:
+            "externaldrive"
+        case .postgresUpgradeStarted:
+            "wrench.and.screwdriver"
+        case .postgresCreated, .postgresConnectionPoolChanged, .postgresConnectionPoolEnabledChanged,
+             .postgresHaStatusChanged, .postgresReadReplicasChanged, .edgeCacheEnabled,
+             .edgeCacheDisabled, .edgeCachePurged:
+            "gearshape"
+        case .workflowVersionEnded:
+            "shippingbox"
         }
     }
 
@@ -185,6 +237,21 @@ extension Components.Schemas.ServiceEventWithCursor.EventPayload._TypePayload {
         case .cronJobRunStarted, .cronJobRunEnded, .jobRunEnded, .diskCreated, .diskUpdated,
              .diskDeleted, .diskSnapshotRestored, .branchDeleted, .commitIgnored, .autoDeployDisabled, .autoDeployEnabled,
              .artifactSourceChanged, .planChanged, .autoscalingConfigChanged:
+            .secondary
+        case .postgresBackupFailed, .postgresPitrCheckpointFailed, .postgresRestoreFailed,
+             .postgresUnavailable, .postgresUpgradeFailed, .postgresWalArchiveFailed, .keyValueUnhealthy:
+            .red
+        case .postgresAvailable, .keyValueAvailable, .postgresRestoreSucceeded, .postgresUpgradeSucceeded:
+            .green
+        case .postgresReadReplicaStale, .postgresUpgradeStarted, .postgresClusterLeaderChanged:
+            .orange
+        case .postgresRestarted, .workflowVersionEnded, .keyValueConfigRestart:
+            .blue
+        case .postgresBackupStarted, .postgresBackupCompleted, .postgresPitrCheckpointStarted,
+             .postgresPitrCheckpointCompleted, .postgresCreated, .postgresConnectionPoolChanged,
+             .postgresConnectionPoolEnabledChanged, .postgresDiskAutoscalingEnabledChanged,
+             .postgresDiskSizeChanged, .postgresHaStatusChanged, .postgresReadReplicasChanged,
+             .edgeCacheEnabled, .edgeCacheDisabled, .edgeCachePurged:
             .secondary
         }
     }

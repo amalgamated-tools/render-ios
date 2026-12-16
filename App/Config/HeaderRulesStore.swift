@@ -98,18 +98,13 @@ final class HeaderRulesStore {
         defer { writeInFlight = nil }
 
         do {
-            // The 201 body is `{"headers": header}` — one header under a plural key — and the field is
-            // optional, so a rule that Render created but didn't echo is re-read rather than dropped
-            // from the list.
+            // The 201 body is the bare header. The spec used to wrap it in `{"headers": header}`,
+            // which Render never sent.
             let created = try await client.api.addHeaders(
                 path: .init(serviceId: serviceID),
                 body: .json(.init(path: path, name: name, value: value))
-            ).created.body.json.headers
-            if let created {
-                apply(HeaderRuleEntry(created))
-            } else {
-                await load()
-            }
+            ).created.body.json
+            apply(HeaderRuleEntry(created))
             actionResult = .success(
                 "\(name) added for \(path). \(ConfigScope.service.takesEffectNote)",
                 offersDeploy: deployer != nil

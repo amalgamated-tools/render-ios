@@ -101,23 +101,25 @@ struct ServiceEnvGroupsStoreTests {
 
 /// The live pass's most expensive finding, pinned from both directions.
 @MainActor
-@Suite("Unlink answers 200, not the documented 204")
+@Suite("Unlink answers 200 with the group")
 struct UnlinkStatusCodeTests {
     private nonisolated static let group = Fixtures.envGroupMeta(
         id: "evg-1",
         name: "shared",
         links: [(id: "srv-1", name: "api", type: "web")]
     )
+    /// The group as Render returns it after the unlink.
+    private nonisolated static let unlinked = Fixtures.envGroupMeta(id: "evg-1", name: "shared")
 
     @Test("a 200 from the service side is a success, not a failure banner")
     func serviceSideAccepts200() async throws {
-        // Measured live: `DELETE /env-groups/{id}/services/{id}` answers **200**, and the generated
-        // `.noContent` accessor throws on anything undocumented. So an unlink Render had performed was
-        // reported as "Couldn't reach Render", with the stale row left on screen claiming a link that
-        // no longer existed. Any 2xx now counts — see `NoContentWrite`.
+        // Measured live: `DELETE /env-groups/{id}/services/{id}` answers **200** with the updated group.
+        // Older specs documented a bodiless 204, and the generated `.noContent` accessor threw on the
+        // 200, so an unlink Render had performed was reported as "Couldn't reach Render", with the
+        // stale row left on screen. The spec now documents the 200.
         let (client, _) = RenderClient.routed { path in
             path.contains("/services/srv-1") && path.hasPrefix("/env-groups")
-                ? (200, "")
+                ? (200, Self.unlinked)
                 : (200, Fixtures.envGroupsPage([Self.group]))
         }
         let store = ServiceEnvGroupsStore(
@@ -140,7 +142,7 @@ struct UnlinkStatusCodeTests {
         // The group is loaded through the real client rather than decoded by hand: Render sends
         // microsecond timestamps, and only `RenderDateTranscoder` on the client copes with them.
         let (client, _) = RenderClient.routed { path in
-            path.hasPrefix("/env-groups/") ? (200, "") : (200, Fixtures.envGroupsPage([Self.group]))
+            path.hasPrefix("/env-groups/") ? (200, Self.unlinked) : (200, Fixtures.envGroupsPage([Self.group]))
         }
         let list = EnvGroupsStore(client: client, ownerID: Fixtures.ownerID)
         await list.load()

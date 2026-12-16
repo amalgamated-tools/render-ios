@@ -82,7 +82,7 @@ final class TaskRunsStore {
     /// versions' IDs. Only fetched once, and never for a single task's list, which knows its name.
     private func taskNamesIfNeeded() async -> [String: String]? {
         guard case .workflow(let id) = scope, taskNames.isEmpty else { return nil }
-        guard let tasks = try? await client.api.listTasks(query: .init(workflowId: [id], limit: 100)).ok.body.json else {
+        guard let tasks = try? await client.api.listTasks(query: .init(workflowId: [id], limit: 100)).ok.body.json ?? [] else {
             return nil
         }
         return Dictionary(tasks.map { ($0.task.id, $0.task.name) }, uniquingKeysWith: { first, _ in first })

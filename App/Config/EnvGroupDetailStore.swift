@@ -122,9 +122,8 @@ final class EnvGroupDetailStore {
         defer { writeInFlight = nil }
 
         do {
-            // The only group write that answers with no body, so this is the only one that has to
-            // edit the list itself. It also answers **200** rather than the documented 204 — see
-            // `NoContentWrite`, which is why this isn't `.noContent`.
+            // The list is edited here rather than replaced by the group in the response. Older specs
+            // documented a bodiless 204, so this still accepts any 2xx; see `NoContentWrite`.
             try await client.api.unlinkServiceFromEnvGroup(
                 path: .init(envGroupId: group.id, serviceId: link.id)
             ).expectSuccess()
