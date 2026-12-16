@@ -1,8 +1,7 @@
 import RenderAPI
 import SwiftUI
 
-/// The workspace's build sources, pushed from the workspace screen. Read-only: see
-/// ``BuildSourcesStore`` for why.
+/// The workspace's build sources, pushed from the workspace screen.
 struct BuildSourcesView: View {
     @State private var store: BuildSourcesStore
     private let client: RenderClient
@@ -82,10 +81,13 @@ private struct BuildSourceRow: View {
 struct BuildSourceDetailView: View {
     let store: BuildSourcesStore
     @State private var builds: BuildsStore
+    @State private var isConfirmingBuild = false
+    private let client: RenderClient
     private let buildSourceID: String
 
     init(store: BuildSourcesStore, client: RenderClient, buildSourceID: String) {
         self.store = store
+        self.client = client
         self.buildSourceID = buildSourceID
         _builds = State(initialValue: BuildsStore(client: client, buildSourceID: buildSourceID))
     }
@@ -93,7 +95,16 @@ struct BuildSourceDetailView: View {
     var body: some View {
         List {
             if let source = store.source(id: buildSourceID) {
+                if let result = builds.actionResult {
+                    ConfigResultBanner(
+                        result: result,
+                        deployer: nil,
+                        deploy: {},
+                        dismiss: { builds.clearActionResult() }
+                    )
+                }
                 originSection(source)
+                configurationSection
                 servicesSection(source)
                 buildsSection
             } else {
@@ -102,6 +113,25 @@ struct BuildSourceDetailView: View {
         }
         .navigationTitle(store.source(id: buildSourceID)?.name ?? "Build Source")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            // Render builds only git build sources; an image one has nothing to build.
+            if case .git = store.source(id: buildSourceID)?.origin {
+                ToolbarItem(placement: .primaryAction) {
+                    if builds.isTriggering {
+                        ProgressView()
+                    } else {
+                        Button("Build", systemImage: "hammer") { isConfirmingBuild = true }
+                            .accessibilityIdentifier("triggerBuildButton")
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $isConfirmingBuild) {
+            TriggerBuildSheet(serviceCount: store.source(id: buildSourceID)?.services.count ?? 0) { deploy, clearCache in
+                Task { await builds.trigger(deploy: deploy, clearCache: clearCache) }
+            }
+        }
+        .actionOutcomeFeedback(builds.actionResult)
         .task { await builds.load() }
         .refreshable {
             await store.load()
@@ -160,6 +190,27 @@ struct BuildSourceDetailView: View {
         }
     }
 
+    /// Build-time configuration: the same screens a service's config uses, over this build source.
+    /// Neither offers a deploy, since a change here needs a build first.
+    private var configurationSection: some View {
+        Section {
+            NavigationLink {
+                EnvVarsView(backend: .buildSource(client: client, buildSourceID: buildSourceID))
+            } label: {
+                Label("Environment Variables", systemImage: "key")
+            }
+            NavigationLink {
+                SecretFilesView(backend: .buildSource(client: client, buildSourceID: buildSourceID))
+            } label: {
+                Label("Secret Files", systemImage: "doc.text")
+            }
+        } header: {
+            Text("Build Configuration")
+        } footer: {
+            Text("Available while building. A change takes effect on the next build.")
+        }
+    }
+
     private func codeRow(_ label: String, _ value: String) -> some View {
         LabeledContent(label) {
             Text(value)
@@ -208,6 +259,63 @@ struct BuildSourceDetailView: View {
             }
         } header: {
             Text("Builds")
+        }
+    }
+}
+
+/// Confirms a build before starting it, since a build can deploy every linked service.
+private struct TriggerBuildSheet: View {
+    let serviceCount: Int
+    let start: (BuildsStore.DeployScope, Bool) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var deploysServices = true
+    @State private var clearsCache = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Toggle("Deploy Linked Services", isOn: $deploysServices)
+                        .accessibilityIdentifier("deployLinkedServicesToggle")
+                } footer: {
+                    Text(deploysServices
+                        ? "When the build succeeds, linked services with autodeploy on deploy it. \(servicesNote)"
+                        : "The build runs and no service deploys it.")
+                }
+                Section {
+                    Toggle("Clear Build Cache", isOn: $clearsCache)
+                } footer: {
+                    Text("Builds from scratch. Slower, but can fix a build that fails because of a stale cache.")
+                }
+                Section {
+                    Text("Builds the latest commit on the branch.")
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("Start Build")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Build") {
+                        start(deploysServices ? .autodeployOnly : .none, clearsCache)
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("confirmBuildButton")
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private var servicesNote: String {
+        switch serviceCount {
+        case 0: "No services are linked yet."
+        case 1: "1 service is linked."
+        default: "\(serviceCount) services are linked."
         }
     }
 }

@@ -10,6 +10,9 @@ enum ConfigScope: Sendable, Hashable {
     case service
     /// A group feeds every service linked to it, and the count is what makes the promise specific.
     case envGroup(linkedServiceCount: Int)
+    /// A build source's build-time configuration. Render doesn't build on an API write (the trigger
+    /// endpoint says so), so it waits for the next build rather than the next deploy.
+    case buildSource
 
     /// What a successful write says about when it takes effect.
     ///
@@ -25,6 +28,8 @@ enum ConfigScope: Sendable, Hashable {
             "No services are linked to this group yet."
         case .envGroup(let count):
             "It takes effect on the next deploy of the \(count) linked service\(count == 1 ? "" : "s")."
+        case .buildSource:
+            "It takes effect on the next build."
         }
     }
 
@@ -37,6 +42,8 @@ enum ConfigScope: Sendable, Hashable {
             "This service has none set directly. Variables from a linked environment group aren't listed here."
         case .envGroup:
             "This group has no variables yet. Anything added here reaches every service linked to it."
+        case .buildSource:
+            "This build source has none set directly. Variables from a linked environment group aren't listed here."
         }
     }
 
@@ -46,6 +53,8 @@ enum ConfigScope: Sendable, Hashable {
             "This service has none set directly. Files from a linked environment group aren't listed here."
         case .envGroup:
             "This group has no secret files yet. Anything added here reaches every service linked to it."
+        case .buildSource:
+            "This build source has none set directly. Files from a linked environment group aren't listed here."
         }
     }
 }

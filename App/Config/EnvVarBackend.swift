@@ -111,4 +111,46 @@ extension EnvVarBackend {
             }
         )
     }
+
+    /// A build source's own variables, available at build time to every build it runs.
+    ///
+    /// Shaped like a service's: a paged list, and a write that answers with the one variable it
+    /// changed (recorded live by render-openapi's conformance run, 2026-12-13).
+    static func buildSource(client: RenderClient, buildSourceID: String, pageSize: Int = 100) -> EnvVarBackend {
+        EnvVarBackend(
+            scope: .buildSource,
+            load: {
+                try await CursorPaginator<Components.Schemas.EnvVarWithCursor, EnvVarEntry>(
+                    pageSize: pageSize
+                ) { cursor, limit in
+                    try await client.api
+                        .getEnvVarsForBuildSource(
+                            path: .init(buildSourceId: buildSourceID),
+                            query: .init(cursor: cursor, limit: limit)
+                        )
+                        .ok.body.json
+                } unwrap: { envelope in
+                    (EnvVarEntry(envelope.envVar), envelope.cursor)
+                }
+                .collect()
+            },
+            save: { key, value in
+                let updated = try await client.api.updateBuildSourceEnvVar(
+                    path: .init(buildSourceId: buildSourceID, envVarKey: key),
+                    body: .json(.EnvVarValue(.init(value: value)))
+                ).ok.body.json
+                return .entry(EnvVarEntry(updated))
+            },
+            delete: { key in
+                // render-swift has no `NoContentWrite` conformance for this one, so the same rule
+                // inline: any 2xx is a success.
+                let output = try await client.api.deleteBuildSourceEnvVar(
+                    path: .init(buildSourceId: buildSourceID, envVarKey: key)
+                )
+                if case .undocumented(let statusCode, _) = output, !(200..<300).contains(statusCode) {
+                    throw RenderError.from(statusCode: statusCode, message: nil)
+                }
+            }
+        )
+    }
 }

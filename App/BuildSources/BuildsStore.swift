@@ -82,7 +82,7 @@ struct BuildSourceBuild: Identifiable, Hashable, Sendable {
     }
 }
 
-/// A build source's builds, newest first as Render sends them, a page at a time.
+/// A build source's builds, newest first as Render sends them, a page at a time, and starting a new one.
 ///
 /// The list items carry every field `GET /build-sources/{id}/builds/{buildId}` does, so there is no
 /// detail read.
@@ -112,6 +112,59 @@ final class BuildsStore {
         generation += 1
         await loadPage(after: nil, generation: generation, replacing: true)
     }
+
+    /// Which linked services a triggered build deploys to.
+    enum DeployScope: Hashable, Sendable {
+        /// Every linked service with autodeploy on. Render's default.
+        case autodeployOnly
+        /// None: the build runs and deploys nothing.
+        case none
+    }
+
+    /// Set while a build is being started, so the button can't start a second one.
+    private(set) var isTriggering = false
+    private(set) var actionResult: ConfigActionResult?
+
+    /// Starts a build at the head of the build source's branch.
+    ///
+    /// An API write to a build source, or to its env vars and secret files, doesn't build it; this is
+    /// how those changes reach a build. Only git build sources can be built. Recorded live: `201` with
+    /// the new build, `status: "created"`.
+    func trigger(deploy: DeployScope, clearCache: Bool) async {
+        guard !isTriggering else { return }
+        isTriggering = true
+        defer { isTriggering = false }
+        actionResult = nil
+        let body = Operations.TriggerBuildSourceBuild.Input.Body.JsonPayload(
+            clearCache: clearCache ? .clear : .doNotClear,
+            deploy: .init(serviceScope: deploy == .none ? .none : .autodeployOnly)
+        )
+        do {
+            let output = try await client.api.triggerBuildSourceBuild(
+                path: .init(buildSourceId: buildSourceID),
+                body: .json(body)
+            )
+            switch output {
+            case .created:
+                break
+            case .undocumented(let statusCode, _) where (200..<300).contains(statusCode):
+                break
+            case .undocumented(let statusCode, _):
+                throw RenderError.from(statusCode: statusCode, message: nil)
+            default:
+                throw RenderError.server(statusCode: 500, message: "Render didn't start the build.")
+            }
+            actionResult = .success(deploy == .none
+                ? "Build started. It won't deploy any services."
+                : "Build started. Linked services with autodeploy on deploy when it succeeds.")
+            await load()
+        } catch {
+            guard !Task.isCancelled else { return }
+            actionResult = .failure(error)
+        }
+    }
+
+    func clearActionResult() { actionResult = nil }
 
     func loadMore() async {
         guard let cursor = nextCursor, !isLoading else { return }

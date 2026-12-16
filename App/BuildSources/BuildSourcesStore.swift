@@ -100,16 +100,15 @@ struct BuildSource: Identifiable, Hashable, Sendable {
     }
 }
 
-/// The workspace's build sources, read-only.
+/// The workspace's build sources.
 ///
-/// Read-only because the writes can't be checked: creating, editing or deleting a build source, and
-/// starting a build, need the `buildsources.read_write` scope, which the dashboard can't grant yet.
-/// Its env vars and secret files need `buildsources.secrets.read`, which it can't grant either, so they
-/// aren't shown. See #50.
+/// Writes need the `buildsources.read_write` scope, and env vars and secret files need
+/// `buildsources.secrets.read`. The dashboard offers both only to workspaces with build sources
+/// turned on; a key without them gets a 403, shown as a permissions error. See #50.
 ///
 /// What the live API showed, which shaped this:
-/// - `GET /build-sources` answers `[]` for the test workspace, so a populated response hasn't been
-///   seen live. Runtime, region and build status are free text (`Scripts/build-source-quirks.py`), so
+/// - render-openapi's conformance run (2026-12-13) recorded a populated list and every build source
+///   endpoint. Runtime, region and build status are free text (`Scripts/build-source-quirks.py`), so
 ///   a value Render adds later doesn't break the list.
 /// - The list items carry every field `GET /build-sources/{id}` does, so there is no detail read.
 @MainActor
