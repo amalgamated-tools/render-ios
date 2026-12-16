@@ -82,6 +82,9 @@ struct BuildSourceDetailView: View {
     let store: BuildSourcesStore
     @State private var builds: BuildsStore
     @State private var isConfirmingBuild = false
+    @State private var editing: BuildSourceEdit?
+    @State private var isDeleting = false
+    @State private var isLinkingService = false
     private let client: RenderClient
     private let buildSourceID: String
 
@@ -95,6 +98,14 @@ struct BuildSourceDetailView: View {
     var body: some View {
         List {
             if let source = store.source(id: buildSourceID) {
+                if let result = store.actionResult(for: buildSourceID) {
+                    ConfigResultBanner(
+                        result: result,
+                        deployer: nil,
+                        deploy: {},
+                        dismiss: { store.clearActionResult(for: buildSourceID) }
+                    )
+                }
                 if let result = builds.actionResult {
                     ConfigResultBanner(
                         result: result,
@@ -114,6 +125,20 @@ struct BuildSourceDetailView: View {
         .navigationTitle(store.source(id: buildSourceID)?.name ?? "Build Source")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if let source = store.source(id: buildSourceID) {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        if let edit = BuildSourceEdit(source) {
+                            Button("Edit", systemImage: "pencil") { editing = edit }
+                        }
+                        Button("Delete", systemImage: "trash", role: .destructive) { isDeleting = true }
+                    } label: {
+                        Label("More", systemImage: "ellipsis.circle")
+                    }
+                    .disabled(store.isWriting)
+                    .accessibilityIdentifier("buildSourceMenu")
+                }
+            }
             // Render builds only git build sources; an image one has nothing to build.
             if case .git = store.source(id: buildSourceID)?.origin {
                 ToolbarItem(placement: .primaryAction) {
@@ -131,7 +156,25 @@ struct BuildSourceDetailView: View {
                 Task { await builds.trigger(deploy: deploy, clearCache: clearCache) }
             }
         }
+        .sheet(item: $editing) { edit in
+            EditBuildSourceSheet(edit: edit) { await store.save($0) }
+        }
+        .sheet(isPresented: $isDeleting) {
+            DeleteByNameSheet(
+                title: "Delete Build Source",
+                name: store.source(id: buildSourceID)?.name ?? "",
+                explanation: "Deletes this build source, its builds and its build-time configuration. Render refuses while services still deploy from it."
+            ) {
+                await store.delete(id: buildSourceID)
+            }
+        }
+        .sheet(isPresented: $isLinkingService) {
+            BuildSourceServicePicker(client: client, store: store, buildSourceID: buildSourceID)
+        }
+        // Watched apart, so an earlier write's banner can't hide a later build's haptic.
+        .actionOutcomeFeedback(store.actionResult(for: buildSourceID))
         .actionOutcomeFeedback(builds.actionResult)
+        .onDisappear { store.clearActionResult(for: buildSourceID) }
         .task { await builds.load() }
         .refreshable {
             await store.load()
@@ -204,6 +247,11 @@ struct BuildSourceDetailView: View {
             } label: {
                 Label("Secret Files", systemImage: "doc.text")
             }
+            NavigationLink {
+                BuildSourceEnvGroupsView(client: client, store: store, buildSourceID: buildSourceID)
+            } label: {
+                Label("Env Groups", systemImage: "square.stack.3d.up")
+            }
         } header: {
             Text("Build Configuration")
         } footer: {
@@ -228,6 +276,9 @@ struct BuildSourceDetailView: View {
             ForEach(source.services) { service in
                 Text(service.name)
             }
+            Button("Link a Service", systemImage: "link") { isLinkingService = true }
+                .disabled(store.isWriting)
+                .accessibilityIdentifier("linkServiceButton")
         }
     }
 
