@@ -260,6 +260,12 @@ final class BuildSourcesStore {
                 .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
         await load()
+        // A reload that worked can still miss the new source, if Render's list lags the create or
+        // stops at the limit. Keep Render's reply then, so the detail screen opened next finds it.
+        if let new, !sources.contains(where: { $0.id == new.id }) {
+            sources = (sources + [new])
+                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
         let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let id = new?.id ?? sources.first(where: { $0.name == name })?.id else {
             return .failure(.init(
