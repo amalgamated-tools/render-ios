@@ -501,6 +501,21 @@ struct BuildSourceStoresTests {
         #expect(!store.isWriting)
     }
 
+    @Test("a reload that works but doesn't list the new source yet keeps Render's reply")
+    func createReloadMissesSource() async {
+        let (client, _) = recordingClient { method, _ in
+            method == .post ? (201, Self.createdJSON) : (200, "[]")
+        }
+        let store = BuildSourcesStore(client: client, ownerID: "tea-1")
+        var draft = BuildSourceDraft()
+        draft.name = "api"
+        draft.repo = "https://github.com/acme/app"
+
+        #expect(await store.create(draft) == .success("bs-new"))
+        #expect(store.source(id: "bs-new")?.name == "api")
+        #expect(store.errorMessage == nil)
+    }
+
     @Test("a 201 the app can't read still counts as created: found by name, or reported without a retry")
     func createUnreadableReply() async throws {
         let reloadFails = LockedFlag()
